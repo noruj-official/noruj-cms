@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { ArrowLeft, ArrowUpRight, ChevronDown, ChevronUp, X } from '@lucide/svelte';
+	import { ArrowLeft, ArrowUpRight, ChevronDown, ChevronUp, Globe, X } from '@lucide/svelte';
 	import { untrack } from 'svelte';
 	import { dbApi, uploadImage } from '#lib/api.js';
 	import type { RowFull } from '#lib/db/types.js';
@@ -11,6 +11,7 @@
 	import { loadEditor, loadedEditor, type EditorComponent } from '../page/editor-loader.js';
 	import EmojiPicker from '../page/EmojiPicker.svelte';
 	import PageIcon from '../page/PageIcon.svelte';
+	import PublishLabSheet from '../page/PublishLabSheet.svelte';
 	import Cell from './cells/Cell.svelte';
 	import type { DatabaseStore } from './store.svelte.js';
 
@@ -45,6 +46,8 @@
 
 	let iconMenuOpen = $state(false);
 	let coverMenuOpen = $state(false);
+	let publishOpen = $state(false);
+	let publishNote = $state<string | null>(null);
 	let coverInput = $state<HTMLInputElement>();
 	let uploadError = $state<string | null>(null);
 
@@ -224,6 +227,15 @@
 			{#if !readonly && row}
 				<button
 					type="button"
+					class="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-muted hover:bg-surface-alt hover:text-text max-sm:min-h-10"
+					onclick={() => (publishOpen = true)}
+					data-testid="db-row-publish"
+				>
+					<Globe size={13} aria-hidden="true" />
+					Publish
+				</button>
+				<button
+					type="button"
 					class="rounded-md px-2 py-1 text-xs text-muted hover:bg-surface-alt hover:text-text max-sm:min-h-10"
 					onclick={() => void duplicateAndOpen()}
 					data-testid="db-row-duplicate"
@@ -321,6 +333,12 @@
 				</div>
 			{/if}
 
+			{#if publishNote}
+				<p class="mb-3 rounded-lg bg-emerald-500/10 px-3 py-2 text-xs text-emerald-700 dark:text-emerald-300" role="status">
+					{publishNote}
+				</p>
+			{/if}
+
 			{#if uploadError}
 				<p class="mb-2 text-xs text-red-600 dark:text-red-400" role="alert">{uploadError}</p>
 			{/if}
@@ -374,3 +392,13 @@
 		</div>
 	{/if}
 </div>
+
+{#if row && !readonly}
+	<PublishLabSheet
+		bind:open={publishOpen}
+		pageId={store.pageId}
+		rowId={row.id}
+		pageTitle={titleProp ? ((row.props[titleProp.id] as string) ?? '') : 'Untitled'}
+		onnotify={(msg) => (publishNote = msg)}
+	/>
+{/if}

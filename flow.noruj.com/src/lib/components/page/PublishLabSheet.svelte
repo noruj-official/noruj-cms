@@ -10,17 +10,20 @@
 		slugifyLabTitle,
 		type LabCategory,
 		type LabComponentItem,
-		type LabEntryView
+		type LabEntryView,
+		type SiteRouteView
 	} from '#lib/noruj-lab.js';
 
 	let {
 		open = $bindable(false),
 		pageId,
+		rowId,
 		pageTitle,
 		onnotify
 	}: {
 		open: boolean;
-		pageId: string;
+		pageId?: string;
+		rowId?: string;
 		pageTitle: string;
 		onnotify?: (msg: string) => void;
 	} = $props();
@@ -29,11 +32,13 @@
 	let saving = $state(false);
 	let errorMsg = $state('');
 	let categories = $state<LabCategory[]>([]);
+	let siteRoutes = $state<SiteRouteView[]>([]);
 	let linkedEntry = $state<LabEntryView | null>(null);
 
 	let title = $state('');
 	let slug = $state('');
 	let slugTouched = $state(false);
+	let routeId = $state('lab');
 	let category = $state('ai');
 	let summary = $state('');
 	let problem = $state('');
@@ -61,10 +66,17 @@
 	let mediaError = $state('');
 	let mediaFiles = $state<LabMediaFile[] | null>(null);
 
+	const publishableRoutes = $derived(siteRoutes.filter((r) => r.kind === 'collection' || r.kind === 'page'));
+	const routeOptions = $derived(
+		publishableRoutes.map((r) => ({ value: r.id, label: `${r.label} (/${r.slug})` }))
+	);
+	const activeRouteSlug = $derived(
+		siteRoutes.find((r) => r.id === routeId)?.slug ?? linkedEntry?.routeSlug ?? 'lab'
+	);
 	const categoryOptions = $derived(categories.map((c) => ({ value: c.id, label: c.label })));
 	const liveUrl = $derived(
 		linkedEntry?.status === 'published' && linkedEntry.slug
-			? `https://www.noruj.com/lab/${linkedEntry.slug}`
+			? `https://www.noruj.com/${activeRouteSlug}/${linkedEntry.slug}`
 			: null
 	);
 
@@ -73,19 +85,23 @@
 		errorMsg = '';
 		mediaPickerOpen = false;
 		try {
-			const [catRes, entryRes] = await Promise.all([
+			const query = rowId
+				? `sourceRowId=${encodeURIComponent(rowId)}`
+				: `sourcePageId=${encodeURIComponent(pageId ?? '')}`;
+			const [catRes, routeRes, entryRes] = await Promise.all([
 				api<{ categories: LabCategory[] }>('/api/lab/categories'),
-				api<{ entry: LabEntryView | null }>(
-					`/api/lab?sourcePageId=${encodeURIComponent(pageId)}`
-				)
+				api<{ routes: SiteRouteView[] }>('/api/site/routes'),
+				api<{ entry: LabEntryView | null }>(`/api/lab?${query}`)
 			]);
 			categories = catRes.categories;
+			siteRoutes = routeRes.routes;
 			linkedEntry = entryRes.entry;
 			if (entryRes.entry) {
 				const e = entryRes.entry;
 				title = e.title;
 				slug = e.slug;
 				slugTouched = true;
+				routeId = e.routeId || 'lab';
 				category = e.category;
 				summary = e.summary;
 				problem = e.problem;
@@ -98,9 +114,10 @@
 				status = e.status;
 				components = e.components.map((c) => ({ ...c, uid: nextUid++ }));
 			} else {
-				title = pageTitle || 'Untitled Lab Post';
+				title = pageTitle || 'Untitled Page';
 				slug = slugifyLabTitle(title);
 				slugTouched = false;
+				routeId = publishableRoutes[0]?.id ?? 'lab';
 				category = categories[0]?.id ?? 'ai';
 				summary = '';
 				problem = '';
@@ -114,7 +131,7 @@
 				components = [];
 			}
 		} catch (e) {
-			errorMsg = e instanceof Error ? e.message : 'Could not load Lab publishing info';
+			errorMsg = e instanceof Error ? e.message : 'Could not load publishing info';
 		} finally {
 			loading = false;
 		}
@@ -164,7 +181,9 @@
 			const res = await api<{ entry: LabEntryView }>('/api/lab', {
 				method: 'POST',
 				json: {
-					sourcePageId: pageId,
+					sourcePageId: rowId ? undefined : pageId,
+					sourceRowId: rowId,
+					routeId,
 					id: linkedEntry?.id,
 					title: title.trim(),
 					slug: slug.trim() || slugifyLabTitle(title),
@@ -184,10 +203,11 @@
 			linkedEntry = res.entry;
 			status = res.entry.status;
 			slug = res.entry.slug;
+			const publishedSlug = res.entry.routeSlug ?? activeRouteSlug;
 			onnotify?.(
 				targetStatus === 'published'
-					? `Published to noruj.com/lab/${res.entry.slug}`
-					: 'Saved Lab draft'
+					? `Published to noruj.com/${publishedSlug}/${res.entry.slug}`
+					: 'Saved draft'
 			);
 		} catch (e) {
 			errorMsg = e instanceof Error ? e.message : 'Publish failed';
@@ -197,13 +217,13 @@
 	}
 </script>
 
-<Sheet bind:open side="right" widthClass="w-[min(94vw,460px)]" ariaLabel="Publish to Noruj Lab">
+<Sheet bind:open side="right" widthClass="w-[min(94vw,460px)]" ariaLabel="Publish to noruj.com">
 	<div class="flex items-center justify-between border-b border-border px-5 py-4">
 		<div class="flex items-center gap-2">
 			<Globe size={18} class="text-accent" aria-hidden="true" />
 			<div>
-				<h2 class="text-base font-semibold leading-tight">Publish to Noruj Lab</h2>
-				<p class="text-xs text-muted">Sync this doc to noruj.com/lab</p>
+				<h2 class="text-base font-semibold leading-tight">Publish to noruj.com</h2>
+				<p class="text-xs text-muted">Choose a site section and sync this {rowId ? 'project page' : 'document'}</p>
 			</div>
 		</div>
 		<button
@@ -222,7 +242,7 @@
 		{:else}
 			{#if liveUrl}
 				<div class="flex items-center justify-between gap-2 rounded-lg border border-border bg-accent-soft/60 px-3 py-2 text-xs">
-					<span class="truncate font-mono text-accent">Live: /lab/{linkedEntry?.slug}</span>
+					<span class="truncate font-mono text-accent">Live: /{activeRouteSlug}/{linkedEntry?.slug}</span>
 					<a
 						href={liveUrl}
 						target="_blank"
@@ -231,6 +251,13 @@
 					>
 						Open <ExternalLink size={12} />
 					</a>
+				</div>
+			{/if}
+
+			{#if routeOptions.length > 0}
+				<div class="space-y-1">
+					<label for="lab-route" class="text-xs font-medium text-muted">Website section / route</label>
+					<Select id="lab-route" bind:value={routeId} options={routeOptions} ariaLabel="Website section" />
 				</div>
 			{/if}
 

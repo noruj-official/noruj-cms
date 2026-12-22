@@ -22,8 +22,7 @@ hard-codes it.
 - **Trash** — everything is soft-deleted first; restore, restore all, or delete forever.
 - **Auth** — Google only, restricted to an allow-list of exact email addresses.
 
-See [PLAN.md](PLAN.md) for scope, security model, test coverage and what is *not* built, and
-[DEPLOY.md](DEPLOY.md) for the step-by-step deploy to `flow.noruj.com`.
+Deploy both apps from the repo root with `npm run deploy` (after `npx wrangler login` and `npx cf auth login`).
 
 ## Develop
 

@@ -9,14 +9,11 @@ Unified repository for **Noruj**, combining both applications and centralized AI
 | **Flow** | [`flow.noruj.com/`](./flow.noruj.com) | Owner-only workspace, Notion-style docs, Jira-lite issues/boards/calendar, and Lab Publisher | `http://localhost:5173` |
 | **Site** | [`noruj.com/`](./noruj.com) | Public lab & site (`noruj.com`, `/lab`, `/lab/[slug]`, `/videos`, `/about`) | `http://localhost:5174` |
 
-See [`MIGRATION_PLAN.md`](./MIGRATION_PLAN.md) for the shared Cloudflare D1 / R2 / Better Auth architecture and migration status.
-
 ## Quick Start
 
 ```sh
-# Install dependencies inside each app (if needed)
-npm --prefix flow.noruj.com install
-npm --prefix noruj.com install
+# Install dependencies inside each app
+npm run install:all
 
 # Run both apps together
 npm run dev
@@ -30,6 +27,10 @@ npm run check
 
 # Build both apps
 npm run build
+
+# Deploy both apps to Cloudflare
+npm run deploy:dry-run   # preview steps
+npm run deploy           # real deploy
 ```
 
 ## Centralized AI / LLM Context
@@ -43,7 +44,6 @@ All agent instructions, MCP configuration, and documentation references live at 
 - [`.mcp.json`](./.mcp.json) — Official Svelte MCP server (`@sveltejs/mcp`) for live docs & `svelte-autofixer`.
 - [`docs/llm/bits-ui.md`](./docs/llm/bits-ui.md) — Bits UI v2 patterns and live `llms.txt` endpoints.
 - [`docs/llm/research-protocol.md`](./docs/llm/research-protocol.md) — Workflow for checking installed versions and fetching live docs via MCP / web search before coding.
-- [`MIGRATION_PLAN.md`](./MIGRATION_PLAN.md) — Persistent cross-app architecture & progress tracker.
 
 ## Repository Notes
 

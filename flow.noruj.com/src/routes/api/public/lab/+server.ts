@@ -5,11 +5,12 @@ import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ url, setHeaders }) => {
 	const category = url.searchParams.get('category') || undefined;
+	const route = url.searchParams.get('route') || undefined;
 	const limitParam = Number(url.searchParams.get('limit'));
 	const limit = Number.isFinite(limitParam) && limitParam > 0 ? limitParam : 100;
 
 	const [entries, categories] = await Promise.all([
-		listPublishedLabEntries(env.DB, { category, limit }),
+		listPublishedLabEntries(env.DB, { category, route, limit }),
 		listLabCategories(env.DB)
 	]);
 

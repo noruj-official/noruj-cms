@@ -8,12 +8,18 @@ import {
 	type LabCategory,
 	type LabComponentItem,
 	type LabEntryView,
-	type LabPublishInput
+	type LabPublishInput,
+	type SiteRouteInput,
+	type SiteRouteKind,
+	type SiteRouteView
 } from '#lib/noruj-lab.js';
 
 type LabEntryRow = {
 	id: string;
 	source_page_id: string | null;
+	source_row_id: string | null;
+	route_id: string;
+	route_slug?: string | null;
 	slug: string;
 	category: string;
 	title: string;
@@ -31,6 +37,18 @@ type LabEntryRow = {
 	created_at: number;
 	updated_at: number;
 	published_at: number | null;
+};
+
+type SiteRouteRow = {
+	id: string;
+	slug: string;
+	label: string;
+	description: string;
+	kind: SiteRouteKind;
+	icon: string;
+	sort_order: number;
+	visible_in_nav: number;
+	post_count?: number;
 };
 
 type CategoryRow = {
@@ -64,6 +82,9 @@ function toLabEntryView(row: LabEntryRow): LabEntryView {
 	return {
 		id: row.id,
 		sourcePageId: row.source_page_id,
+		sourceRowId: row.source_row_id ?? null,
+		routeId: row.route_id ?? 'lab',
+		routeSlug: row.route_slug ?? undefined,
 		slug: row.slug,
 		category: row.category,
 		title: row.title,
@@ -82,6 +103,115 @@ function toLabEntryView(row: LabEntryRow): LabEntryView {
 		updatedAt: row.updated_at,
 		publishedAt: row.published_at
 	};
+}
+
+function toSiteRouteView(row: SiteRouteRow): SiteRouteView {
+	return {
+		id: row.id,
+		slug: row.slug,
+		label: row.label,
+		description: row.description,
+		kind: row.kind,
+		icon: row.icon,
+		sortOrder: row.sort_order,
+		visibleInNav: Boolean(row.visible_in_nav),
+		postCount: row.post_count ?? 0
+	};
+}
+
+export async function listSiteRoutes(db: D1Database): Promise<SiteRouteView[]> {
+	const { results } = await db
+		.prepare(
+			`SELECT r.id, r.slug, r.label, r.description, r.kind, r.icon, r.sort_order, r.visible_in_nav,
+			        (SELECT COUNT(*) FROM lab_entries e WHERE e.route_id = r.id) AS post_count
+			   FROM site_routes r
+			  ORDER BY r.sort_order ASC, r.label ASC`
+		)
+		.all<SiteRouteRow>();
+	return results.map(toSiteRouteView);
+}
+
+export async function upsertSiteRoute(db: D1Database, input: SiteRouteInput): Promise<SiteRouteView> {
+	const now = Date.now();
+	const id = input.id?.trim() || crypto.randomUUID();
+	const slugConflict = await db
+		.prepare(`SELECT id FROM site_routes WHERE slug = ? AND id != ?`)
+		.bind(input.slug, id)
+		.first<{ id: string }>();
+	if (slugConflict) {
+		throw error(409, `Route slug "/${input.slug}" is already in use.`);
+	}
+
+	const existing = await db
+		.prepare(`SELECT id FROM site_routes WHERE id = ?`)
+		.bind(id)
+		.first<{ id: string }>();
+
+	if (existing) {
+		await db
+			.prepare(
+				`UPDATE site_routes
+				    SET slug = ?, label = ?, description = ?, kind = ?, icon = ?, sort_order = ?, visible_in_nav = ?, updated_at = ?
+				  WHERE id = ?`
+			)
+			.bind(
+				input.slug,
+				input.label,
+				input.description,
+				input.kind,
+				input.icon,
+				input.sortOrder,
+				input.visibleInNav ? 1 : 0,
+				now,
+				id
+			)
+			.run();
+	} else {
+		await db
+			.prepare(
+				`INSERT INTO site_routes (id, slug, label, description, kind, icon, sort_order, visible_in_nav, created_at, updated_at)
+				 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+			)
+			.bind(
+				id,
+				input.slug,
+				input.label,
+				input.description,
+				input.kind,
+				input.icon,
+				input.sortOrder,
+				input.visibleInNav ? 1 : 0,
+				now,
+				now
+			)
+			.run();
+	}
+
+	const saved = await db
+		.prepare(
+			`SELECT r.id, r.slug, r.label, r.description, r.kind, r.icon, r.sort_order, r.visible_in_nav,
+			        (SELECT COUNT(*) FROM lab_entries e WHERE e.route_id = r.id) AS post_count
+			   FROM site_routes r
+			  WHERE r.id = ?`
+		)
+		.bind(id)
+		.first<SiteRouteRow>();
+	if (!saved) throw error(500, 'Failed to read saved route');
+	return toSiteRouteView(saved);
+}
+
+export async function deleteSiteRoute(db: D1Database, id: string): Promise<void> {
+	if (id === 'lab' || id === 'videos' || id === 'about') {
+		throw error(400, 'Built-in routes can be renamed or hidden from navigation, but not deleted.');
+	}
+	const countRow = await db
+		.prepare(`SELECT COUNT(*) AS n FROM lab_entries WHERE route_id = ?`)
+		.bind(id)
+		.first<{ n: number }>();
+	if ((countRow?.n ?? 0) > 0) {
+		throw error(409, `Cannot delete this route because ${countRow?.n} published item(s) still use it.`);
+	}
+	await db.prepare(`DELETE FROM site_routes WHERE id = ?`).bind(id).run();
 }
 
 export async function listLabCategories(db: D1Database): Promise<LabCategory[]> {
@@ -134,36 +264,44 @@ export async function deleteLabCategory(db: D1Database, id: string): Promise<voi
 
 export async function listLabEntries(db: D1Database): Promise<LabEntryView[]> {
 	const { results } = await db
-		.prepare(`SELECT * FROM lab_entries ORDER BY updated_at DESC`)
+		.prepare(
+			`SELECT e.*, r.slug AS route_slug
+			   FROM lab_entries e
+			   LEFT JOIN site_routes r ON r.id = e.route_id
+			  ORDER BY e.updated_at DESC`
+		)
 		.all<LabEntryRow>();
 	return results.map(toLabEntryView);
 }
 
 export async function listPublishedLabEntries(
 	db: D1Database,
-	opts: { category?: string; limit?: number } = {}
+	opts: { category?: string; route?: string; limit?: number } = {}
 ): Promise<LabEntryView[]> {
 	const limit = Math.min(Math.max(opts.limit ?? 100, 1), 200);
+	const conditions: string[] = [`e.status = 'published'`];
+	const params: unknown[] = [];
+
 	if (opts.category) {
-		const { results } = await db
-			.prepare(
-				`SELECT * FROM lab_entries
-				  WHERE status = 'published' AND category = ?
-				  ORDER BY featured DESC, published_at DESC
-				  LIMIT ?`
-			)
-			.bind(opts.category, limit)
-			.all<LabEntryRow>();
-		return results.map(toLabEntryView);
+		conditions.push(`e.category = ?`);
+		params.push(opts.category);
 	}
+	if (opts.route) {
+		conditions.push(`(r.slug = ? OR e.route_id = ?)`);
+		params.push(opts.route, opts.route);
+	}
+	params.push(limit);
+
 	const { results } = await db
 		.prepare(
-			`SELECT * FROM lab_entries
-			  WHERE status = 'published'
-			  ORDER BY featured DESC, published_at DESC
+			`SELECT e.*, r.slug AS route_slug
+			   FROM lab_entries e
+			   LEFT JOIN site_routes r ON r.id = e.route_id
+			  WHERE ${conditions.join(' AND ')}
+			  ORDER BY e.featured DESC, e.published_at DESC
 			  LIMIT ?`
 		)
-		.bind(limit)
+		.bind(...params)
 		.all<LabEntryRow>();
 	return results.map(toLabEntryView);
 }
@@ -173,7 +311,12 @@ export async function getPublishedLabEntryBySlug(
 	slug: string
 ): Promise<LabEntryView | null> {
 	const row = await db
-		.prepare(`SELECT * FROM lab_entries WHERE slug = ? AND status = 'published'`)
+		.prepare(
+			`SELECT e.*, r.slug AS route_slug
+			   FROM lab_entries e
+			   LEFT JOIN site_routes r ON r.id = e.route_id
+			  WHERE e.slug = ? AND e.status = 'published'`
+		)
 		.bind(slug)
 		.first<LabEntryRow>();
 	return row ? toLabEntryView(row) : null;
@@ -184,8 +327,29 @@ export async function getLabEntryBySourcePage(
 	sourcePageId: string
 ): Promise<LabEntryView | null> {
 	const row = await db
-		.prepare(`SELECT * FROM lab_entries WHERE source_page_id = ?`)
+		.prepare(
+			`SELECT e.*, r.slug AS route_slug
+			   FROM lab_entries e
+			   LEFT JOIN site_routes r ON r.id = e.route_id
+			  WHERE e.source_page_id = ?`
+		)
 		.bind(sourcePageId)
+		.first<LabEntryRow>();
+	return row ? toLabEntryView(row) : null;
+}
+
+export async function getLabEntryBySourceRow(
+	db: D1Database,
+	sourceRowId: string
+): Promise<LabEntryView | null> {
+	const row = await db
+		.prepare(
+			`SELECT e.*, r.slug AS route_slug
+			   FROM lab_entries e
+			   LEFT JOIN site_routes r ON r.id = e.route_id
+			  WHERE e.source_row_id = ?`
+		)
+		.bind(sourceRowId)
 		.first<LabEntryRow>();
 	return row ? toLabEntryView(row) : null;
 }
@@ -200,7 +364,24 @@ export async function publishLabEntry(
 	let title = input.title;
 	let existing: LabEntryRow | null = null;
 
-	if (input.sourcePageId) {
+	if (input.sourceRowId) {
+		const dbRow = await db
+			.prepare(`SELECT id, page_id, props, content FROM db_rows WHERE id = ? AND user_id = ?`)
+			.bind(input.sourceRowId, userId)
+			.first<{ id: string; page_id: string; props: string; content: string | null }>();
+		if (!dbRow) throw error(404, 'Database row not found');
+		if (!bodyMd && dbRow.content) {
+			try {
+				bodyMd = docToMarkdown(JSON.parse(dbRow.content));
+			} catch {
+				bodyMd = '';
+			}
+		}
+		existing = await db
+			.prepare(`SELECT * FROM lab_entries WHERE source_row_id = ?`)
+			.bind(input.sourceRowId)
+			.first<LabEntryRow>();
+	} else if (input.sourcePageId) {
 		const page = await db
 			.prepare(`SELECT id, title, content, trashed_at FROM pages WHERE id = ? AND user_id = ?`)
 			.bind(input.sourcePageId, userId)
@@ -228,6 +409,7 @@ export async function publishLabEntry(
 			.first<LabEntryRow>();
 	}
 
+	const routeId = input.routeId || existing?.route_id || 'lab';
 	const slug = input.slug || existing?.slug || slugifyLabTitle(title);
 	if (!slug || slug.length < 2) {
 		throw error(400, 'Please provide a valid URL slug.');
@@ -251,13 +433,15 @@ export async function publishLabEntry(
 		await db
 			.prepare(
 				`UPDATE lab_entries
-				    SET source_page_id = ?, slug = ?, category = ?, title = ?, summary = ?, problem = ?,
+				    SET source_page_id = ?, source_row_id = ?, route_id = ?, slug = ?, category = ?, title = ?, summary = ?, problem = ?,
 				        components_json = ?, cost_inr = ?, youtube_url = ?, repo_url = ?, cover_url = ?,
 				        body_md = ?, results = ?, status = ?, featured = ?, updated_at = ?, published_at = ?
 				  WHERE id = ?`
 			)
 			.bind(
-				input.sourcePageId ?? existing.source_page_id,
+				input.sourceRowId ? null : (input.sourcePageId ?? existing.source_page_id),
+				input.sourceRowId ?? existing.source_row_id ?? null,
+				routeId,
 				slug,
 				input.category,
 				title,
@@ -281,14 +465,16 @@ export async function publishLabEntry(
 		await db
 			.prepare(
 				`INSERT INTO lab_entries (
-					id, source_page_id, slug, category, title, summary, problem,
+					id, source_page_id, source_row_id, route_id, slug, category, title, summary, problem,
 					components_json, cost_inr, youtube_url, repo_url, cover_url,
 					body_md, results, status, featured, created_at, updated_at, published_at
-				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 			)
 			.bind(
 				id,
-				input.sourcePageId ?? null,
+				input.sourceRowId ? null : (input.sourcePageId ?? null),
+				input.sourceRowId ?? null,
+				routeId,
 				slug,
 				input.category,
 				title,
@@ -311,7 +497,12 @@ export async function publishLabEntry(
 	}
 
 	const saved = await db
-		.prepare(`SELECT * FROM lab_entries WHERE id = ?`)
+		.prepare(
+			`SELECT e.*, r.slug AS route_slug
+			   FROM lab_entries e
+			   LEFT JOIN site_routes r ON r.id = e.route_id
+			  WHERE e.id = ?`
+		)
 		.bind(id)
 		.first<LabEntryRow>();
 	if (!saved) throw error(500, 'Failed to read saved Lab entry');

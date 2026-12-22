@@ -70,10 +70,37 @@ export const handle: Handle = async ({ event, resolve }) => {
 	}
 	if (event.locals.user && pathname === '/login') redirect(303, '/');
 
+	const themeModeRaw = event.cookies.get('flow_theme_mode');
+	const themeMode = themeModeRaw === 'light' || themeModeRaw === 'dark' ? themeModeRaw : null;
+	const themeAccentRaw = event.cookies.get('flow_theme_accent');
+	const themeAccent =
+		themeAccentRaw && ['blue', 'emerald', 'violet', 'amber', 'rose'].includes(themeAccentRaw)
+			? themeAccentRaw
+			: null;
+
 	const res = await svelteKitHandler({
 		auth,
 		event,
-		resolve: (e) => resolve(e),
+		resolve: (e) =>
+			resolve(e, {
+				transformPageChunk: ({ html }) => {
+					let out = html;
+					if (themeMode || themeAccent) {
+						const attrs = [
+							themeMode ? ` data-theme-mode="${themeMode}"` : '',
+							themeAccent ? ` data-accent="${themeAccent}"` : ''
+						].join('');
+						out = out.replace('<html lang="en">', `<html lang="en"${attrs}>`);
+					}
+					if (themeMode === 'dark') {
+						out = out.replace(
+							'<meta name="theme-color" content="#faf9f5" />',
+							'<meta name="theme-color" content="#0e0f11" />'
+						);
+					}
+					return out;
+				}
+			}),
 		building
 	});
 	return withSecurityHeaders(res);

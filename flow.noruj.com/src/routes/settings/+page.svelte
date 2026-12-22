@@ -165,12 +165,21 @@
 			if (mode === 'system') {
 				delete document.documentElement.dataset.themeMode;
 				localStorage.removeItem('flow.theme.mode');
+				document.cookie = 'flow_theme_mode=; Path=/; Max-Age=0; SameSite=Lax';
 			} else {
 				document.documentElement.dataset.themeMode = mode;
 				localStorage.setItem('flow.theme.mode', mode);
+				document.cookie = `flow_theme_mode=${mode}; Path=/; Max-Age=31536000; SameSite=Lax`;
+			}
+			const meta = document.querySelector('meta[name="theme-color"]');
+			if (meta) {
+				const isDark =
+					mode === 'dark' || (mode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+				meta.setAttribute('content', isDark ? '#0e0f11' : '#faf9f5');
 			}
 			document.documentElement.dataset.accent = accent;
 			localStorage.setItem('flow.theme.accent', accent);
+			document.cookie = `flow_theme_accent=${accent}; Path=/; Max-Age=31536000; SameSite=Lax`;
 		} catch {
 			/* ignore storage errors */
 		}

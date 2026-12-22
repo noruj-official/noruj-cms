@@ -8,6 +8,7 @@
 		Image as ImageIcon,
 		Inbox,
 		Keyboard,
+		Layers,
 		LayoutTemplate,
 		PanelLeftClose,
 		Search,
@@ -97,11 +98,11 @@
 		<button
 			type="button"
 			class="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs font-medium text-text shadow-xs transition-colors duration-150 hover:bg-surface-alt {focusRing}"
-			title="New database ({alt}+Shift+N)"
+			title="New project database ({alt}+Shift+N)"
 			onclick={() => workspace.create('database')}
 			data-testid="new-database"
 		>
-			<Database size={13} class="text-muted" aria-hidden="true" />Database
+			<Database size={13} class="text-muted" aria-hidden="true" />Project
 		</button>
 	</div>
 
@@ -173,9 +174,10 @@
 	<MovePicker />
 
 	<div class="border-t border-border bg-surface/50 p-2">
-		<p class="mb-1 px-2 {sectionLabel}">Noruj Lab</p>
+		<p class="mb-1 px-2 {sectionLabel}">noruj.com CMS</p>
 		<div class="mb-2 grid grid-cols-2 gap-0.5">
-			<a href="/lab" class={[footerLink, path.startsWith('/lab') && rowActive]} aria-current={path.startsWith('/lab') ? 'page' : undefined} data-testid="lab-link"><Globe size={14} aria-hidden="true" />Lab</a>
+			<a href="/site" class={[footerLink, 'col-span-2', path.startsWith('/site') && rowActive]} aria-current={path.startsWith('/site') ? 'page' : undefined} data-testid="site-routes-link"><Layers size={14} aria-hidden="true" />Site &amp; Routes</a>
+			<a href="/lab" class={[footerLink, path.startsWith('/lab') && rowActive]} aria-current={path.startsWith('/lab') ? 'page' : undefined} data-testid="lab-link"><Globe size={14} aria-hidden="true" />Content</a>
 			<a href="/categories" class={[footerLink, path.startsWith('/categories') && rowActive]} aria-current={path.startsWith('/categories') ? 'page' : undefined} data-testid="categories-link"><Tag size={14} aria-hidden="true" />Categories</a>
 			<a href="/media" class={[footerLink, path.startsWith('/media') && rowActive]} aria-current={path.startsWith('/media') ? 'page' : undefined} data-testid="media-link"><ImageIcon size={14} aria-hidden="true" />Media</a>
 			<a href="/inbox" class={[footerLink, path.startsWith('/inbox') && rowActive]} aria-current={path.startsWith('/inbox') ? 'page' : undefined} data-testid="inbox-link"><Inbox size={14} aria-hidden="true" />Inbox</a>

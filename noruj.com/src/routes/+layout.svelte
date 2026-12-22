@@ -16,10 +16,11 @@
 	import "@fontsource/jetbrains-mono/500.css";
 	import "../lib/styles/app.css";
 	import { page } from "$app/state";
-	import { NAV_LINKS, SITE, SOCIAL } from "#lib/shared/site";
+	import { SITE, SOCIAL } from "#lib/shared/site";
 
-	let { children } = $props();
+	let { data, children } = $props();
 	let open = $state(false);
+	const navLinks = $derived(data.navLinks);
 
 	afterNavigate(() => {
 		open = false;
@@ -65,7 +66,7 @@
 			</a>
 
 			<nav id="navigation" class="nav-links" aria-label="Main navigation">
-				{#each NAV_LINKS as item (item.href)}
+				{#each navLinks as item (item.href)}
 					<a
 						href={item.href}
 						class="nav-link"
@@ -125,7 +126,7 @@
 											</Dialog.Close>
 										</div>
 										<nav class="flex flex-col gap-1.5" aria-label="Mobile navigation">
-											{#each NAV_LINKS as item (item.href)}
+											{#each navLinks as item (item.href)}
 												<a
 													href={item.href}
 													class="flex items-center justify-between rounded-[10px] px-3.5 py-2.5 font-medium text-muted transition-colors duration-150 hover:bg-surface-alt hover:text-text aria-[current=page]:bg-accent-soft aria-[current=page]:font-semibold aria-[current=page]:text-accent"

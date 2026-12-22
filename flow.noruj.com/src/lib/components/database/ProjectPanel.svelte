@@ -6,10 +6,12 @@
 
 	let {
 		pageId,
-		open = $bindable(false)
+		open = $bindable(false),
+		onkeychange
 	}: {
 		pageId: string;
 		open?: boolean;
+		onkeychange?: (key: string | null) => void;
 	} = $props();
 
 	let keyInput = $state('');
@@ -45,20 +47,27 @@
 		return err instanceof ApiError ? err.message : fallback;
 	}
 
-	async function loadSprints(id: string, isCurrent: () => boolean) {
+	async function loadProject(id: string, isCurrent: () => boolean) {
 		sprintsLoading = true;
 		sprintsError = null;
 		try {
-			const res = await api<{ sprints: SprintView[] }>(
-				`/api/projects/sprints?pageId=${encodeURIComponent(id)}`
-			);
+			const [sprintsRes, keyRes] = await Promise.all([
+				api<{ sprints: SprintView[] }>(`/api/projects/sprints?pageId=${encodeURIComponent(id)}`),
+				api<{ projectKey: string | null; nextIssueNumber: number }>(
+					`/api/projects/key?pageId=${encodeURIComponent(id)}`
+				)
+			]);
 			if (isCurrent()) {
-				sprints = res.sprints ?? [];
+				sprints = sprintsRes.sprints ?? [];
+				activeKey = keyRes.projectKey;
+				nextIssueNumber = keyRes.nextIssueNumber;
+				if (keyRes.projectKey) keyInput = keyRes.projectKey;
+				onkeychange?.(keyRes.projectKey);
 				loadedPageId = id;
 			}
 		} catch (err) {
 			if (isCurrent()) {
-				sprintsError = errorMessage(err, 'Could not load sprints.');
+				sprintsError = errorMessage(err, 'Could not load project settings.');
 			}
 		} finally {
 			if (isCurrent()) {
@@ -81,7 +90,7 @@
 		}
 		if (!isOpen || loadedPageId === id) return;
 		let current = true;
-		void loadSprints(id, () => current);
+		void loadProject(id, () => current);
 		return () => {
 			current = false;
 		};
@@ -105,6 +114,7 @@
 			activeKey = res.projectKey;
 			nextIssueNumber = res.nextIssueNumber;
 			keyInput = res.projectKey;
+			onkeychange?.(res.projectKey);
 			keySaved = `Saved key ${res.projectKey} (next issue ${res.projectKey}-${res.nextIssueNumber}).`;
 		} catch (err) {
 			keyError = errorMessage(err, 'Could not save project key.');

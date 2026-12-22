@@ -10,7 +10,6 @@ This is the single source of truth for **every AI coding agent and LLM** working
 | **Site** | `noruj.com/` | Public lab & marketing site (`noruj.com`, `/lab`, `/lab/[slug]`, `/videos`, `/about`) | `5174` |
 
 - **Shared backend direction:** Single Cloudflare D1 database (canonical schema & SQL migrations live in `flow.noruj.com/migrations/`), R2 media storage, and Better Auth (`camelCase` auth columns).
-- **Persistent project plan:** Read and update [MIGRATION_PLAN.md](./MIGRATION_PLAN.md) when working on cross-app migration or architecture tasks.
 - **Root commands:**
   - `npm run dev` — run both apps via `scripts/dev-all.mjs`
   - `npm run dev:flow` / `npm run dev:site` — run one app
@@ -55,7 +54,6 @@ This is the single source of truth for **every AI coding agent and LLM** working
    - Every `flow.noruj.com` SQL query must scope by `user_id` and keep tenant-isolation tests passing.
 6. **Database Schema & Migrations:**
    - **Canonical migrations (`flow.noruj.com/migrations/`):** add sequential SQL migration files (e.g., `0013_*.sql`) and apply locally with `npm --prefix flow.noruj.com run db:migrate:local`.
-   - **Legacy Drizzle files (`noruj.com/drizzle/`):** never manually edit existing files in `drizzle/` or `drizzle/meta/` (`_journal.json`, `*_snapshot.json`). If Drizzle is ever re-enabled, change the schema source and run `npm run db:generate` so snapshots stay in sync.
 7. **Secrets:** Never commit `.env`, `.env.*` (except `.example`/`.test`), `.dev.vars`, or local `.cloudflare/state`.
 
 ## Verification Before Finishing

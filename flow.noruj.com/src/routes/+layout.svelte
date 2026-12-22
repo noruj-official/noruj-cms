@@ -37,10 +37,16 @@
 		mod = keyLabel('Mod', isMacPlatform());
 		try {
 			const mode = localStorage.getItem('flow.theme.mode');
-			if (mode === 'light' || mode === 'dark') document.documentElement.dataset.themeMode = mode;
+			if (mode === 'light' || mode === 'dark') {
+				document.documentElement.dataset.themeMode = mode;
+				document.cookie = `flow_theme_mode=${mode}; Path=/; Max-Age=31536000; SameSite=Lax`;
+				const meta = document.querySelector('meta[name="theme-color"]');
+				if (meta) meta.setAttribute('content', mode === 'dark' ? '#0e0f11' : '#faf9f5');
+			}
 			const accent = localStorage.getItem('flow.theme.accent');
 			if (accent && ['blue', 'emerald', 'violet', 'amber', 'rose'].includes(accent)) {
 				document.documentElement.dataset.accent = accent;
+				document.cookie = `flow_theme_accent=${accent}; Path=/; Max-Age=31536000; SameSite=Lax`;
 			}
 		} catch {
 			/* localStorage unavailable */

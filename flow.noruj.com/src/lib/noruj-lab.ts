@@ -41,8 +41,60 @@ const safeCoverUrlSchema = z
 		'Cover URL must be a relative path or start with http:// or https://'
 	);
 
+export const RESERVED_SITE_SLUGS = new Set([
+	'api',
+	'admin',
+	'auth',
+	'login',
+	'sitemap',
+	'robots',
+	'security',
+	'well-known',
+	'static',
+	'assets'
+]);
+
+export const siteRouteSlugSchema = z
+	.string()
+	.trim()
+	.toLowerCase()
+	.min(1, 'Route slug is required')
+	.max(50)
+	.regex(/^[a-z0-9-]+$/, 'Slug must use lowercase letters, numbers, and hyphens')
+	.refine((v) => !RESERVED_SITE_SLUGS.has(v), 'That slug is reserved');
+
+export const siteRouteKindSchema = z.enum(['collection', 'page', 'builtin']);
+
+export const siteRouteInputSchema = z.object({
+	id: z.string().trim().min(1).max(60).optional(),
+	slug: siteRouteSlugSchema,
+	label: z.string().trim().min(1, 'Label is required').max(60),
+	description: z.string().trim().max(300).default(''),
+	kind: siteRouteKindSchema.default('collection'),
+	icon: z.string().trim().max(30).default('globe'),
+	sortOrder: z.number().int().min(0).default(0),
+	visibleInNav: z.boolean().default(true)
+});
+
+export type SiteRouteInput = z.infer<typeof siteRouteInputSchema>;
+export type SiteRouteKind = z.infer<typeof siteRouteKindSchema>;
+
+export interface SiteRouteView {
+	id: string;
+	slug: string;
+	label: string;
+	description: string;
+	kind: SiteRouteKind;
+	icon: string;
+	sortOrder: number;
+	visibleInNav: boolean;
+	postCount?: number;
+}
+
 export const labPublishInputSchema = z.object({
 	sourcePageId: z.string().trim().min(1).optional(),
+	sourceRowId: z.string().trim().min(1).optional(),
+	routeId: z.string().trim().min(1).max(60).default('lab'),
 	id: z.string().trim().min(1).optional(),
 	slug: z
 		.string()
@@ -81,6 +133,9 @@ export interface LabCategory {
 export interface LabEntryView {
 	id: string;
 	sourcePageId: string | null;
+	sourceRowId: string | null;
+	routeId: string;
+	routeSlug?: string;
 	slug: string;
 	category: string;
 	title: string;

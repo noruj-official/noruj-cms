@@ -6,6 +6,7 @@ import { parseBody, requireUser } from '#lib/server/http.js';
 import {
 	deleteLabEntry,
 	getLabEntryBySourcePage,
+	getLabEntryBySourceRow,
 	listLabEntries,
 	publishLabEntry,
 	setLabEntryStatus
@@ -19,6 +20,11 @@ const statusPatchSchema = z.object({
 
 export const GET: RequestHandler = async (event) => {
 	requireUser(event);
+	const sourceRowId = event.url.searchParams.get('sourceRowId');
+	if (sourceRowId) {
+		const entry = await getLabEntryBySourceRow(env.DB, sourceRowId);
+		return json({ entry });
+	}
 	const sourcePageId = event.url.searchParams.get('sourcePageId');
 	if (sourcePageId) {
 		const entry = await getLabEntryBySourcePage(env.DB, sourcePageId);

@@ -6,6 +6,7 @@
 		Image as ImageIcon,
 		Inbox,
 		KanbanSquare,
+		Layers,
 		Tag
 	} from '@lucide/svelte';
 	import { api } from '#lib/api.js';
@@ -111,9 +112,18 @@
 	</p>
 
 	{#if labStats}
-		<div class="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Noruj Lab overview">
-			<a href="/lab" class={statCard}>
+		<div class="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-5" aria-label="noruj.com CMS overview">
+			<a href="/site" class={statCard}>
 				<span class="grid size-8 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent">
+					<Layers size={16} aria-hidden="true" />
+				</span>
+				<div class="min-w-0">
+					<p class="text-lg font-bold leading-tight tabular-nums">{labStats.routes}</p>
+					<p class="truncate text-xs text-muted">Site routes</p>
+				</div>
+			</a>
+			<a href="/lab" class={statCard}>
+				<span class="grid size-8 shrink-0 place-items-center rounded-lg bg-surface-alt text-text">
 					<Globe size={16} aria-hidden="true" />
 				</span>
 				<div class="min-w-0">
@@ -184,27 +194,20 @@
 			</div>
 		</section>
 	{:else}
-		<div class="mt-8 grid gap-3 sm:grid-cols-3">
+		<div class="mt-8 grid gap-3 sm:grid-cols-2">
 			<button type="button" class={tile} disabled={busy !== null} onclick={() => start('doc')} data-testid="home-new-page">
 				<span class="grid size-9 place-items-center rounded-lg bg-surface-alt text-text">
 					<FilePlus2 size={18} aria-hidden="true" />
 				</span>
-				<div class="mt-3 font-semibold">New note</div>
-				<div class="mt-0.5 text-sm text-muted">Capture docs, specs, and ideas with images and code blocks.</div>
+				<div class="mt-3 font-semibold">New page</div>
+				<div class="mt-0.5 text-sm text-muted">Write notes, docs, or articles. Publish directly to any section on <span class="font-mono text-text">noruj.com</span> when ready.</div>
 			</button>
-			<button type="button" class={labTile} disabled={busy !== null} onclick={() => start('lab')} data-testid="home-new-lab-post">
+			<button type="button" class={labTile} disabled={busy !== null} onclick={() => start('database')} data-testid="home-new-database">
 				<span class="grid size-9 place-items-center rounded-lg bg-accent-soft text-accent">
-					<Globe size={18} aria-hidden="true" />
-				</span>
-				<div class="mt-3 font-semibold">New Lab post</div>
-				<div class="mt-0.5 text-sm text-muted">Draft a build log and open the publisher for noruj.com.</div>
-			</button>
-			<button type="button" class={tile} disabled={busy !== null} onclick={() => start('database')} data-testid="home-new-database">
-				<span class="grid size-9 place-items-center rounded-lg bg-surface-alt text-text">
 					<KanbanSquare size={18} aria-hidden="true" />
 				</span>
-				<div class="mt-3 font-semibold">New project board</div>
-				<div class="mt-0.5 text-sm text-muted">Track issues, sprints, and builds as a table, board, or calendar.</div>
+				<div class="mt-3 font-semibold">New project</div>
+				<div class="mt-0.5 text-sm text-muted">A complete workspace with table, board, calendar, sprints, and full pages inside every row.</div>
 			</button>
 		</div>
 

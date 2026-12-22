@@ -3,6 +3,7 @@
 	// layout, and the row peek. It also wires the store to the browser: keyboard undo / redo, committing typed text when
 	// the tab is hidden or closed (audit defect 10), re-reading the data when the tab comes back (defect 8), and flushing
 	// before the page is left or the page tree is refreshed.
+	import { api } from '#lib/api.js';
 	import { KanbanSquare, X } from '@lucide/svelte';
 	import { beforeNavigate } from '$app/navigation';
 	import { onMount } from 'svelte';
@@ -29,6 +30,7 @@
 	const view = $derived(store.view);
 	let showAll = $state(false);
 	let projectOpen = $state(false);
+	let projectKey = $state<string | null>(null);
 	const capped = $derived(embedded && !showAll && view.type !== 'calendar');
 	const manyRows = $derived(embedded && view.type !== 'calendar' && store.visibleRows.length > EMBED_ROWS);
 	// [/embedded]
@@ -36,6 +38,11 @@
 	onMount(() => {
 		store.root = root ?? null;
 		store.restoreActiveView(); // after hydration: the server (and the first paint) show the first view
+		if (!embedded && !store.trashed) {
+			void api<{ projectKey: string | null }>(`/api/projects/key?pageId=${encodeURIComponent(store.pageId)}`)
+				.then((r) => (projectKey = r.projectKey))
+				.catch(() => {});
+		}
 		const flush = () => store.flush();
 		workspace.flushers.add(flush); // a refresh of the page tree (duplicate, ...) must not race our pending edits
 		return () => {
@@ -95,15 +102,20 @@
 			{#if !store.readOnly}
 				<button
 					type="button"
-					class="mt-0.5 inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs font-medium text-muted transition-colors hover:bg-surface-alt hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none max-sm:min-h-10"
+					class="mt-0.5 inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs font-medium text-muted transition-colors hover:bg-surface-alt hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none max-sm:min-h-10"
 					onclick={() => (projectOpen = true)}
 					data-testid="db-project-trigger"
 				>
 					<KanbanSquare size={14} aria-hidden="true" />
-					<span>Project</span>
+					<span>{projectKey ? `Project · ${projectKey}` : 'Project'}</span>
 				</button>
 			{/if}
 		</div>
+		{#if !embedded}
+			<p class="mt-1 mb-2 text-xs text-muted">
+				Each row is a full page with properties and a rich-text body — click any row to write notes or publish it to <span class="font-mono text-text">noruj.com</span>.
+			</p>
+		{/if}
 		<Toolbar {store} {view} />
 
 		<div
@@ -143,7 +155,7 @@
 		{/if}
 
 		{#if !store.readOnly}
-			<ProjectPanel pageId={store.pageId} bind:open={projectOpen} />
+			<ProjectPanel pageId={store.pageId} bind:open={projectOpen} onkeychange={(k) => (projectKey = k)} />
 		{/if}
 	{/if}
 </div>
