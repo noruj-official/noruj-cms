@@ -8,7 +8,6 @@ const SITE_DIR = resolve(ROOT, 'noruj.com');
 const FLOW_ENV = resolve(FLOW_DIR, '.env.production');
 const SITE_ENV = resolve(SITE_DIR, '.env.production');
 const FLOW_D1_NAME = process.env.FLOW_D1_NAME || 'flow';
-const ACCOUNT_ID = 'eb90c8072673f0be9cf5f37918100885';
 const DRY_RUN = process.argv.includes('--dry-run');
 
 const FLOW_SECRET_KEYS = [
@@ -73,37 +72,51 @@ function writeFilteredSecrets(envPath, allowedKeys, outPath) {
 	return lines.length;
 }
 
+function parseJsonFromCf(stdout) {
+	const text = (stdout ?? '').trim();
+	const arrStart = text.indexOf('[');
+	const objStart = text.indexOf('{');
+	const start =
+		arrStart >= 0 && objStart >= 0 ? Math.min(arrStart, objStart) : arrStart >= 0 ? arrStart : objStart;
+	if (start < 0) throw new Error(`Could not parse JSON from cf output: ${text.slice(0, 200)}`);
+	return JSON.parse(text.slice(start));
+}
+
 function ensureAuth() {
-	console.log('1/5 Checking Cloudflare authentication...');
-	const check = spawnSync('npx', ['wrangler', 'whoami', '--json'], { cwd: SITE_DIR, stdio: 'pipe', encoding: 'utf8' });
+	console.log('1/5 Checking Cloudflare authentication (cf)...');
+	const check = spawnSync('npx', ['cf', 'auth', 'whoami', '--json'], { cwd: SITE_DIR, stdio: 'pipe', encoding: 'utf8' });
 	if (check.status !== 0) {
-		console.error('Not logged in to Cloudflare. Run: npx wrangler login');
+		console.error('Not logged in to Cloudflare. Run: npx cf auth login');
 		process.exit(1);
 	}
 	try {
-		const info = JSON.parse(check.stdout);
+		const info = parseJsonFromCf(check.stdout);
+		if (!info.authenticated) {
+			console.error('Not logged in to Cloudflare. Run: npx cf auth login');
+			process.exit(1);
+		}
 		console.log(`   Logged in as ${info.email ?? 'Cloudflare user'}`);
 	} catch {}
 }
 
 function ensureFlowD1(flowVars) {
-	console.log(`2/5 Checking Flow D1 database '${FLOW_D1_NAME}'...`);
+	console.log(`2/5 Checking Flow D1 database '${FLOW_D1_NAME}' (cf)...`);
 	if (flowVars.FLOW_D1_ID && !flowVars.FLOW_D1_ID.startsWith('REPLACE_')) {
 		console.log(`   Using configured FLOW_D1_ID=${flowVars.FLOW_D1_ID}`);
 		return flowVars.FLOW_D1_ID;
 	}
 	if (DRY_RUN) {
-		console.log(`   [dry-run] Would look up or create D1 '${FLOW_D1_NAME}' (never touches legacy 'noruj-lab')`);
+		console.log(`   [dry-run] Would look up or create D1 '${FLOW_D1_NAME}' via cf (never touches legacy 'noruj-lab')`);
 		return 'REPLACE_WITH_D1_DATABASE_ID';
 	}
-	const listOut = run(FLOW_DIR, ['wrangler', 'd1', 'list', '--json'], { stdio: 'pipe' });
-	const list = JSON.parse(listOut);
+	const listOut = run(FLOW_DIR, ['cf', 'd1', 'list', '--name', FLOW_D1_NAME, '-q'], { stdio: 'pipe' });
+	const list = parseJsonFromCf(listOut);
 	let db = Array.isArray(list) ? list.find((d) => d.name === FLOW_D1_NAME) : undefined;
 	if (!db) {
 		console.log(`   Creating D1 database '${FLOW_D1_NAME}'...`);
-		run(FLOW_DIR, ['wrangler', 'd1', 'create', FLOW_D1_NAME]);
-		const afterOut = run(FLOW_DIR, ['wrangler', 'd1', 'list', '--json'], { stdio: 'pipe' });
-		const after = JSON.parse(afterOut);
+		run(FLOW_DIR, ['cf', 'd1', 'create', '--name', FLOW_D1_NAME]);
+		const afterOut = run(FLOW_DIR, ['cf', 'd1', 'list', '--name', FLOW_D1_NAME, '-q'], { stdio: 'pipe' });
+		const after = parseJsonFromCf(afterOut);
 		db = Array.isArray(after) ? after.find((d) => d.name === FLOW_D1_NAME) : undefined;
 	}
 	if (!db?.uuid) throw new Error(`Could not resolve D1 UUID for '${FLOW_D1_NAME}'`);
@@ -112,44 +125,16 @@ function ensureFlowD1(flowVars) {
 }
 
 function deployFlow(d1Id, flowVars) {
-	console.log('3/5 Migrating D1 & deploying flow.noruj.com...');
+	console.log('3/5 Migrating D1 & deploying flow.noruj.com (cf)...');
 	const r2 = flowVars.FLOW_R2_BUCKET;
 	const hasR2 = Boolean(r2 && !r2.startsWith('REPLACE_'));
 	if (!hasR2) {
 		console.warn('   ⚠️  FLOW_R2_BUCKET is not configured yet (placeholder). Deploying Flow WITHOUT R2 FILES binding.');
 	}
 
-	const tmpWrangler = resolve(FLOW_DIR, 'wrangler.deploy.tmp.jsonc');
 	const tmpSecrets = resolve(FLOW_DIR, '.env.deploy.tmp');
 	try {
-		if (!DRY_RUN) {
-			writeFileSync(
-				tmpWrangler,
-				JSON.stringify(
-					{
-						name: 'flow',
-						account_id: ACCOUNT_ID,
-						compatibility_date: '2026-12-01',
-						compatibility_flags: ['nodejs_compat'],
-						d1_databases: [
-							{
-								binding: 'DB',
-								database_name: FLOW_D1_NAME,
-								database_id: d1Id,
-								migrations_dir: 'migrations'
-							}
-						]
-					},
-					null,
-					2
-				),
-				'utf8'
-			);
-		}
-		run(FLOW_DIR, ['wrangler', 'd1', 'migrations', 'apply', FLOW_D1_NAME, '--remote', '--config', 'wrangler.deploy.tmp.jsonc'], {
-			input: 'y\n',
-			stdio: ['pipe', 'inherit', 'inherit']
-		});
+		run(FLOW_DIR, ['cf', 'd1', 'migrations', 'apply', d1Id, '--dir', 'migrations']);
 
 		const openRouterKey = flowVars.OPENROUTER_API_KEY;
 		const hasOpenRouterKey = Boolean(openRouterKey && !openRouterKey.startsWith('REPLACE_'));
@@ -165,7 +150,6 @@ function deployFlow(d1Id, flowVars) {
 		console.log(`   Passing ${count} active Flow secrets (excluding placeholder/resource vars).`);
 		run(FLOW_DIR, ['cf', 'deploy', '--secrets-file', tmpSecrets], { env: buildEnv });
 	} finally {
-		rmSync(tmpWrangler, { force: true });
 		rmSync(tmpSecrets, { force: true });
 	}
 }
