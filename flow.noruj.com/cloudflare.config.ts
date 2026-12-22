@@ -17,6 +17,9 @@ const PROD_D1_NAME = process.env.FLOW_D1_NAME || 'flow';
 const PROD_D1_ID = process.env.FLOW_D1_ID || 'REPLACE_WITH_D1_DATABASE_ID';
 const PROD_R2_BUCKET = process.env.FLOW_R2_BUCKET;
 const hasR2Bucket = Boolean(PROD_R2_BUCKET && !PROD_R2_BUCKET.startsWith('REPLACE_'));
+const hasOpenRouterKey = Boolean(
+	process.env.OPENROUTER_API_KEY && !process.env.OPENROUTER_API_KEY.startsWith('REPLACE_')
+);
 
 const worker = {
 	name: 'flow',
@@ -42,7 +45,7 @@ export default defineConfig((ctx) => {
 					GOOGLE_CLIENT_SECRET: bindings.secret(),
 					ALLOWED_EMAILS: bindings.secret(),
 					// Optional AI (Settings → AI):
-					OPENROUTER_API_KEY: bindings.secret(),
+					...(hasOpenRouterKey ? { OPENROUTER_API_KEY: bindings.secret() } : {}),
 					AI: bindings.ai()
 				}
 			}

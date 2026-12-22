@@ -151,7 +151,14 @@ function deployFlow(d1Id, flowVars) {
 			stdio: ['pipe', 'inherit', 'inherit']
 		});
 
-		const buildEnv = { FLOW_D1_NAME, FLOW_D1_ID: d1Id, ...(hasR2 ? { FLOW_R2_BUCKET: r2 } : {}) };
+		const openRouterKey = flowVars.OPENROUTER_API_KEY;
+		const hasOpenRouterKey = Boolean(openRouterKey && !openRouterKey.startsWith('REPLACE_'));
+		const buildEnv = {
+			FLOW_D1_NAME,
+			FLOW_D1_ID: d1Id,
+			...(hasR2 ? { FLOW_R2_BUCKET: r2 } : {}),
+			...(hasOpenRouterKey ? { OPENROUTER_API_KEY: openRouterKey } : {})
+		};
 		run(FLOW_DIR, ['vite', 'build', '--mode', 'production'], { env: buildEnv });
 
 		const count = writeFilteredSecrets(FLOW_ENV, FLOW_SECRET_KEYS, tmpSecrets);

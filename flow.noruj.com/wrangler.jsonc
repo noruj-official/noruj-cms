@@ -1,25 +1,37 @@
 {
-  // LOCAL TOOLING ONLY: used by `wrangler types` (npm run cf-typegen) and by the local migration scripts
-  // (`wrangler d1 migrations apply DB --local`). The Worker's real configuration — local AND production —
-  // lives in cloudflare.config.ts, which is what `vite dev`, `vite preview` and `cf deploy` read.
-  // Nothing here is ever deployed, so there are no production IDs or emails in this file.
-  "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "flow",
-  "compatibility_date": "2026-12-01",
-  "compatibility_flags": ["nodejs_compat"],
-  "d1_databases": [
-    {
-      "binding": "DB",
-      "database_name": "flow-local",
-      "database_id": "00000000-0000-0000-0000-000000000000",
-      "migrations_dir": "migrations"
-    }
-  ],
-  "r2_buckets": [{ "binding": "FILES", "bucket_name": "flow-files-local" }],
-  "vars": {
-    "BETTER_AUTH_URL": "http://localhost:5173",
-    "APP_NAME": "Flow",
-    "DEV_AUTH": "1",
-    "ALLOWED_EMAILS": "me@example.test,other@example.test"
-  }
+	// LOCAL TOOLING ONLY: used by `wrangler types` (npm run cf-typegen) and by the local migration scripts
+	// (`wrangler d1 migrations apply DB --local`). The Worker's real configuration — local AND production —
+	// lives in cloudflare.config.ts, which is what `vite dev`, `vite preview` and `cf deploy` read.
+	// Nothing here is ever deployed, so there are no production IDs or emails in this file.
+	"$schema": "./node_modules/wrangler/config-schema.json",
+	"name": "flow",
+	"compatibility_date": "2026-12-01",
+	"compatibility_flags": [
+		"nodejs_compat"
+	],
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "flow-local",
+			"database_id": "00000000-0000-0000-0000-000000000000",
+			"migrations_dir": "migrations"
+		},
+		{
+			"binding": "flow",
+			"database_name": "flow",
+			"database_id": "3fc2d3cf-f31b-4f78-8452-80f61e88c160"
+		}
+	],
+	"r2_buckets": [
+		{
+			"binding": "FILES",
+			"bucket_name": "flow-files-local"
+		}
+	],
+	"vars": {
+		"BETTER_AUTH_URL": "http://localhost:5173",
+		"APP_NAME": "Flow",
+		"DEV_AUTH": "1",
+		"ALLOWED_EMAILS": "me@example.test,other@example.test"
+	}
 }
