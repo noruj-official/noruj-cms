@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
 	import {
 		FilePlus2,
 		Globe,
@@ -7,11 +8,12 @@
 		KanbanSquare,
 		Tag
 	} from '@lucide/svelte';
+	import { api } from '#lib/api.js';
 	import PageIcon from '#lib/components/page/PageIcon.svelte';
 	import { createGettingStarted } from '#lib/components/shell/getting-started.js';
 	import { describeError } from '#lib/components/tree/errors.js';
 	import { relativeTime } from '#lib/relative-time.js';
-	import type { PageSummary } from '#lib/schemas.js';
+	import type { Page, PageSummary } from '#lib/schemas.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import type { PageProps } from './$types';
 
@@ -30,18 +32,31 @@
 	const hour = new Date().getHours();
 	const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
 
-	let busy = $state<'doc' | 'database' | 'tour' | null>(null);
+	let busy = $state<'doc' | 'lab' | 'database' | 'tour' | null>(null);
 	let failure = $state<string | null>(null);
 
 	const labStats = $derived(data.labStats);
 
-	async function start(what: 'doc' | 'database' | 'tour') {
+	async function start(what: 'doc' | 'lab' | 'database' | 'tour') {
 		if (busy) return;
 		busy = what;
 		failure = null;
 		try {
-			if (what === 'tour') await createGettingStarted();
-			else await workspace.create(what);
+			if (what === 'tour') {
+				await createGettingStarted();
+			} else if (what === 'lab') {
+				const page = await api<Page>('/api/pages', {
+					method: 'POST',
+					json: { kind: 'doc', parent_id: null }
+				});
+				const { cover_key: _c, content: _b, schema: _s, trashed_at: _t, created_at: _a, ...summary } = page;
+				if (!workspace.pages.some((p) => p.id === page.id)) {
+					workspace.pages = [...workspace.pages, summary];
+				}
+				await goto(`/p/${page.id}?publish=1`);
+			} else {
+				await workspace.create(what);
+			}
 		} catch (e) {
 			failure = describeError(e);
 		} finally {
@@ -51,6 +66,8 @@
 
 	const tile =
 		'group cursor-pointer rounded-xl border border-border bg-surface p-4 text-left shadow-sm transition-all hover:border-accent/50 hover:bg-surface-alt/60 focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60';
+	const labTile =
+		'group cursor-pointer rounded-xl border border-accent/35 bg-accent-soft/25 p-4 text-left shadow-sm transition-all hover:border-accent hover:bg-accent-soft/45 focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60';
 	const link =
 		'flex items-center gap-2.5 px-4 py-2.5 text-sm transition-colors hover:bg-surface-alt focus-visible:bg-surface-alt focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2';
 	const statCard =
@@ -167,19 +184,26 @@
 			</div>
 		</section>
 	{:else}
-		<div class="mt-8 grid gap-3 sm:grid-cols-2">
+		<div class="mt-8 grid gap-3 sm:grid-cols-3">
 			<button type="button" class={tile} disabled={busy !== null} onclick={() => start('doc')} data-testid="home-new-page">
-				<span class="grid size-9 place-items-center rounded-lg bg-accent-soft text-accent">
+				<span class="grid size-9 place-items-center rounded-lg bg-surface-alt text-text">
 					<FilePlus2 size={18} aria-hidden="true" />
 				</span>
-				<div class="mt-3 font-semibold">New page</div>
-				<div class="mt-0.5 text-sm text-muted">Write notes, specs, and Lab docs with images and code blocks.</div>
+				<div class="mt-3 font-semibold">New note</div>
+				<div class="mt-0.5 text-sm text-muted">Capture docs, specs, and ideas with images and code blocks.</div>
+			</button>
+			<button type="button" class={labTile} disabled={busy !== null} onclick={() => start('lab')} data-testid="home-new-lab-post">
+				<span class="grid size-9 place-items-center rounded-lg bg-accent-soft text-accent">
+					<Globe size={18} aria-hidden="true" />
+				</span>
+				<div class="mt-3 font-semibold">New Lab post</div>
+				<div class="mt-0.5 text-sm text-muted">Draft a build log and open the publisher for noruj.com.</div>
 			</button>
 			<button type="button" class={tile} disabled={busy !== null} onclick={() => start('database')} data-testid="home-new-database">
 				<span class="grid size-9 place-items-center rounded-lg bg-surface-alt text-text">
 					<KanbanSquare size={18} aria-hidden="true" />
 				</span>
-				<div class="mt-3 font-semibold">New database</div>
+				<div class="mt-3 font-semibold">New project board</div>
 				<div class="mt-0.5 text-sm text-muted">Track issues, sprints, and builds as a table, board, or calendar.</div>
 			</button>
 		</div>

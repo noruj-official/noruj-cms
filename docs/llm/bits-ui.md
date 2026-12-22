@@ -19,8 +19,6 @@ Always fetch the latest docs before implementing or refactoring a Bits UI compon
     - `https://bits-ui.com/docs/components/tabs/llms.txt`
     - `https://bits-ui.com/docs/components/tooltip/llms.txt`
 
-See the local copy of the Bits UI `llms.txt` guide at [../../llms.txt](../../llms.txt).
-
 ## Required Patterns in This Monorepo
 
 1. **No hand-rolled overlays:** Replace custom `role="dialog"`, `role="menu"`, `role="listbox"`, and manual focus-trap helpers with Bits UI primitives.

@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { Check, Copy, FileIcon, Image as ImageIcon } from '@lucide/svelte';
-	import { onMount } from 'svelte';
-	import { api } from '#lib/api.js';
+	import type { PageProps } from './$types';
 
 	interface MediaFile {
 		key: string;
@@ -13,27 +12,10 @@
 		isImage: boolean;
 	}
 
-	let files = $state<MediaFile[]>([]);
-	let loading = $state(true);
-	let errorMsg = $state('');
+	let { data }: PageProps = $props();
+
+	const files = $derived<MediaFile[]>(data.files);
 	let copiedKey = $state('');
-
-	async function load() {
-		loading = true;
-		errorMsg = '';
-		try {
-			const res = await api<{ files: MediaFile[] }>('/api/lab/media');
-			files = res.files;
-		} catch (e) {
-			errorMsg = e instanceof Error ? e.message : 'Failed to load media';
-		} finally {
-			loading = false;
-		}
-	}
-
-	onMount(() => {
-		void load();
-	});
 
 	async function copyUrl(file: MediaFile) {
 		try {
@@ -58,15 +40,7 @@
 		<h1 class="text-2xl font-bold tracking-tight">Media Library</h1>
 	</div>
 
-	{#if errorMsg}
-		<p role="alert" class="mb-4 rounded-lg bg-red-600/10 px-4 py-3 text-sm text-red-700 dark:text-red-400">
-			{errorMsg}
-		</p>
-	{/if}
-
-	{#if loading}
-		<p class="text-sm text-muted">Loading media…</p>
-	{:else if files.length === 0}
+	{#if files.length === 0}
 		<div class="rounded-xl border border-dashed border-border bg-surface p-10 text-center">
 			<ImageIcon size={24} class="mx-auto mb-2 text-muted" />
 			<p class="text-sm text-muted">No files uploaded yet. Paste or upload images inside any document.</p>

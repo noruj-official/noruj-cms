@@ -2,10 +2,26 @@
 .env
 .env.*
 !.env.example
+!.env.*.example
 !.env.test
 .dev.vars
 .dev.vars.*
 !.dev.vars.example
+wrangler.deploy.tmp.*
+*.secrets
+secrets.json
+credentials.json
+*service-account*.json
+*.pem
+*.key
+*.p12
+*.pfx
+*.sqlite
+*.sqlite3
+*.db
+
+# Root lockfile is not needed (each app manages its own package-lock.json)
+/package-lock.json
 
 # Dependencies & build outputs
 node_modules/

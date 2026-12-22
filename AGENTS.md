@@ -28,7 +28,7 @@ This is the single source of truth for **every AI coding agent and LLM** working
    - `svelte-code-writer` — Svelte 5 documentation lookup and code analysis.
    - `svelte-core-bestpractices` — modern Svelte 5 reactivity, event handling, styling, and library integration.
 3. **Bits UI v2 Context (`llms.txt`)**:
-   - Local overview: [llms.txt](./llms.txt) and [docs/llm/bits-ui.md](./docs/llm/bits-ui.md).
+   - Local guide: [docs/llm/bits-ui.md](./docs/llm/bits-ui.md).
    - Live root index: `https://bits-ui.com/llms.txt`
    - Full consolidated docs: `https://bits-ui.com/docs/llms.txt`
    - Per-component docs: `https://bits-ui.com/docs/components/<name>/llms.txt`

@@ -3,10 +3,15 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
+		"install:all": "npm --prefix flow.noruj.com install && npm --prefix noruj.com install",
+		"install:flow": "npm --prefix flow.noruj.com install",
+		"install:site": "npm --prefix noruj.com install",
 		"dev": "node scripts/dev-all.mjs",
 		"dev:flow": "npm --prefix flow.noruj.com run dev -- --port 5173",
 		"dev:site": "npm --prefix noruj.com run dev -- --port 5174",
 		"check": "npm --prefix flow.noruj.com run check && npm --prefix noruj.com run check",
-		"build": "npm --prefix flow.noruj.com run build && npm --prefix noruj.com run build"
+		"build": "npm --prefix flow.noruj.com run build && npm --prefix noruj.com run build",
+		"deploy": "node scripts/deploy-all.mjs",
+		"deploy:dry-run": "node scripts/deploy-all.mjs --dry-run"
 	}
 }

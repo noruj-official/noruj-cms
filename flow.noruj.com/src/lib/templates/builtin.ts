@@ -350,9 +350,101 @@ const personalCrm: BuiltinTemplate = {
 	]
 };
 
+const labBuildLog: BuiltinTemplate = {
+	id: 'builtin-lab-build-log',
+	name: 'Lab Build Log',
+	description: 'Problem, components / BOM, build steps, results and links for a lab project.',
+	category: 'Work',
+	kind: 'doc',
+	title: 'Lab Build Log',
+	icon: '🔬',
+	content: doc(
+		callout('🧪', p(bold('Summary. '), 'One sentence: what are you building or testing, and what defines success?')),
+		h(2, 'Problem'),
+		p('Describe the problem, bottleneck, or curiosity that sparked this build.'),
+		h(2, 'Components / BOM'),
+		table(
+			['Component', 'Spec / Version', 'Qty', 'Notes'],
+			['', '', '1', ''],
+			['', '', '1', ''],
+			['', '', '1', '']
+		),
+		h(2, 'Build Steps'),
+		numbered('Set up the environment and baseline measurements.', 'Assemble or implement the core change.', 'Run smoke checks and document any surprises.'),
+		h(2, 'Results'),
+		bullets('What worked as expected?', 'Measured output or benchmarks', 'Follow-up improvements'),
+		h(2, 'Links'),
+		bullets('Source repository: ', 'Published lab note: ', 'References: ')
+	)
+};
+
+const architectureSpec: BuiltinTemplate = {
+	id: 'builtin-architecture-spec',
+	name: 'Architecture Spec (ADR)',
+	description: 'Context, decision, trade-offs and verification plan for a technical change.',
+	category: 'Work',
+	kind: 'doc',
+	title: 'ADR: ',
+	icon: '🏛️',
+	content: doc(
+		p(bold('Status: '), italic('Proposed'), '   ', bold('Date: '), italic('today')),
+		h(2, 'Context'),
+		p('What forces, constraints, or pain points make a decision necessary right now?'),
+		h(2, 'Decision'),
+		callout('📌', p(bold('Decision. '), 'State clearly what we are choosing to do.')),
+		p('Outline the key components, boundaries, and interfaces affected by this change.'),
+		h(2, 'Trade-offs'),
+		table(
+			['Option', 'Pros', 'Cons'],
+			['Chosen approach', '', ''],
+			['Alternative considered', '', '']
+		),
+		h(2, 'Verification'),
+		tasks('Automated tests pass', 'Manual smoke test completed', 'Rollback path documented')
+	)
+};
+
+const projectIssueBoard: BuiltinTemplate = {
+	id: 'builtin-project-issue-board',
+	name: 'Project / Issue Board',
+	description: 'Kanban board for tracking issues by status, priority, due date and link.',
+	category: 'Work',
+	kind: 'database',
+	title: 'Project Issues',
+	icon: '📋',
+	schema: {
+		properties: [
+			{ id: 'title', name: 'Title', type: 'title' },
+			select('status', 'Status', [
+				['backlog', 'Backlog', 'gray'],
+				['in_progress', 'In Progress', 'blue'],
+				['review', 'Review', 'orange'],
+				['done', 'Done', 'green']
+			]),
+			select('priority', 'Priority', [
+				['high', 'High', 'red'],
+				['medium', 'Medium', 'orange'],
+				['low', 'Low', 'gray']
+			]),
+			{ id: 'due', name: 'Due date', type: 'date' },
+			{ id: 'link', name: 'Link', type: 'url' }
+		],
+		views: [board('status'), table_()]
+	},
+	rows: [
+		row({ title: 'Draft lab post outline', status: 'backlog', priority: 'medium', due: '+7d' }),
+		row({ title: 'Polish templates gallery tokens', status: 'in_progress', priority: 'high', due: '+2d' }),
+		row({ title: 'Review ADR for D1 schema change', status: 'review', priority: 'high', due: '+1d', link: 'https://noruj.com/lab' }),
+		row({ title: 'Publish initial workspace checklist', status: 'done', priority: 'low', due: '+0d' })
+	]
+};
+
 /** Every template that ships with the app, in gallery order. */
 export const BUILTIN_TEMPLATES: readonly BuiltinTemplate[] = [
 	gettingStarted,
+	labBuildLog,
+	architectureSpec,
+	projectIssueBoard,
 	meetingNotes,
 	weeklyPlan,
 	dailyJournal,

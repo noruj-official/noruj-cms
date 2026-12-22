@@ -41,7 +41,7 @@ All agent instructions, MCP configuration, and documentation references live at 
 - [`GEMINI.md`](./GEMINI.md) — Pointer to `AGENTS.md` for Gemini CLI / Antigravity.
 - [`.github/copilot-instructions.md`](./.github/copilot-instructions.md) — Pointer to `AGENTS.md` for GitHub Copilot.
 - [`.mcp.json`](./.mcp.json) — Official Svelte MCP server (`@sveltejs/mcp`) for live docs & `svelte-autofixer`.
-- [`docs/llm/bits-ui.md`](./docs/llm/bits-ui.md) — Bits UI v2 patterns and live `llms.txt` endpoints (plus [`llms.txt`](./llms.txt)).
+- [`docs/llm/bits-ui.md`](./docs/llm/bits-ui.md) — Bits UI v2 patterns and live `llms.txt` endpoints.
 - [`docs/llm/research-protocol.md`](./docs/llm/research-protocol.md) — Workflow for checking installed versions and fetching live docs via MCP / web search before coding.
 - [`MIGRATION_PLAN.md`](./MIGRATION_PLAN.md) — Persistent cross-app architecture & progress tracker.
 

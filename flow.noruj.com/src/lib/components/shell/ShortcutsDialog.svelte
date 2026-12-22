@@ -3,10 +3,30 @@
 	import { cubicOut } from 'svelte/easing';
 	import { fade, fly } from 'svelte/transition';
 	import { workspace } from '#lib/workspace.svelte.js';
-	import { ALL_SHORTCUT_GROUPS, isMacPlatform, keyLabel, spokenKeys, type Key } from './shortcuts.js';
+	import { ALL_SHORTCUT_GROUPS, isMacPlatform, keyLabel, spokenKeys, type Key, type Shortcut, type ShortcutGroup } from './shortcuts.js';
 
 	const mac = isMacPlatform();
 	const close = () => (workspace.shortcutsOpen = false);
+
+	const EXTRA_BY_GROUP: Record<string, Shortcut[]> = {
+		text: [
+			{ id: 'find-replace', label: 'Find & Replace', keys: ['Mod', 'H'] },
+			{ id: 'paste-plain', label: 'Paste as plain text', keys: ['Mod', 'Shift', 'V'] }
+		],
+		blocks: [{ id: 'focus-toolbar', label: 'Focus table / image toolbar', keys: ['Alt', 'F10'] }]
+	};
+
+	const groups: ShortcutGroup[] = ALL_SHORTCUT_GROUPS.map((g) => ({
+		...g,
+		shortcuts: [...g.shortcuts, ...(EXTRA_BY_GROUP[g.id] ?? [])]
+	}));
+
+	const EDITOR_TRIGGERS: { id: string; tokens: string[]; label: string }[] = [
+		{ id: 'trigger-slash', tokens: ['/'], label: 'Insert block' },
+		{ id: 'trigger-link', tokens: ['@', '[['], label: 'Link a page & create backlink' },
+		{ id: 'trigger-emoji', tokens: [':name'], label: 'Emoji shortcode' },
+		{ id: 'trigger-typography', tokens: ['->', '=>', '--', '...'], label: 'Smart typography' }
+	];
 </script>
 
 {#snippet combo(keys: Key[])}
@@ -57,7 +77,7 @@
 							</Dialog.Close>
 						</div>
 						<div class="grid min-h-0 gap-x-8 gap-y-5 overflow-y-auto px-5 py-4 sm:grid-cols-2">
-							{#each ALL_SHORTCUT_GROUPS as group (group.id)}
+							{#each groups as group (group.id)}
 								<section data-testid="shortcut-group" data-group={group.id}>
 									<h3 class="mb-1.5 text-[11px] font-semibold tracking-wide text-muted uppercase">
 										{group.title}
@@ -82,6 +102,27 @@
 									</ul>
 								</section>
 							{/each}
+
+							<section class="border-t border-border/70 pt-4 sm:col-span-2" data-testid="editor-triggers">
+								<h3 class="mb-2 text-[11px] font-semibold tracking-wide text-muted uppercase">
+									Editor triggers
+								</h3>
+								<ul class="m-0 grid list-none gap-x-8 gap-y-1.5 p-0 sm:grid-cols-2">
+									{#each EDITOR_TRIGGERS as t (t.id)}
+										<li
+											class="flex items-center justify-between gap-3 border-b border-border/60 py-1.5 text-sm last:border-0"
+											data-testid={t.id}
+										>
+											<span class="min-w-0 text-text">{t.label}</span>
+											<span class="flex shrink-0 flex-wrap items-center justify-end gap-1">
+												{#each t.tokens as token (token)}
+													<code class="rounded border border-border bg-surface-alt px-1.5 py-0.5 font-mono text-xs text-text">{token}</code>
+												{/each}
+											</span>
+										</li>
+									{/each}
+								</ul>
+							</section>
 						</div>
 						<p class="border-t border-border px-5 py-3 text-xs text-muted" data-testid="shortcuts-note">
 							Browsers keep {mac ? '⌘N and ⌘P' : 'Ctrl+N and Ctrl+P'} for a new window and printing, so Flow uses

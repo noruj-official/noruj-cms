@@ -1,20 +1,26 @@
 <script lang="ts">
-	import { ExternalLink, FileText, Globe, Search, Trash2 } from '@lucide/svelte';
-	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
+	import { ExternalLink, FilePlus2, FileText, Globe, Search, Trash2 } from '@lucide/svelte';
+	import { untrack } from 'svelte';
 	import { flip } from 'svelte/animate';
 	import { cubicOut } from 'svelte/easing';
 	import { api } from '#lib/api.js';
 	import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
 	import type { LabCategory, LabEntryView } from '#lib/noruj-lab.js';
+	import type { Page } from '#lib/schemas.js';
+	import { workspace } from '#lib/workspace.svelte.js';
+	import type { PageProps } from './$types';
 
-	let entries = $state<LabEntryView[]>([]);
-	let categories = $state<LabCategory[]>([]);
-	let loading = $state(true);
+	let { data }: PageProps = $props();
+
+	let entries = $state<LabEntryView[]>(untrack(() => data.entries));
+	const categories = $derived<LabCategory[]>(data.categories);
 	let search = $state('');
 	let statusFilter = $state<'all' | 'published' | 'draft'>('all');
 	let errorMsg = $state('');
 	let pendingDelete = $state<LabEntryView | null>(null);
 	let busy = $state(false);
+	let creating = $state(false);
 
 	const catMap = $derived(Object.fromEntries(categories.map((c) => [c.id, c.short])));
 
@@ -27,26 +33,25 @@
 		});
 	});
 
-	async function load() {
-		loading = true;
+	async function createLabPost() {
+		if (creating) return;
+		creating = true;
 		errorMsg = '';
 		try {
-			const [eRes, cRes] = await Promise.all([
-				api<{ entries: LabEntryView[] }>('/api/lab'),
-				api<{ categories: LabCategory[] }>('/api/lab/categories')
-			]);
-			entries = eRes.entries;
-			categories = cRes.categories;
+			const created = await api<Page>('/api/pages', {
+				method: 'POST',
+				json: { kind: 'doc', title: 'Untitled Lab Post' }
+			});
+			const { cover_key: _c, content: _b, schema: _s, trashed_at: _t, created_at: _a, ...summary } = created;
+			if (!workspace.pages.some((p) => p.id === created.id)) {
+				workspace.pages = [...workspace.pages, summary];
+			}
+			await goto(`/p/${created.id}?publish=1`);
 		} catch (e) {
-			errorMsg = e instanceof Error ? e.message : 'Failed to load Lab posts';
-		} finally {
-			loading = false;
+			errorMsg = e instanceof Error ? e.message : 'Could not create Lab post';
+			creating = false;
 		}
 	}
-
-	onMount(() => {
-		void load();
-	});
 
 	async function toggleStatus(entry: LabEntryView) {
 		const next = entry.status === 'published' ? 'draft' : 'published';
@@ -73,13 +78,22 @@
 			<p class="font-mono text-xs uppercase tracking-wider text-accent">noruj.com</p>
 			<h1 class="text-2xl font-bold tracking-tight">Lab Posts</h1>
 		</div>
-		<div class="flex items-center gap-2 text-xs text-muted">
+		<div class="flex flex-wrap items-center gap-2 text-xs text-muted">
 			<span class="rounded-full border border-border bg-surface-alt px-2.5 py-1 tabular-nums">
 				{entries.filter((e) => e.status === 'published').length} published
 			</span>
 			<span class="rounded-full border border-border bg-surface-alt px-2.5 py-1 tabular-nums">
 				{entries.filter((e) => e.status === 'draft').length} drafts
 			</span>
+			<button
+				type="button"
+				disabled={creating}
+				class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 focus-visible:outline-none disabled:opacity-50"
+				onclick={() => void createLabPost()}
+			>
+				<FilePlus2 size={14} aria-hidden="true" />
+				{creating ? 'Creating…' : '+ New Lab Post'}
+			</button>
 		</div>
 	</div>
 
@@ -115,16 +129,25 @@
 		</p>
 	{/if}
 
-	{#if loading}
-		<p class="text-sm text-muted">Loading Lab posts…</p>
-	{:else if filtered.length === 0}
+	{#if filtered.length === 0}
 		<div class="rounded-xl border border-dashed border-border bg-surface p-10 text-center">
 			<Globe size={24} class="mx-auto mb-2 text-muted" />
 			<p class="text-sm text-muted">
 				{entries.length === 0
-					? 'No Lab posts yet. Open any document and click “Publish to Lab”.'
+					? 'No Lab posts yet. Create one now or open any document and click “Publish”.'
 					: 'No posts match your filters.'}
 			</p>
+			{#if entries.length === 0}
+				<button
+					type="button"
+					disabled={creating}
+					class="mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 focus-visible:outline-none disabled:opacity-50"
+					onclick={() => void createLabPost()}
+				>
+					<FilePlus2 size={15} aria-hidden="true" />
+					{creating ? 'Creating…' : '+ New Lab Post'}
+				</button>
+			{/if}
 		</div>
 	{:else}
 		<div class="grid gap-3">

@@ -125,7 +125,8 @@ export const SLASH_ITEMS: SlashItem[] = [
 	{
 		id: 'toggle-heading',
 		title: 'Toggle heading',
-		hint: 'Collapsible heading section',
+		// Inserts an open details block (same node as Toggle); clarify in hint until a dedicated heading summary exists.
+		hint: 'Collapsible section (details block)',
 		icon: '▾H',
 		keywords: ['toggle', 'heading', 'collapse', 'section'],
 		run: (c) => void base(c).setDetails().updateAttributes('details', { open: true }).run()

@@ -17,18 +17,33 @@ Thumbs.db
 .env
 .env.*
 !.env.example
+!.env.*.example
 !.env.test
+wrangler.deploy.tmp.*
 
 # Vite
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 # Playwright
 test-results
+playwright-report
+blob-report
 
 # Cloudflare / secrets (never commit)
 .dev.vars
 .dev.vars.*
 !.dev.vars.example
+*.secrets
+secrets.json
+credentials.json
+*service-account*.json
+*.pem
+*.key
+*.p12
+*.pfx
+*.sqlite
+*.sqlite3
+*.db
 .wrangler
 
 

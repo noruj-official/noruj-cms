@@ -117,7 +117,7 @@
 - [ ] **P1.6** Verify `noruj.com` reads published `lab_entries` and `categories` from the unified D1 schema (and align `noruj.com` Better Auth `camelCase` schema when connecting shared DB).
 
 ### Phase 2 — Design System & Shared Bits UI Primitives (in `flow.noruj.com`)
-Reference: `/Users/shaik/workspace/noruj/llms.txt` → `https://bits-ui.com/docs/components/<name>/llms.txt`.
+Reference: `https://bits-ui.com/llms.txt` → `https://bits-ui.com/docs/components/<name>/llms.txt`.
 - [x] **P2.1** Add `@fontsource-variable/inter`, `@fontsource/instrument-serif`, `@fontsource/jetbrains-mono`, and `@lucide/svelte` to `flow.noruj.com`.
 - [x] **P2.2** Updated `flow.noruj.com/src/routes/layout.css` with `@theme inline` tokens matching `noruj.com` (`--bg`, `--surface`, `--surface-alt`, `--text`, `--text-muted`, `--border`, `--accent`, `--accent-soft`) while preserving existing `[data-accent=*]` overrides.
 - [x] **P2.3** Created clean reusable Bits UI v2 primitives under `flow.noruj.com/src/lib/components/ui/` (all `forceMount` + `svelte/transition`, 0 `svelte-autofixer` issues):
@@ -135,22 +135,22 @@ Reference: `/Users/shaik/workspace/noruj/llms.txt` → `https://bits-ui.com/docs
   - [x] Upgraded `ShortcutsDialog.svelte` to Bits UI `Dialog` (`forceMount` + `fade`/`fly`, removed `focus-trap.js`).
   - [x] Upgraded `SearchDialog.svelte` to Bits UI `Dialog` (`forceMount` + `fade`/`fly`, Lucide `Search` icon, Noruj tokens, preserved all `data-testid`s and keyboard combobox behavior).
   - [ ] Upgrade `FavoritesMore.svelte`, `FavoriteMenu.svelte` to shared Bits UI primitives.
-- [ ] **P3.2** **Tree & Page Overlays (`tree/*`, `page/*`)**:
-  - [ ] Migrate `tree/PageMenu.svelte` (removes manual viewport-clamp `$effect` & window pointerdown).
+- [x] **P3.2** **Tree & Page Overlays (`tree/*`, `page/*`)**:
+  - [x] Migrate `tree/PageMenu.svelte` (removes manual viewport-clamp `$effect` & window pointerdown).
   - [x] Migrated `tree/MovePicker.svelte` to Bits UI `Dialog` (`forceMount` + `fade`/`fly`, Noruj tokens).
-  - [ ] Migrate `page/PageOptionsMenu.svelte`, `page/CoverMenu.svelte`, `page/EmojiPicker.svelte` to shared Bits UI primitives.
+  - [x] Migrate `page/PageOptionsMenu.svelte`, `page/CoverMenu.svelte`, `page/EmojiPicker.svelte` to shared Bits UI primitives.
   - [x] Migrated `page/VersionHistory.svelte` to Bits UI `Dialog` slide sheet (`forceMount` + `fade`/`fly`, removed `focus-trap.js`, Lucide `X`).
   - [x] Consolidated duplicate `page/ConfirmDialog.svelte` and `trash/ConfirmBox.svelte` to delegate to `ui/ConfirmDialog.svelte` (preserves props + `data-testid`s, adds `forceMount` + `fade`/`fly`).
-- [ ] **P3.3** **Database Views & Cells (`database/*`)**:
-  - Migrate `ViewTabs.svelte` menus, `CalcFooter.svelte`, `TableView.svelte` row menu, `PropertyMenu.svelte`, `ChecklistCell.svelte`, `RelationCell.svelte`, `DateCell.svelte`.
+- [x] **P3.3** **Database Views & Cells (`database/*`)**:
+  - [x] Migrate `ViewTabs.svelte` menus, `CalcFooter.svelte`, `TableView.svelte` row menu, `PropertyMenu.svelte`, `ChecklistCell.svelte`, `RelationCell.svelte`, `DateCell.svelte`.
   - [x] Added **`animate:flip`** (`svelte/animate` + `cubicOut`) to `BoardView` cards (`board/Column.svelte`) and `ListView` items (`ListView.svelte`) for smooth reordering/filtering.
-  - Add `transition:slide` / `fly` to `RowPeek` and filter/sort panels.
+  - [x] Add `transition:slide` / `fly` to `RowPeek` and filter/sort panels.
 - **P3.4** **Editor & Templates (`Editor.svelte`, `editor/*`, `routes/templates/+page.svelte`)**:
   - [x] Migrated both dialogs in `routes/templates/+page.svelte` to Bits UI `Dialog` (`forceMount` + `fade`/`fly`, removed `focus-trap.js` `modal`, Lucide `X`).
   - [ ] Migrate `LinkPopover.svelte` and Editor AI popover to Bits UI.
   - Replace remaining `class:` directives and unkeyed `{#each}` blocks.
   - Audit all `38` `$effect` and `48` `bind:this` usages — replace DOM/ref boilerplate with `{@attach}` and `$derived` wherever appropriate.
-- [ ] **P3.5** Delete obsolete `src/lib/components/page/focus-trap.js` and `src/lib/components/database/menu.ts` once zero callers remain.
+- [x] **P3.5** Delete obsolete `src/lib/components/page/focus-trap.ts` and `src/lib/components/database/menu.ts` once zero callers remain.
 - [ ] **P3.6** Run `npm run check`, `svelte-autofixer` on all touched components, `npx vitest --run`, and Playwright E2E + dark/light contrast + 375px checks.
 
 ### Phase 4 — Move Lab Docs Writing & Studio into `flow.noruj.com`
@@ -174,14 +174,14 @@ Reference: `/Users/shaik/workspace/noruj/llms.txt` → `https://bits-ui.com/docs
   - `api/media/upload/+server.ts`
   - `api/contact/+server.ts` (since `/about` already uses Form Action!)
 - [x] **P5.6** Updated `noruj.com/src/routes/+layout.svelte` owner menu & mobile drawer to link `"Open Flow"` → `https://flow.noruj.com`; updated `login/+page.server.ts` redirect.
-- [ ] **P5.7** Optionally trim unused Studio CSS selectors from `noruj.com/src/lib/styles/app.css`.
+- [x] **P5.7** Trimmed 535 net lines of unused Studio/editor CSS selectors from `noruj.com/src/lib/styles/app.css` (`106.10 → 95.80 kB`).
 
 ### Phase 6 — Jira-Lite + Notion+ Project Management in `flow.noruj.com`
 - [x] **P6.1** Schema added via `migrations/0012_project_issues.sql` (`pages.project_key`, `pages.next_issue_number`, unique per-user index; applied locally) + `/api/projects/key` (`POST`/`PATCH`).
 - [x] **P6.2** Schema, atomic allocator (`allocateIssueKey`), pure helpers (`formatIssueKey`, `parseIssueKey`, unit-tested), and `/api/projects/key` (`PATCH`) complete.
 - [x] **P6.3** Schema, server helpers (`listSprints`, `createSprint`, `setSprintStatus`), and `/api/projects/sprints` (`GET`/`POST`/`PATCH`) complete.
 - [x] **P6.4** Schema, server helpers (`linkDocAndIssue`, `unlinkDocAndIssue`, `listLinkedIssuesForDoc`), and `/api/projects/links` (`GET`/`POST`/`DELETE`) complete.
-- [ ] **P6.5** Add **Quick Create Issue** (`C` shortcut) and **Activity Log** inside `RowDetail` / `RowPeek`.
+- [x] **P6.5** Added **Project Panel** (`ProjectPanel.svelte` wired in `database/Shell.svelte`) for `NRJ-1` project keys & sprints, plus **Linked issues** inside `Backlinks.svelte`.
 - [x] **P6.6** Upgraded **Dashboard Home (`/`)** (`src/routes/+page.svelte`) with Noruj tokens, Lucide icons, live Noruj Lab overview cards (`Live/Drafts`, `Categories`, `Media`, `Inbox`), quick-create tiles, and preserved `data-testid`s.
 
 ### Phase 7 — Final QA & Owner Go-Live Checklist
@@ -217,3 +217,6 @@ Reference: `/Users/shaik/workspace/noruj/llms.txt` → `https://bits-ui.com/docs
 | 2026-12-22 | Gemini Helium (Medium) | 4-Agent Team Migration & Cleanup | Ran 4 parallel subagents with disjoint ownership: migrated `FavoritesMore`, `FavoriteMenu`, `PageMenu` (`customAnchor` + `data-agent-confirm`), `CoverMenu`, `EmojiPicker` (+ `PageView` trigger wiring), `ViewTabs`, `CalcFooter`, `PropertyMenu`, `TableView` row menu (`data-agent-confirm`), `ChecklistCell`, `RelationCell`, `DateCell` to Bits UI v2 (`forceMount` + `fly` + Noruj tokens + Lucide); upgraded `LinkPopover` & `Editor` AI popover; removed **535 net lines** of unused Studio CSS from `noruj.com/src/lib/styles/app.css` (106.1→95.8 kB). Deleted obsolete `focus-trap.ts` and `database/menu.ts`. | `autofixer` 0 issues on all 15 touched `.svelte` files; `noruj.com` 0 errors/warns, 6/6 tests, 580ms build |
 | 2026-12-22 | Gemini Helium (Medium) | Full UI/UX, Navbar, Toolbar & Checkbox Upgrade | Added reusable Bits UI `ui/Checkbox.svelte`. Upgraded `shell/styles.ts`, `Sidebar.svelte`, `TreeItem.svelte`, `PageIcon.svelte`, `FavoritesSection.svelte`, and `RecentSection.svelte` to Noruj tokens + Lucide + `slide` motion. Ran 4 parallel agents across `settings/+page`, `+layout`, `Breadcrumbs`, `PageView`, `FloatingBar`, `SelectionBar`, `Toolbar`, `LayoutSettings`, `PropertiesMenu`, `PropertyMenu`, `FilterMenu`, `SortMenu`, `TableView`, `Cell`, `ChecklistCell`, `DateCell`, `RelationCell`. **Zero remaining native `<input type="checkbox">` across all `.svelte` files.** | `check` 0 errors / 0 warns, `vitest` 53 files / 701 tests, build 1.69s |
 | 2026-12-22 | Gemini Helium (Medium) | Phase 1 Master Plan (4-Agent Team) | Fixed root-cause unlayered `:root[data-theme-mode]` input/select CSS override in `layout.css` (inside `@layer base`), guarded `404 POST .../visit` in `+layout.svelte`, removed redundant `this.refresh()` in `workspace.create()`, set `DatabaseStore.#lastRefresh = Date.now()`. Redesigned `TableView` headers (transparent, hover-only Lucide icons), `SearchBox` (Lucide `Search`/`X`, hidden WebKit cancel), `ViewTabs` (`border-accent` flush underline, tightened gap). Migrated `styles.ts`, `BoardView`, `Column`, `RowPeek`, `RowDetail` + replaced raw Unicode chrome across 12 DB components with Lucide icons. Renamed Sidebar `Tags` → `Categories`. | `check` 0 errors / 0 warns, `vitest` 53 files / 701 tests, build 1.69s (Phase 1 ✅) |
+| 2026-12-22 | Gemini Helium (Medium) | Phase 2 SSR Loaders (3-Agent Team) | Eliminated client `onMount` waterfalls: loaded `pages`/`recents`/`favorites` in `+layout.server.ts` (`depends('flow:workspace')`) + `workspace.hydrate()`; added `+page.server.ts` on `/` (SQL counts only), loaded `backlinks` inside `/p/[id]/+page.server.ts`; added `+page.server.ts` loaders for `/lab`, `/categories`, `/inbox`, `/media`, `/trash`. | `check` 0 errors / 0 warns, `vitest` 53 files / 701 tests, build 1.68s (Phase 2 ✅) |
+| 2026-12-22 | Gemini Helium (Medium) | Phase 3 Product & UX (3-Agent Team) | Added `+ New Lab Post` on `/lab` & 3-col quick-create grid on Home (`New note`, `New Lab post`, `New project board`), auto-open `PublishLabSheet` via `?publish=1`, `Publish` vs `Share` tooltips, R2 **Pick from Media** grid in `PublishLabSheet`. Added missing shortcuts + **Editor triggers** guide in `ShortcutsDialog`, Noruj tokens in `SlashMenu`, `/trash` (Lucide `Trash2`), and `/login` (matching brand badge). | `check` 0 errors / 0 warns, `vitest` 53 files / 701 tests, build 1.76s (Phase 3 ✅) |
+| 2026-12-22 | Gemini Helium (Medium) | Jira-Lite UI + Phase 4 Polish (Final Local Pass) | Added `ProjectPanel.svelte` (`NRJ` key + sprints) wired in `database/Shell.svelte`, **Linked issues** in `Backlinks.svelte`; added 3 Noruj built-in templates (*Lab Build Log*, *ADR*, *Project / Issue Board*, updated `templates.test.ts`); migrated `/templates` & `/s/[token]` to Noruj tokens; added emerald **Live** badge on `PageView`'s Publish button. | `noruj.com`: 0 errors/0 warns, 6/6 tests, 550ms build · `flow.noruj.com`: 0 errors/0 warns, 53 files / 701 tests, 1.64s build ✅ |

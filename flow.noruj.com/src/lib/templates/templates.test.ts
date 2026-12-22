@@ -24,9 +24,9 @@ function walk(node: DocNode, visit: (n: DocNode) => void) {
 }
 
 describe('built-in templates', () => {
-	it('there are 10 to 12, with unique ids and names, a one-line description and an icon', () => {
+	it('there are 10 to 15, with unique ids and names, a one-line description and an icon', () => {
 		expect(BUILTIN_TEMPLATES.length).toBeGreaterThanOrEqual(10);
-		expect(BUILTIN_TEMPLATES.length).toBeLessThanOrEqual(12);
+		expect(BUILTIN_TEMPLATES.length).toBeLessThanOrEqual(15);
 		expect(new Set(BUILTIN_TEMPLATES.map((t) => t.id)).size).toBe(BUILTIN_TEMPLATES.length);
 		expect(new Set(BUILTIN_TEMPLATES.map((t) => t.name)).size).toBe(BUILTIN_TEMPLATES.length);
 		for (const t of BUILTIN_TEMPLATES) {
@@ -42,12 +42,12 @@ describe('built-in templates', () => {
 
 	it('includes the required templates', () => {
 		const names = BUILTIN_TEMPLATES.map((t) => t.name);
-		for (const n of ['Meeting notes', 'Weekly plan', 'Daily journal', 'Project brief', 'Decision log', 'Reading list', 'Task tracker', 'Habit tracker', 'Travel plan', 'Personal CRM', 'Study notes', 'Getting started']) {
+		for (const n of ['Meeting notes', 'Weekly plan', 'Daily journal', 'Project brief', 'Decision log', 'Reading list', 'Task tracker', 'Habit tracker', 'Travel plan', 'Personal CRM', 'Study notes', 'Getting started', 'Lab Build Log', 'Architecture Spec (ADR)', 'Project / Issue Board']) {
 			expect(names).toContain(n);
 		}
 		const kinds = Object.fromEntries(BUILTIN_TEMPLATES.map((t) => [t.name, t.kind]));
-		for (const n of ['Reading list', 'Task tracker', 'Habit tracker', 'Personal CRM']) expect(kinds[n], n).toBe('database');
-		for (const n of ['Meeting notes', 'Weekly plan', 'Daily journal', 'Project brief', 'Decision log', 'Travel plan', 'Study notes', 'Getting started']) expect(kinds[n], n).toBe('doc');
+		for (const n of ['Reading list', 'Task tracker', 'Habit tracker', 'Personal CRM', 'Project / Issue Board']) expect(kinds[n], n).toBe('database');
+		for (const n of ['Meeting notes', 'Weekly plan', 'Daily journal', 'Project brief', 'Decision log', 'Travel plan', 'Study notes', 'Getting started', 'Lab Build Log', 'Architecture Spec (ADR)']) expect(kinds[n], n).toBe('doc');
 	});
 
 	it('every payload passes the same validation as a saved user template, and is small', () => {

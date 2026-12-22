@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { AlertCircle, Database, Terminal } from '@lucide/svelte';
 	import { onMount } from 'svelte';
 	import { authClient } from '#lib/auth-client.js';
 	import type { PageProps } from './$types';
@@ -44,13 +45,24 @@
 
 <svelte:head><title>Sign in · {data.appName}</title></svelte:head>
 
-<main class="grid min-h-screen place-items-center bg-neutral-50 p-6 dark:bg-neutral-950">
-	<div class="w-full max-w-sm rounded-2xl border border-neutral-200 bg-white p-8 shadow-sm dark:border-neutral-800 dark:bg-neutral-900">
-		<h1 class="text-2xl font-semibold tracking-tight">{data.appName}</h1>
-		<p class="mt-1 text-sm text-neutral-500 dark:text-neutral-400">Your personal workspace. Sign in to continue.</p>
+<main class="grid min-h-screen place-items-center bg-bg p-6 text-text">
+	<div class="w-full max-w-sm rounded-2xl border border-border bg-surface p-8 shadow-sm">
+		<div class="flex items-center gap-3">
+			<span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent" aria-hidden="true">
+				<Database size={18} />
+			</span>
+			<div class="min-w-0">
+				<h1 class="truncate text-xl font-semibold tracking-tight text-text">{data.appName}</h1>
+				<p class="text-xs text-muted">Your personal workspace</p>
+			</div>
+		</div>
+		<p class="mt-4 text-sm text-muted">Sign in to continue to your docs, boards, and databases.</p>
 
 		{#if errorText}
-			<p role="alert" class="mt-4 rounded-md bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">{errorText}</p>
+			<p role="alert" class="mt-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900/60 dark:bg-red-950/60 dark:text-red-300">
+				<AlertCircle size={16} class="mt-0.5 shrink-0" aria-hidden="true" />
+				<span>{errorText}</span>
+			</p>
 		{/if}
 
 		<button
@@ -58,7 +70,7 @@
 			onclick={google}
 			disabled={busy || !ready}
 			data-testid="google-signin"
-			class="mt-6 flex w-full items-center justify-center gap-3 rounded-lg border border-neutral-300 bg-white px-4 py-2.5 text-sm font-medium text-neutral-800 hover:bg-neutral-50 disabled:opacity-60 dark:border-neutral-600 dark:bg-neutral-800 dark:text-neutral-100 dark:hover:bg-neutral-700"
+			class="mt-6 flex w-full cursor-pointer items-center justify-center gap-3 rounded-lg border border-border bg-surface px-4 py-2.5 text-sm font-medium text-text shadow-xs transition-colors hover:bg-surface-alt focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none disabled:opacity-60"
 		>
 			<svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true">
 				<path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92c1.7-1.57 2.68-3.88 2.68-6.62z" />
@@ -70,10 +82,13 @@
 		</button>
 
 		{#if dev}
-			<section class="mt-6 rounded-lg border border-dashed border-amber-500/60 p-4" data-testid="dev-login">
-				<p class="text-xs font-semibold tracking-wide text-amber-700 uppercase dark:text-amber-400">Local development only</p>
-				<p class="mt-1 text-xs text-neutral-600 dark:text-neutral-400">
-					Local password: <code class="rounded bg-neutral-100 px-1 py-0.5 text-neutral-900 dark:bg-neutral-800 dark:text-neutral-100" data-testid="dev-password">{dev.password}</code>
+			<section class="mt-6 rounded-xl border border-dashed border-amber-500/60 bg-surface-alt/60 p-4" data-testid="dev-login">
+				<p class="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-amber-700 uppercase dark:text-amber-400">
+					<Terminal size={13} aria-hidden="true" />
+					Local development only
+				</p>
+				<p class="mt-1.5 text-xs text-muted">
+					Local password: <code class="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-text" data-testid="dev-password">{dev.password}</code>
 				</p>
 
 				<div class="mt-3 space-y-2" data-testid="dev-accounts">
@@ -82,7 +97,7 @@
 							type="button"
 							disabled={busy || !ready}
 							onclick={() => devSignIn(address, dev.password)}
-							class="w-full rounded-md border border-neutral-300 px-3 py-2 text-left text-sm hover:bg-neutral-100 disabled:opacity-60 dark:border-neutral-600 dark:hover:bg-neutral-800"
+							class="w-full cursor-pointer rounded-md border border-border bg-surface px-3 py-2 text-left text-sm text-text transition-colors hover:bg-surface-alt focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none disabled:opacity-60"
 							data-testid="dev-as"
 						>
 							Sign in as <span class="font-medium">{address}</span>
@@ -90,12 +105,12 @@
 					{/each}
 				</div>
 
-				<form method="post" onsubmit={submit} class="mt-4 space-y-2 border-t border-neutral-200 pt-4 dark:border-neutral-700">
-					<input name="email" type="email" autocomplete="username" aria-label="Email" bind:value={email} placeholder="email" required class="w-full rounded-md" />
-					<input name="password" type="password" autocomplete="current-password" aria-label="Password" bind:value={password} placeholder="password (12+ chars)" required minlength="12" class="w-full rounded-md" />
-					<button type="submit" disabled={busy || !ready} class="w-full rounded-md bg-neutral-900 px-3 py-2 text-sm font-medium text-white hover:bg-neutral-700 disabled:opacity-60 dark:bg-white dark:text-neutral-900 dark:hover:bg-neutral-200">Dev sign in</button>
+				<form method="post" onsubmit={submit} class="mt-4 space-y-2 border-t border-border pt-4">
+					<input name="email" type="email" autocomplete="username" aria-label="Email" bind:value={email} placeholder="email" required class="w-full rounded-md border-border bg-surface text-text focus:border-accent focus:ring-accent" />
+					<input name="password" type="password" autocomplete="current-password" aria-label="Password" bind:value={password} placeholder="password (12+ chars)" required minlength="12" class="w-full rounded-md border-border bg-surface text-text focus:border-accent focus:ring-accent" />
+					<button type="submit" disabled={busy || !ready} class="w-full cursor-pointer rounded-md bg-accent px-3 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-60">Dev sign in</button>
 				</form>
-				{#if message}<p role="alert" class="mt-3 text-sm text-red-600 dark:text-red-400">{message}</p>{/if}
+				{#if message}<p role="alert" class="mt-3 flex items-start gap-2 text-sm text-red-700 dark:text-red-400"><AlertCircle size={15} class="mt-0.5 shrink-0" aria-hidden="true" /><span>{message}</span></p>{/if}
 			</section>
 		{/if}
 	</div>

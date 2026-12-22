@@ -1,34 +1,18 @@
 <script lang="ts">
 	import { Inbox, Mail, Trash2 } from '@lucide/svelte';
-	import { onMount } from 'svelte';
+	import { untrack } from 'svelte';
 	import { cubicOut } from 'svelte/easing';
 	import { slide } from 'svelte/transition';
 	import { api } from '#lib/api.js';
 	import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
 	import type { ContactMessageView } from '#lib/noruj-lab.js';
+	import type { PageProps } from './$types';
 
-	let messages = $state<ContactMessageView[]>([]);
-	let loading = $state(true);
-	let errorMsg = $state('');
+	let { data }: PageProps = $props();
+
+	let messages = $state<ContactMessageView[]>(untrack(() => data.messages));
 	let pendingDelete = $state<ContactMessageView | null>(null);
 	let busy = $state(false);
-
-	async function load() {
-		loading = true;
-		errorMsg = '';
-		try {
-			const res = await api<{ messages: ContactMessageView[] }>('/api/lab/inbox');
-			messages = res.messages;
-		} catch (e) {
-			errorMsg = e instanceof Error ? e.message : 'Failed to load messages';
-		} finally {
-			loading = false;
-		}
-	}
-
-	onMount(() => {
-		void load();
-	});
 
 	async function confirmDelete() {
 		if (!pendingDelete) return;
@@ -49,15 +33,7 @@
 		<h1 class="text-2xl font-bold tracking-tight">Contact Inbox</h1>
 	</div>
 
-	{#if errorMsg}
-		<p role="alert" class="mb-4 rounded-lg bg-red-600/10 px-4 py-3 text-sm text-red-700 dark:text-red-400">
-			{errorMsg}
-		</p>
-	{/if}
-
-	{#if loading}
-		<p class="text-sm text-muted">Loading messages…</p>
-	{:else if messages.length === 0}
+	{#if messages.length === 0}
 		<div class="rounded-xl border border-dashed border-border bg-surface p-10 text-center">
 			<Inbox size={24} class="mx-auto mb-2 text-muted" />
 			<p class="text-sm text-muted">No contact messages yet.</p>

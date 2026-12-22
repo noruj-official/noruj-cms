@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Pencil, Plus, Tag, Trash2, X } from '@lucide/svelte';
-	import { onMount } from 'svelte';
+	import { untrack } from 'svelte';
 	import { flip } from 'svelte/animate';
 	import { cubicOut } from 'svelte/easing';
 	import { api } from '#lib/api.js';
@@ -8,6 +8,7 @@
 	import Select from '#lib/components/ui/Select.svelte';
 	import Sheet from '#lib/components/ui/Sheet.svelte';
 	import { slugifyLabTitle, type LabCategory } from '#lib/noruj-lab.js';
+	import type { PageProps } from './$types';
 
 	const ICON_OPTIONS = [
 		{ value: 'sparkles', label: 'Sparkles (AI)' },
@@ -20,8 +21,9 @@
 		{ value: 'tag', label: 'Tag (General)' }
 	] as const;
 
-	let categories = $state<LabCategory[]>([]);
-	let loading = $state(true);
+	let { data }: PageProps = $props();
+
+	let categories = $state<LabCategory[]>(untrack(() => data.categories));
 	let sheetOpen = $state(false);
 	let editId = $state<string | null>(null);
 	let catId = $state('');
@@ -35,21 +37,14 @@
 	let busy = $state(false);
 
 	async function load() {
-		loading = true;
 		errorMsg = '';
 		try {
 			const res = await api<{ categories: LabCategory[] }>('/api/lab/categories');
 			categories = res.categories;
 		} catch (e) {
 			errorMsg = e instanceof Error ? e.message : 'Failed to load categories';
-		} finally {
-			loading = false;
 		}
 	}
-
-	onMount(() => {
-		void load();
-	});
 
 	function openNew() {
 		editId = null;
@@ -137,49 +132,45 @@
 		</p>
 	{/if}
 
-	{#if loading}
-		<p class="text-sm text-muted">Loading categories…</p>
-	{:else}
-		<div class="grid gap-2.5">
-			{#each categories as cat (cat.id)}
-				<div
-					animate:flip={{ duration: 240, easing: cubicOut }}
-					class="flex items-center justify-between gap-4 rounded-xl border border-border bg-surface px-4 py-3 shadow-sm"
-				>
-					<div class="flex items-center gap-3">
-						<span class="grid size-8 place-items-center rounded-lg bg-accent-soft text-accent">
-							<Tag size={15} />
-						</span>
-						<div>
-							<p class="text-sm font-semibold">{cat.label}</p>
-							<p class="font-mono text-xs text-muted">
-								{cat.id} · {cat.short} · order {cat.sortOrder} · {cat.postCount ?? 0} posts
-							</p>
-						</div>
-					</div>
-					<div class="flex items-center gap-1.5">
-						<button
-							type="button"
-							class="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium hover:bg-surface-alt"
-							onclick={() => openEdit(cat)}
-						>
-							<Pencil size={12} /> Edit
-						</button>
-						<button
-							type="button"
-							disabled={(cat.postCount ?? 0) > 0}
-							title={(cat.postCount ?? 0) > 0 ? 'Reassign posts before deleting' : 'Delete category'}
-							class="cursor-pointer rounded-lg border border-border p-1.5 text-muted hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-40"
-							aria-label="Delete category"
-							onclick={() => (pendingDelete = cat)}
-						>
-							<Trash2 size={13} />
-						</button>
+	<div class="grid gap-2.5">
+		{#each categories as cat (cat.id)}
+			<div
+				animate:flip={{ duration: 240, easing: cubicOut }}
+				class="flex items-center justify-between gap-4 rounded-xl border border-border bg-surface px-4 py-3 shadow-sm"
+			>
+				<div class="flex items-center gap-3">
+					<span class="grid size-8 place-items-center rounded-lg bg-accent-soft text-accent">
+						<Tag size={15} />
+					</span>
+					<div>
+						<p class="text-sm font-semibold">{cat.label}</p>
+						<p class="font-mono text-xs text-muted">
+							{cat.id} · {cat.short} · order {cat.sortOrder} · {cat.postCount ?? 0} posts
+						</p>
 					</div>
 				</div>
-			{/each}
-		</div>
-	{/if}
+				<div class="flex items-center gap-1.5">
+					<button
+						type="button"
+						class="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium hover:bg-surface-alt"
+						onclick={() => openEdit(cat)}
+					>
+						<Pencil size={12} /> Edit
+					</button>
+					<button
+						type="button"
+						disabled={(cat.postCount ?? 0) > 0}
+						title={(cat.postCount ?? 0) > 0 ? 'Reassign posts before deleting' : 'Delete category'}
+						class="cursor-pointer rounded-lg border border-border p-1.5 text-muted hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-40"
+						aria-label="Delete category"
+						onclick={() => (pendingDelete = cat)}
+					>
+						<Trash2 size={13} />
+					</button>
+				</div>
+			</div>
+		{/each}
+	</div>
 </div>
 
 <Sheet bind:open={sheetOpen} side="right" widthClass="w-[min(92vw,420px)]" ariaLabel="Category editor">

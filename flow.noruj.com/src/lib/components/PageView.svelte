@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { beforeNavigate, goto } from '$app/navigation';
+	import { page as pageState } from '$app/state';
 	import { onDestroy, onMount, untrack } from 'svelte';
 	import { api, ApiError, uploadImage } from '#lib/api.js';
 	import { createAutosave, type SaveState } from '#lib/autosave.js';
@@ -173,6 +174,19 @@
 	beforeNavigate(() => void flushAll());
 	onMount(() => {
 		mounted = true;
+		if (page.kind === 'doc' && !trashed && pageState.url.searchParams.get('publish') === '1') {
+			publishOpen = true;
+		}
+		if (page.kind === 'doc' && !readOnly) {
+			void (async () => {
+				try {
+					const res = await api<{ entries?: { source_page_id?: string | null; status?: string }[] }>('/api/lab');
+					isLive = Boolean(res.entries?.some((e) => e.source_page_id === page.id && e.status === 'published'));
+				} catch {
+					/* ignore if offline or not published */
+				}
+			})();
+		}
 		void ensureEditor();
 		const hide = () => document.visibilityState === 'hidden' && void flushAll();
 		document.addEventListener('visibilitychange', hide);
@@ -308,6 +322,7 @@
 
 	// ---- opt-in public sharing (read-only link) -------------------------------------------------------------------
 	let publishOpen = $state(false);
+	let isLive = $state(false);
 	let shareUrl = $state<string | null>(null);
 	let shareOpen = $state(false);
 	let shareBusy = $state(false);
@@ -563,11 +578,17 @@
 		<input bind:this={coverInput} type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/avif" class="hidden" data-testid="cover-input" onchange={(e) => { popover = null; void uploadCover(e.currentTarget.files?.[0]); e.currentTarget.value = ''; }} />
 		{#if !trashed}
 			{#if page.kind === 'doc'}
-				<button type="button" class={btn} onclick={() => (publishOpen = true)} data-testid="publish-lab-button">
+				<button type="button" class={btn} title={isLive ? 'Live on noruj.com/lab — click to update' : 'Publish publicly to noruj.com/lab'} onclick={() => (publishOpen = true)} data-testid="publish-lab-button">
 					<Globe size={13} class="shrink-0" aria-hidden="true" />
 					<span>Publish</span>
+					{#if isLive}
+						<span class="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300" data-testid="publish-live-badge">
+							<span class="size-1.5 shrink-0 rounded-full bg-emerald-500" aria-hidden="true"></span>
+							Live
+						</span>
+					{/if}
 				</button>
-				<button type="button" class="{btn} {shareOpen ? btnActive : ''}" aria-expanded={shareOpen} onclick={() => void toggleSharePanel()} data-testid="share-button">
+				<button type="button" class="{btn} {shareOpen ? btnActive : ''}" title="Create an unlisted read-only link on flow.noruj.com" aria-expanded={shareOpen} onclick={() => void toggleSharePanel()} data-testid="share-button">
 					<Share2 size={13} class="shrink-0" aria-hidden="true" />
 					<span>Share</span>
 				</button>

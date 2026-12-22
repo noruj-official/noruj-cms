@@ -3,7 +3,7 @@
 	// layout, and the row peek. It also wires the store to the browser: keyboard undo / redo, committing typed text when
 	// the tab is hidden or closed (audit defect 10), re-reading the data when the tab comes back (defect 8), and flushing
 	// before the page is left or the page tree is refreshed.
-	import { X } from '@lucide/svelte';
+	import { KanbanSquare, X } from '@lucide/svelte';
 	import { beforeNavigate } from '$app/navigation';
 	import { onMount } from 'svelte';
 	import { workspace } from '#lib/workspace.svelte.js';
@@ -11,6 +11,7 @@
 	import CalendarView from './CalendarView.svelte';
 	import GalleryView from './GalleryView.svelte';
 	import ListView from './ListView.svelte';
+	import ProjectPanel from './ProjectPanel.svelte';
 	import RowPeek from './RowPeek.svelte';
 	import TableView from './TableView.svelte';
 	import Toolbar from './Toolbar.svelte';
@@ -27,6 +28,7 @@
 	let root = $state<HTMLElement>();
 	const view = $derived(store.view);
 	let showAll = $state(false);
+	let projectOpen = $state(false);
 	const capped = $derived(embedded && !showAll && view.type !== 'calendar');
 	const manyRows = $derived(embedded && view.type !== 'calendar' && store.visibleRows.length > EMBED_ROWS);
 	// [/embedded]
@@ -86,7 +88,22 @@
 			</p>
 		{/if}
 
-		<ViewTabs {store} idPrefix={uid} />
+		<div class="flex items-start justify-between gap-2">
+			<div class="min-w-0 flex-1">
+				<ViewTabs {store} idPrefix={uid} />
+			</div>
+			{#if !store.readOnly}
+				<button
+					type="button"
+					class="mt-0.5 inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs font-medium text-muted transition-colors hover:bg-surface-alt hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none max-sm:min-h-10"
+					onclick={() => (projectOpen = true)}
+					data-testid="db-project-trigger"
+				>
+					<KanbanSquare size={14} aria-hidden="true" />
+					<span>Project</span>
+				</button>
+			{/if}
+		</div>
 		<Toolbar {store} {view} />
 
 		<div
@@ -123,6 +140,10 @@
 
 		{#if store.openRowId}
 			<RowPeek {store} rowId={store.openRowId} onclose={() => store.closeRow()} />
+		{/if}
+
+		{#if !store.readOnly}
+			<ProjectPanel pageId={store.pageId} bind:open={projectOpen} />
 		{/if}
 	{/if}
 </div>

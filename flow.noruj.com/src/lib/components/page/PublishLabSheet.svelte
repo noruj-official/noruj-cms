@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ExternalLink, Globe, Plus, RotateCcw, Trash2, X } from '@lucide/svelte';
+	import { ExternalLink, Globe, Images, Plus, RotateCcw, Trash2, X } from '@lucide/svelte';
 	import { cubicOut } from 'svelte/easing';
 	import { slide } from 'svelte/transition';
 	import { api } from '#lib/api.js';
@@ -47,6 +47,20 @@
 	let nextUid = 1;
 	let components = $state<(LabComponentItem & { uid: number })[]>([]);
 
+	type LabMediaFile = {
+		key: string;
+		filename: string;
+		content_type: string;
+		size: number;
+		created_at: number;
+		url: string;
+		isImage: boolean;
+	};
+	let mediaPickerOpen = $state(false);
+	let mediaLoading = $state(false);
+	let mediaError = $state('');
+	let mediaFiles = $state<LabMediaFile[] | null>(null);
+
 	const categoryOptions = $derived(categories.map((c) => ({ value: c.id, label: c.label })));
 	const liveUrl = $derived(
 		linkedEntry?.status === 'published' && linkedEntry.slug
@@ -57,6 +71,7 @@
 	async function loadState() {
 		loading = true;
 		errorMsg = '';
+		mediaPickerOpen = false;
 		try {
 			const [catRes, entryRes] = await Promise.all([
 				api<{ categories: LabCategory[] }>('/api/lab/categories'),
@@ -110,6 +125,21 @@
 			void loadState();
 		}
 	});
+
+	async function toggleMediaPicker() {
+		mediaPickerOpen = !mediaPickerOpen;
+		if (!mediaPickerOpen || mediaFiles !== null || mediaLoading) return;
+		mediaLoading = true;
+		mediaError = '';
+		try {
+			const res = await api<{ files: LabMediaFile[] }>('/api/lab/media');
+			mediaFiles = res.files.filter((f) => f.isImage);
+		} catch (e) {
+			mediaError = e instanceof Error ? e.message : 'Could not load media library';
+		} finally {
+			mediaLoading = false;
+		}
+	}
 
 	function addComponent() {
 		components = [...components, { uid: nextUid++, name: '', costInr: 0, note: '' }];
@@ -264,15 +294,68 @@
 				></textarea>
 			</div>
 
-			<div class="space-y-1">
+			<div class="space-y-1.5">
 				<label for="lab-cover" class="text-xs font-medium text-muted">Cover Image URL</label>
-				<input
-					id="lab-cover"
-					type="text"
-					bind:value={coverUrl}
-					placeholder="https://ik.imagekit.io/..."
-					class="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text"
-				/>
+				<div class="flex gap-1.5">
+					<input
+						id="lab-cover"
+						type="text"
+						bind:value={coverUrl}
+						placeholder="https://ik.imagekit.io/..."
+						class="min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+					/>
+					<button
+						type="button"
+						aria-expanded={mediaPickerOpen}
+						class={[
+							'inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-border px-2.5 py-2 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none',
+							mediaPickerOpen ? 'bg-surface-alt text-text' : 'bg-surface text-muted hover:bg-surface-alt hover:text-text'
+						]}
+						onclick={() => void toggleMediaPicker()}
+					>
+						<Images size={13} aria-hidden="true" />
+						Pick from Media
+					</button>
+				</div>
+				{#if mediaPickerOpen}
+					<div
+						class="rounded-xl border border-border bg-surface-alt p-2.5"
+						transition:slide={{ duration: 160, easing: cubicOut }}
+					>
+						{#if mediaLoading}
+							<p class="py-3 text-center text-xs text-muted">Loading uploaded images…</p>
+						{:else if mediaError}
+							<p role="alert" class="py-2 text-center text-xs text-red-700 dark:text-red-400">{mediaError}</p>
+						{:else if !mediaFiles || mediaFiles.length === 0}
+							<p class="py-3 text-center text-xs text-muted">No uploaded images yet.</p>
+						{:else}
+							<div class="grid max-h-48 grid-cols-3 gap-2 overflow-y-auto p-0.5">
+								{#each mediaFiles as file (file.key)}
+									<button
+										type="button"
+										title={file.filename}
+										aria-label="Select cover image {file.filename}"
+										class={[
+											'group relative aspect-video cursor-pointer overflow-hidden rounded-lg border border-border bg-surface transition focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none',
+											coverUrl === file.url ? 'ring-2 ring-accent' : 'hover:border-accent/60'
+										]}
+										onclick={() => {
+											coverUrl = file.url;
+											mediaPickerOpen = false;
+										}}
+									>
+										<img
+											src={file.url}
+											alt={file.filename}
+											loading="lazy"
+											class="h-full w-full object-cover"
+										/>
+									</button>
+								{/each}
+							</div>
+						{/if}
+					</div>
+				{/if}
 			</div>
 
 			<div class="grid gap-3 sm:grid-cols-2">
