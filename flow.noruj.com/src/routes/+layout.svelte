@@ -5,9 +5,9 @@
 	import '@fontsource/jetbrains-mono/400.css';
 	import '@fontsource/jetbrains-mono/500.css';
 	import './layout.css';
-	import { Database, Home, Menu, PanelLeftOpen, Plus, Search } from '@lucide/svelte';
+	import { Home, Menu, PanelLeftOpen, Plus, Search } from '@lucide/svelte';
 	import { Tooltip } from 'bits-ui';
-	import favicon from '#lib/assets/favicon.svg';
+	import BrandMark from '#lib/components/BrandMark.svelte';
 	import SearchDialog from '#lib/components/SearchDialog.svelte';
 	import Sidebar from '#lib/components/Sidebar.svelte';
 	import Sheet from '#lib/components/ui/Sheet.svelte';
@@ -155,7 +155,6 @@
 </script>
 
 <svelte:head>
-	<link rel="icon" href={favicon} />
 	<title>{data.appName}</title>
 </svelte:head>
 
@@ -210,9 +209,7 @@
 						<Menu size={19} aria-hidden="true" />
 					</button>
 					<a href="/" class="inline-flex min-w-0 flex-1 items-center gap-2 rounded-md text-sm font-semibold tracking-tight text-text {focusRing}">
-						<span class="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-accent-soft text-accent">
-							<Database size={13} aria-hidden="true" />
-						</span>
+						<BrandMark size={24} class="rounded-[6px] shadow-xs" />
 						<span class="truncate">{data.appName}</span>
 					</a>
 					<button

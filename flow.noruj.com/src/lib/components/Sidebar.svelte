@@ -20,6 +20,7 @@
 	import { onDestroy, onMount, untrack } from 'svelte';
 	import { authClient } from '#lib/auth-client.js';
 	import { workspace } from '#lib/workspace.svelte.js';
+	import BrandMark from './BrandMark.svelte';
 	import FavoritesSection from './shell/FavoritesSection.svelte';
 	import { getLayout } from './shell/layout.svelte.js';
 	import RecentSection from './shell/RecentSection.svelte';
@@ -73,9 +74,7 @@
 <aside class="flex h-full w-full min-w-0 flex-col border-r border-border bg-surface-alt/45 text-text" aria-label="Sidebar" data-variant={variant}>
 	<div class="flex items-center justify-between gap-2 px-3 py-3">
 		<a href="/" class="inline-flex min-w-0 items-center gap-2 rounded-md text-[15px] font-semibold tracking-tight text-text {focusRing}" data-testid="app-name">
-			<span class="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-accent-soft text-accent">
-				<Database size={13} aria-hidden="true" />
-			</span>
+			<BrandMark size={24} class="rounded-[6px] shadow-xs" />
 			<span class="truncate">{appName}</span>
 		</a>
 		{#if variant === 'pane'}

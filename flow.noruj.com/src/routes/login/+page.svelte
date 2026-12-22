@@ -1,7 +1,8 @@
 <script lang="ts">
-	import { AlertCircle, Database, Terminal } from '@lucide/svelte';
+	import { AlertCircle, Terminal } from '@lucide/svelte';
 	import { onMount } from 'svelte';
 	import { authClient } from '#lib/auth-client.js';
+	import BrandMark from '#lib/components/BrandMark.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -48,9 +49,7 @@
 <main class="grid min-h-screen place-items-center bg-bg p-6 text-text">
 	<div class="w-full max-w-sm rounded-2xl border border-border bg-surface p-8 shadow-sm">
 		<div class="flex items-center gap-3">
-			<span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent" aria-hidden="true">
-				<Database size={18} />
-			</span>
+			<BrandMark size={38} class="rounded-[10px] shadow-xs" />
 			<div class="min-w-0">
 				<h1 class="truncate text-xl font-semibold tracking-tight text-text">{data.appName}</h1>
 				<p class="text-xs text-muted">Your personal workspace</p>
