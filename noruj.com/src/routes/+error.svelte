@@ -5,15 +5,15 @@
 
 <Seo title={page.status === 404 ? "Page not found" : `Error ${page.status}`} noindex />
 
-<section class="lab-panel" style="max-width: 34rem; margin: 4rem auto; text-align: center; padding: 2.5rem 1.5rem;">
-	<p class="eyebrow" style="justify-content: center;">Error {page.status}</p>
-	<h1 style="margin-top: 0.5rem;">
+<section class="lab-panel mx-auto my-16 max-w-lg rounded-2xl px-6 py-10 text-center">
+	<p class="eyebrow justify-center">Error {page.status}</p>
+	<h1 class="mt-2">
 		{page.status === 404 ? "Page not found" : "Something went wrong"}
 	</h1>
-	<p class="lead" style="margin-inline: auto;">
+	<p class="lead mx-auto">
 		{page.error?.message || "The page you requested could not be loaded."}
 	</p>
-	<div class="btn-row" style="justify-content: center; margin-top: 1.5rem;">
+	<div class="btn-row mt-6 justify-center">
 		<a href="/" class="btn btn-primary">Back to home</a>
 		<a href="/lab" class="btn">Explore the lab</a>
 	</div>

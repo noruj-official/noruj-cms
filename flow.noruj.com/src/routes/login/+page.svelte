@@ -46,8 +46,8 @@
 
 <svelte:head><title>Sign in · {data.appName}</title></svelte:head>
 
-<main class="grid min-h-screen place-items-center bg-bg p-6 text-text">
-	<div class="w-full max-w-sm rounded-2xl border border-border bg-surface p-8 shadow-sm">
+<main class="studio-dot-grid grid min-h-screen place-items-center bg-bg p-6 text-text">
+	<div class="studio-popover w-full max-w-sm rounded-2xl border border-border p-8">
 		<div class="flex items-center gap-3">
 			<BrandMark size={38} class="rounded-[10px] shadow-xs" />
 			<div class="min-w-0">
@@ -105,9 +105,9 @@
 				</div>
 
 				<form method="post" onsubmit={submit} class="mt-4 space-y-2 border-t border-border pt-4">
-					<input name="email" type="email" autocomplete="username" aria-label="Email" bind:value={email} placeholder="email" required class="w-full rounded-md border-border bg-surface text-text focus:border-accent focus:ring-accent" />
-					<input name="password" type="password" autocomplete="current-password" aria-label="Password" bind:value={password} placeholder="password (12+ chars)" required minlength="12" class="w-full rounded-md border-border bg-surface text-text focus:border-accent focus:ring-accent" />
-					<button type="submit" disabled={busy || !ready} class="w-full cursor-pointer rounded-md bg-accent px-3 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-60">Dev sign in</button>
+					<input name="email" type="email" autocomplete="username" aria-label="Email" bind:value={email} placeholder="email" required class="w-full rounded-lg border-border bg-surface text-text focus:border-border-strong focus:ring-2 focus:ring-accent/20" />
+					<input name="password" type="password" autocomplete="current-password" aria-label="Password" bind:value={password} placeholder="password (12+ chars)" required minlength="12" class="w-full rounded-lg border-border bg-surface text-text focus:border-border-strong focus:ring-2 focus:ring-accent/20" />
+					<button type="submit" disabled={busy || !ready} class="w-full cursor-pointer rounded-lg bg-text px-3 py-2 text-sm font-medium text-bg transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-60">Dev sign in</button>
 				</form>
 				{#if message}<p role="alert" class="mt-3 flex items-start gap-2 text-sm text-red-700 dark:text-red-400"><AlertCircle size={15} class="mt-0.5 shrink-0" aria-hidden="true" /><span>{message}</span></p>{/if}
 			</section>

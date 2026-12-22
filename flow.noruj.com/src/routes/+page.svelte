@@ -66,22 +66,22 @@
 	}
 
 	const tile =
-		'group cursor-pointer rounded-xl border border-border bg-surface p-4 text-left shadow-sm transition-all hover:border-accent/50 hover:bg-surface-alt/60 focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60';
+		'group flex cursor-pointer flex-col rounded-2xl border border-border bg-surface p-5 text-left shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-border-strong hover:bg-surface-alt/40 focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60';
 	const labTile =
-		'group cursor-pointer rounded-xl border border-accent/35 bg-accent-soft/25 p-4 text-left shadow-sm transition-all hover:border-accent hover:bg-accent-soft/45 focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60';
+		'group flex cursor-pointer flex-col rounded-2xl border border-accent/25 bg-accent-soft/20 p-5 text-left shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/55 hover:bg-accent-soft/35 focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60';
 	const link =
-		'flex items-center gap-2.5 px-4 py-2.5 text-sm transition-colors hover:bg-surface-alt focus-visible:bg-surface-alt focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2';
+		'flex items-center gap-2.5 px-4 py-2.5 text-[13.5px] transition-colors duration-150 hover:bg-surface-alt/75 focus-visible:bg-surface-alt focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2';
 	const statCard =
-		'flex items-center gap-3 rounded-xl border border-border bg-surface p-3.5 transition-colors hover:border-accent/50 hover:bg-surface-alt/60';
+		'flex items-center gap-3 rounded-2xl border border-border bg-surface p-3.5 transition-all duration-150 hover:-translate-y-0.5 hover:border-border-strong hover:bg-surface-alt/50';
 </script>
 
 {#snippet card(testid: string, title: string, items: PageSummary[], linkId: string, hint: string)}
 	<section class="min-w-0" aria-labelledby="{testid}-h" data-testid={testid}>
-		<h2 id="{testid}-h" class="mb-2 text-xs font-semibold tracking-wider text-muted uppercase">
+		<h2 id="{testid}-h" class="mb-2.5 text-[11px] font-medium tracking-[0.06em] text-muted/80 uppercase">
 			{title}
 		</h2>
 		{#if items.length}
-			<ul class="m-0 list-none divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface p-0 shadow-sm">
+			<ul class="m-0 list-none divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface p-0 shadow-xs">
 				{#each items as p (p.id)}
 					<li>
 						<a href="/p/{p.id}" class={link} data-testid={linkId}>
@@ -95,7 +95,7 @@
 				{/each}
 			</ul>
 		{:else}
-			<p class="rounded-xl border border-dashed border-border bg-surface px-4 py-6 text-center text-sm text-muted">
+			<p class="rounded-2xl border border-dashed border-border bg-surface/60 px-4 py-7 text-center text-sm text-muted">
 				{hint}
 			</p>
 		{/if}
@@ -103,13 +103,15 @@
 {/snippet}
 
 <div class="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12">
-	<p class="font-mono text-xs uppercase tracking-wider text-accent">Noruj Flow</p>
-	<h1 class="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl" data-testid="greeting">
-		{greeting}, {data.user?.name?.split(' ')[0] ?? 'there'}
-	</h1>
-	<p class="mt-1 text-sm text-muted">
-		Docs, projects, issues, and Noruj Lab publishing — all in one place.
-	</p>
+	<div class="studio-dot-grid -mx-4 -mt-8 mb-8 border-b border-border px-4 pt-10 pb-8 sm:-mx-6 sm:-mt-12 sm:px-6 sm:pt-14 sm:pb-10">
+		<p class="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-accent">Noruj Flow</p>
+		<h1 class="mt-2 font-serif text-4xl font-normal tracking-tight text-text sm:text-5xl" data-testid="greeting">
+			{greeting}, {data.user?.name?.split(' ')[0] ?? 'there'}
+		</h1>
+		<p class="mt-2 max-w-xl text-sm leading-relaxed text-muted">
+			Docs, projects, issues, and Noruj Lab publishing — all in one calm studio.
+		</p>
+	</div>
 
 	{#if labStats}
 		<div class="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-5" aria-label="noruj.com CMS overview">
@@ -194,20 +196,26 @@
 			</div>
 		</section>
 	{:else}
-		<div class="mt-8 grid gap-3 sm:grid-cols-2">
+		<div class="mt-8 grid gap-4 sm:grid-cols-2">
 			<button type="button" class={tile} disabled={busy !== null} onclick={() => start('doc')} data-testid="home-new-page">
-				<span class="grid size-9 place-items-center rounded-lg bg-surface-alt text-text">
+				<span class="grid size-10 place-items-center rounded-xl border border-border bg-surface-alt text-text">
 					<FilePlus2 size={18} aria-hidden="true" />
 				</span>
-				<div class="mt-3 font-semibold">New page</div>
-				<div class="mt-0.5 text-sm text-muted">Write notes, docs, or articles. Publish directly to any section on <span class="font-mono text-text">noruj.com</span> when ready.</div>
+				<div class="mt-4 text-[15px] font-semibold tracking-tight">New page</div>
+				<div class="mt-1 text-[13px] leading-relaxed text-muted">Write notes, docs, or articles. Publish directly to any section on <span class="font-mono text-text">noruj.com</span> when ready.</div>
+				<span class="mt-5 inline-flex w-full items-center justify-center rounded-lg bg-text px-3 py-2 text-[13px] font-medium text-bg transition-opacity group-hover:opacity-90">
+					Create page
+				</span>
 			</button>
 			<button type="button" class={labTile} disabled={busy !== null} onclick={() => start('project')} data-testid="home-new-database">
-				<span class="grid size-9 place-items-center rounded-lg bg-accent-soft text-accent">
+				<span class="grid size-10 place-items-center rounded-xl border border-accent/25 bg-accent-soft text-accent">
 					<KanbanSquare size={18} aria-hidden="true" />
 				</span>
-				<div class="mt-3 font-semibold">New project</div>
-				<div class="mt-0.5 text-sm text-muted">A complete workspace with table, board, calendar, sprints, and full pages inside every row.</div>
+				<div class="mt-4 text-[15px] font-semibold tracking-tight">New project</div>
+				<div class="mt-1 text-[13px] leading-relaxed text-muted">A complete workspace with table, board, calendar, sprints, and full pages inside every row.</div>
+				<span class="mt-5 inline-flex w-full items-center justify-center rounded-lg border border-accent/35 bg-surface px-3 py-2 text-[13px] font-medium text-text transition-colors group-hover:border-accent/60">
+					Create project
+				</span>
 			</button>
 		</div>
 

@@ -75,7 +75,7 @@
 	const when = (t: number) => new Date(t).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
 	const row =
-		'flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm text-text outline-none data-[highlighted]:bg-surface-alt data-[disabled]:cursor-not-allowed data-[disabled]:text-muted data-[disabled]:data-[highlighted]:bg-transparent';
+		'flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[13px] text-text outline-none transition-colors data-[highlighted]:bg-surface-alt data-[disabled]:cursor-not-allowed data-[disabled]:text-muted data-[disabled]:data-[highlighted]:bg-transparent';
 	const sep = 'my-1 border-t border-border';
 </script>
 
@@ -83,7 +83,7 @@
 	<DropdownMenu.Trigger
 		bind:ref={trigger}
 		type="button"
-		class="inline-flex items-center justify-center rounded px-2 py-1 text-text hover:bg-surface-alt focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none max-sm:min-h-9 max-sm:px-2.5"
+		class="inline-flex items-center justify-center rounded-lg px-2 py-1 text-text transition-colors hover:bg-surface-alt focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none max-sm:min-h-9 max-sm:px-2.5"
 		aria-label="Page options"
 		data-testid="page-options-button"
 	>
@@ -104,7 +104,7 @@
 						<div
 							{...props}
 							transition:fly={{ y: -6, duration: 150, easing: cubicOut }}
-							class="z-50 max-h-[calc(100dvh-7rem)] w-64 max-w-[calc(100vw-1.5rem)] overflow-y-auto overscroll-contain rounded-xl border border-border bg-surface p-1 text-text shadow-lg"
+							class="studio-popover z-50 max-h-[calc(100dvh-7rem)] w-64 max-w-[calc(100vw-1.5rem)] overflow-y-auto overscroll-contain rounded-2xl border border-border p-1.5 text-text"
 							data-testid="page-options"
 						>
 							<DropdownMenu.CheckboxItem
@@ -123,7 +123,7 @@
 							</DropdownMenu.CheckboxItem>
 
 							<DropdownMenu.Separator class={sep} />
-							<p class="px-2 py-1 text-[11px] font-semibold tracking-wide text-muted uppercase">Font</p>
+							<p class="px-2.5 py-1 text-[10.5px] font-medium tracking-[0.06em] text-muted/75 uppercase">Font</p>
 							<DropdownMenu.RadioGroup value={settings.font}>
 								{#each FONTS as f (f)}
 									<DropdownMenu.RadioItem

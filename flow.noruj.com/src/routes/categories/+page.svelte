@@ -5,7 +5,6 @@
 	import { flip } from 'svelte/animate';
 	import { cubicOut } from 'svelte/easing';
 	import { api } from '#lib/api.js';
-	import SiteTabs from '#lib/components/shell/SiteTabs.svelte';
 	import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
 	import Select from '#lib/components/ui/Select.svelte';
 	import Sheet from '#lib/components/ui/Sheet.svelte';
@@ -157,16 +156,15 @@
 	}
 </script>
 
-<div class="mx-auto max-w-5xl px-6 py-8">
-	<SiteTabs />
+<div class="mx-auto max-w-5xl px-6 pt-1 pb-8">
 	<div class="mb-6 flex items-center justify-between gap-4">
 		<div>
-			<p class="font-mono text-xs uppercase tracking-wider text-accent">noruj.com</p>
-			<h1 class="text-2xl font-bold tracking-tight">Lab {labels.plural}</h1>
+			<p class="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-accent">noruj.com</p>
+			<h1 class="mt-1 font-serif text-3xl font-normal tracking-tight sm:text-4xl">Lab {labels.plural}</h1>
 		</div>
 		<button
 			type="button"
-			class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 text-sm font-semibold text-white hover:opacity-90"
+			class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-text px-3.5 py-2 text-sm font-medium text-bg shadow-xs transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
 			onclick={openNew}
 		>
 			<Plus size={15} /> Add {labels.singular.toLowerCase()}
@@ -174,7 +172,7 @@
 	</div>
 
 	<form
-		class="mb-6 flex flex-wrap items-end gap-3 rounded-xl border border-border bg-surface-alt/50 p-4"
+		class="mb-6 flex flex-wrap items-end gap-3 rounded-2xl border border-border bg-surface-alt/50 p-4"
 		onsubmit={saveLabels}
 	>
 		<div class="min-w-[140px] flex-1 space-y-1">
@@ -231,7 +229,7 @@
 		{#each categories as cat (cat.id)}
 			<div
 				animate:flip={{ duration: 240, easing: cubicOut }}
-				class="flex items-center justify-between gap-4 rounded-xl border border-border bg-surface px-4 py-3 shadow-sm"
+				class="flex items-center justify-between gap-4 rounded-2xl border border-border bg-surface px-4 py-3 shadow-xs transition-colors hover:border-border-strong"
 			>
 				<div class="flex items-center gap-3">
 					<span class="grid size-8 place-items-center rounded-lg bg-accent-soft text-accent">
@@ -267,7 +265,7 @@
 				</div>
 			</div>
 		{:else}
-			<p class="rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted">
+			<p class="rounded-2xl border border-dashed border-border bg-surface/60 px-4 py-8 text-center text-sm text-muted">
 				No {labels.plural.toLowerCase()} yet. Click “Add {labels.singular.toLowerCase()}” to create one.
 			</p>
 		{/each}

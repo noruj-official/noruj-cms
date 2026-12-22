@@ -97,7 +97,7 @@
 						<div
 							{...props}
 							transition:fly={{ y: -6, duration: 150, easing: cubicOut }}
-							class="z-30 max-h-[calc(100dvh-8rem)] w-[min(27rem,calc(100vw-1.5rem))] overflow-y-auto overscroll-contain rounded-xl border border-border bg-surface p-3.5 text-text shadow-lg focus:outline-none"
+							class="studio-popover z-30 max-h-[calc(100dvh-8rem)] w-[min(27rem,calc(100vw-1.5rem))] overflow-y-auto overscroll-contain rounded-2xl border border-border p-3.5 text-text focus:outline-none"
 							aria-label="Sort rows"
 							data-testid="db-sort-popover"
 						>

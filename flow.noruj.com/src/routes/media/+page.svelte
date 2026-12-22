@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { Check, Copy, FileIcon, Image as ImageIcon } from '@lucide/svelte';
-	import SiteTabs from '#lib/components/shell/SiteTabs.svelte';
 	import type { PageProps } from './$types';
 
 	interface MediaFile {
@@ -35,22 +34,21 @@
 	}
 </script>
 
-<div class="mx-auto max-w-5xl px-6 py-8">
-	<SiteTabs />
+<div class="mx-auto max-w-5xl px-6 pt-1 pb-8">
 	<div class="mb-6">
-		<p class="font-mono text-xs uppercase tracking-wider text-accent">Publishing · Storage</p>
-		<h1 class="text-2xl font-bold tracking-tight">Media Library</h1>
+		<p class="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-accent">Publishing · Storage</p>
+		<h1 class="mt-1 font-serif text-3xl font-normal tracking-tight sm:text-4xl">Media Library</h1>
 	</div>
 
 	{#if files.length === 0}
-		<div class="rounded-xl border border-dashed border-border bg-surface p-10 text-center">
+		<div class="rounded-2xl border border-dashed border-border bg-surface/60 p-10 text-center">
 			<ImageIcon size={24} class="mx-auto mb-2 text-muted" />
 			<p class="text-sm text-muted">No files uploaded yet. Paste or upload images inside any document.</p>
 		</div>
 	{:else}
 		<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
 			{#each files as file (file.key)}
-				<div class="overflow-hidden rounded-xl border border-border bg-surface shadow-sm">
+				<div class="group overflow-hidden rounded-2xl border border-border bg-surface shadow-xs transition-all hover:-translate-y-0.5 hover:border-border-strong">
 					{#if file.isImage}
 						<div class="aspect-video overflow-hidden bg-surface-alt">
 							<img src={file.url} alt={file.filename} loading="lazy" class="size-full object-cover" />

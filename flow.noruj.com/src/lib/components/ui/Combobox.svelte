@@ -94,8 +94,8 @@
 					<div {...wrapperProps}>
 						<div
 							{...props}
-							transition:fly={{ y: -6, duration: 150, easing: cubicOut }}
-							class="z-90 max-h-64 min-w-[max(10rem,var(--bits-combobox-anchor-width))] overflow-hidden rounded-xl border border-border bg-surface shadow-xl"
+							transition:fly={{ y: -6, duration: 160, easing: cubicOut }}
+							class="studio-popover z-90 max-h-64 min-w-[max(10rem,var(--bits-combobox-anchor-width))] overflow-hidden rounded-xl border border-border"
 						>
 							<Combobox.Viewport class="max-h-60 overflow-y-auto p-1">
 								{#each filtered as opt (opt.value)}

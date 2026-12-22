@@ -3,6 +3,7 @@
 	import { DropdownMenu } from 'bits-ui';
 	import { cubicOut } from 'svelte/easing';
 	import { fly } from 'svelte/transition';
+	import { floating, menuItem } from './styles.js';
 
 	// The "…" menu of one favorite: re-order with the keyboard (Move up / Move down) or remove it from the list.
 	let {
@@ -59,8 +60,7 @@
 		fn();
 	}
 
-	const itemClass =
-		'flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm text-text outline-none data-[highlighted]:bg-surface-alt focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset data-[disabled]:pointer-events-none data-[disabled]:opacity-40';
+	const itemClass = `${menuItem} focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset data-[disabled]:pointer-events-none data-[disabled]:opacity-40`;
 </script>
 
 <DropdownMenu.Root
@@ -96,7 +96,7 @@
 							{...props}
 							transition:fly|global={{ y: -6, duration: 150, easing: cubicOut }}
 							aria-label="Actions for {label}"
-							class="z-50 w-52 rounded-xl border border-border bg-surface p-1 text-text shadow-lg outline-none"
+							class="{floating} z-50 w-52 p-1.5 outline-none"
 							data-testid="favorite-menu"
 						>
 							<DropdownMenu.Item class={itemClass} disabled={!canUp} data-testid="favorite-move-up" onSelect={() => handleSelect(onmoveup)}>

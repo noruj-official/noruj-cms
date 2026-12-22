@@ -109,8 +109,8 @@
 				{#if open}
 					<div
 						{...props}
-						transition:fade={{ duration: 150 }}
-						class="fixed inset-0 z-80 bg-black/45 backdrop-blur-[4px]"
+						transition:fade={{ duration: 160 }}
+						class="fixed inset-0 z-80 bg-black/55 backdrop-blur-[6px]"
 					></div>
 				{/if}
 			{/snippet}
@@ -127,32 +127,34 @@
 					<div
 						{...props}
 						aria-label="Search"
-						transition:fly={{ y: -10, duration: 180, easing: cubicOut }}
-						class="fixed top-[12vh] left-1/2 z-85 w-[min(36rem,calc(100vw-2rem))] -translate-x-1/2 overflow-hidden rounded-xl border border-border bg-surface text-text shadow-2xl outline-none"
+						transition:fly={{ y: -12, duration: 200, easing: cubicOut }}
+						class="studio-dot-grid studio-popover fixed top-[11vh] left-1/2 z-85 w-[min(38rem,calc(100vw-2rem))] -translate-x-1/2 overflow-hidden rounded-2xl border border-border text-text outline-none"
 						data-testid="search-dialog"
 					>
 						<Command.Root label="Search pages and rows" shouldFilter={false} loop bind:value={selectedValue}>
-							<div class="relative border-b border-border">
-								<Search
-									size={16}
-									class="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-muted"
-									aria-hidden="true"
-								/>
-								<Command.Input
-									bind:ref={input}
-									bind:value={query}
-									autocomplete="off"
-									spellcheck="false"
-									maxlength={200}
-									placeholder="Search pages and project items…"
-									class="w-full border-0 bg-transparent py-3 pr-4 pl-11 text-base text-text placeholder:text-muted focus:ring-0 focus:outline-none"
-									data-testid="search-input"
-								/>
+							<div class="border-b border-border/80 px-3 py-2.5">
+								<div class="relative flex items-center rounded-xl border border-border-strong bg-surface/90 transition-colors focus-within:border-text/45">
+									<Search
+										size={16}
+										class="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted"
+										aria-hidden="true"
+									/>
+									<Command.Input
+										bind:ref={input}
+										bind:value={query}
+										autocomplete="off"
+										spellcheck="false"
+										maxlength={200}
+										placeholder="Search pages and project items…"
+										class="w-full border-0 bg-transparent py-2.5 pr-4 pl-10 text-[15px] text-text placeholder:text-muted focus:ring-0 focus:outline-none"
+										data-testid="search-input"
+									/>
+								</div>
 							</div>
 
 							<Command.List
 								aria-label={searching ? 'Search results' : 'Recent pages'}
-								class="max-h-[50vh] overflow-y-auto p-1"
+								class="max-h-[50vh] overflow-y-auto p-1.5"
 								data-testid="search-results"
 							>
 								<Command.Viewport>
@@ -206,7 +208,7 @@
 							</Command.List>
 						</Command.Root>
 
-						<div class="flex items-center justify-between border-t border-border px-3 py-1.5 text-[11px] text-muted" aria-hidden="true">
+						<div class="flex items-center justify-between border-t border-border/80 bg-surface/65 px-3.5 py-2 text-[11px] text-muted" aria-hidden="true">
 							<span>↑↓ to move · Enter to open · Esc to close</span>
 							<span>{loading ? 'Searching…' : ''}</span>
 						</div>

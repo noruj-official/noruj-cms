@@ -45,8 +45,8 @@
 
 	const message = (e: unknown, fallback: string) => (e instanceof Error && e.message ? e.message : fallback);
 	const focus = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
-	const primary = `inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-accent px-3.5 py-1.5 text-sm font-medium text-white shadow-xs transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 ${focus}`;
-	const secondary = `inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 text-sm font-medium text-text shadow-xs transition-colors hover:bg-surface-alt disabled:cursor-not-allowed disabled:opacity-60 ${focus}`;
+	const primary = `inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-text px-3.5 py-2 text-xs font-medium text-bg shadow-xs transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 ${focus}`;
+	const secondary = `inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-2 text-xs font-medium text-text shadow-xs transition-colors hover:border-border-strong hover:bg-surface-alt disabled:cursor-not-allowed disabled:opacity-60 ${focus}`;
 
 	// ---------------------------------------------------------------------------------------------- filter
 	let query = $state('');
@@ -182,21 +182,21 @@
 
 {#snippet card(t: TemplateSummary, payload: TemplatePayload | null)}
 	<article
-		class="group flex flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/40 hover:shadow-md"
+		class="group flex flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-border-strong hover:shadow-md"
 		data-testid="template-card"
 		data-template-id={t.id}
 		data-kind={t.kind}
 	>
 		<button
 			type="button"
-			class="relative block h-44 w-full cursor-pointer overflow-hidden border-b border-border bg-bg/70 p-3.5 text-left transition-colors group-hover:bg-bg {focus}"
+			class="relative block h-48 w-full cursor-pointer overflow-hidden border-b border-border bg-bg/80 p-4 text-left transition-colors group-hover:bg-bg {focus}"
 			aria-label="Preview {t.name}"
 			onclick={() => void preview(t, payload)}
 			data-testid="preview-template"
 		>
 			{#if payload}
 				<div
-					class="pointer-events-none text-[11px] leading-snug select-none [mask-image:linear-gradient(to_bottom,black_62%,transparent)]"
+					class="pointer-events-none text-[11px] leading-snug select-none [mask-image:linear-gradient(to_bottom,black_65%,transparent)]"
 					aria-hidden="true"
 				>
 					<TemplatePreview {payload} compact />
@@ -207,8 +207,11 @@
 					<span class="text-xs font-medium">Click to preview</span>
 				</div>
 			{/if}
+			<span class="pointer-events-none absolute top-3 left-3 grid h-9 w-9 place-items-center rounded-xl border border-border/80 bg-surface/90 shadow-xs backdrop-blur-xs">
+				<PageIcon icon={t.icon} kind={t.kind} class="text-lg leading-none" />
+			</span>
 			<span
-				class="pointer-events-none absolute right-2.5 bottom-2.5 inline-flex items-center gap-1 rounded-full border border-border bg-surface/95 px-2.5 py-1 text-[11px] font-medium text-text opacity-0 shadow-xs backdrop-blur-xs transition-opacity duration-150 group-hover:opacity-100"
+				class="pointer-events-none absolute right-3 bottom-3 inline-flex items-center gap-1 rounded-full border border-border bg-surface/95 px-2.5 py-1 text-[11px] font-medium text-text opacity-0 shadow-xs backdrop-blur-xs transition-opacity duration-150 group-hover:opacity-100"
 				aria-hidden="true"
 			>
 				<Eye size={12} />
@@ -216,67 +219,66 @@
 			</span>
 		</button>
 
-		<div class="flex flex-1 flex-col gap-3.5 p-4">
-			<div class="flex items-start gap-3">
-				<span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-surface-alt/80 ring-1 ring-border/70">
-					<PageIcon icon={t.icon} kind={t.kind} class="text-xl leading-none" />
-				</span>
+		<div class="flex flex-1 flex-col gap-3 p-5">
+			<div class="flex items-start justify-between gap-3">
 				<div class="min-w-0 flex-1">
-					<h3 class="text-sm font-semibold text-text [overflow-wrap:anywhere]" data-testid="template-name-text">{t.name}</h3>
-					<p class="mt-0.5 line-clamp-2 text-xs leading-relaxed text-muted [overflow-wrap:anywhere]" data-testid="template-description-text">
+					<h3 class="text-[15px] font-semibold tracking-tight text-text [overflow-wrap:anywhere]" data-testid="template-name-text">{t.name}</h3>
+					<p class="mt-1 line-clamp-2 text-[13px] leading-relaxed text-muted [overflow-wrap:anywhere]" data-testid="template-description-text">
 						{t.description || 'No description'}
 					</p>
 				</div>
+				{@render badge(t)}
 			</div>
 
-			<div class="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3">
-				{@render badge(t)}
-				<div class="flex items-center gap-1.5">
-					{#if !t.builtin}
-						<button
-							type="button"
-							class="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs font-medium text-red-700 transition-colors hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/60 {focus}"
-							onclick={() => (deleting = t)}
-							aria-label="Delete template {t.name}"
-							data-testid="delete-template"
-						>
-							<Trash2 size={12} aria-hidden="true" />
-							Delete
-						</button>
-					{/if}
+			<div class="mt-auto flex items-center gap-2 pt-2">
+				{#if !t.builtin}
 					<button
 						type="button"
-						class="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-white shadow-xs transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 {focus}"
-						disabled={usingId !== null}
-						onclick={() => void use(t)}
-						aria-label="Use template {t.name}"
-						data-testid="use-template"
+						class="inline-flex cursor-pointer items-center justify-center gap-1 rounded-xl border border-border bg-surface px-3 py-2 text-xs font-medium text-red-700 transition-colors hover:border-red-500/40 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/60 {focus}"
+						onclick={() => (deleting = t)}
+						aria-label="Delete template {t.name}"
+						data-testid="delete-template"
 					>
-						{usingId === t.id ? 'Creating…' : 'Use template'}
+						<Trash2 size={12} aria-hidden="true" />
+						Delete
 					</button>
-				</div>
+				{/if}
+				<button
+					type="button"
+					class="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-text px-3.5 py-2 text-xs font-medium text-bg shadow-xs transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 {focus}"
+					disabled={usingId !== null}
+					onclick={() => void use(t)}
+					aria-label="Use template {t.name}"
+					data-testid="use-template"
+				>
+					{usingId === t.id ? 'Creating…' : 'Use template'}
+				</button>
 			</div>
 		</div>
 	</article>
 {/snippet}
 
-<div class="mx-auto max-w-6xl px-4 py-8 text-text sm:px-6 sm:py-10" data-testid="templates-page">
-	<!-- Editorial header -->
-	<header class="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-6">
-		<div class="flex items-start gap-3.5">
-			<span class="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-accent-soft text-accent shadow-xs ring-1 ring-accent/15">
-				<LayoutTemplate size={20} aria-hidden="true" />
-			</span>
-			<div>
-				<p class="font-mono text-[11px] font-medium tracking-wider text-accent uppercase">Gallery</p>
-				<h1 class="mt-0.5 text-2xl font-semibold tracking-tight text-text sm:text-3xl">Templates</h1>
-				<p class="mt-1 text-sm text-muted">Start from a ready-made structure, or save any page to reuse. Templates are always copied, never modified.</p>
+<div class="mx-auto max-w-5xl px-4 pb-12 text-text sm:px-6" data-testid="templates-page">
+	<!-- Editorial studio hero header -->
+	<header class="studio-dot-grid -mx-4 border-b border-border px-4 pt-9 pb-7 sm:-mx-6 sm:px-6 sm:pt-12 sm:pb-8">
+		<div class="flex flex-wrap items-end justify-between gap-4">
+			<div class="flex items-start gap-4">
+				<span class="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-border bg-surface text-text shadow-xs">
+					<LayoutTemplate size={20} aria-hidden="true" />
+				</span>
+				<div>
+					<p class="font-mono text-[11px] font-medium tracking-[0.12em] text-accent uppercase">Gallery</p>
+					<h1 class="mt-1 font-serif text-4xl font-normal tracking-tight text-text sm:text-5xl">Templates</h1>
+					<p class="mt-1.5 max-w-xl text-sm leading-relaxed text-muted">
+						Start from a ready-made structure, or save any page to reuse. Templates are always copied, never modified.
+					</p>
+				</div>
 			</div>
+			<button type="button" class={primary} onclick={openSave} data-testid="save-as-template">
+				<Plus size={14} aria-hidden="true" />
+				Save a page as template
+			</button>
 		</div>
-		<button type="button" class={primary} onclick={openSave} data-testid="save-as-template">
-			<Plus size={15} aria-hidden="true" />
-			Save a page as template
-		</button>
 	</header>
 
 	{#if parentTitle}
@@ -333,7 +335,7 @@
 			<h2 id="builtin-title" class="text-xs font-semibold tracking-wider text-muted uppercase">Built-in templates</h2>
 			<span class="rounded-full bg-surface-alt px-2.5 py-0.5 font-mono text-[11px] font-medium text-muted">{shownBuiltin.length}</span>
 		</div>
-		<div class="mt-3.5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+		<div class="mt-4 grid gap-5 md:grid-cols-2">
 			{#each shownBuiltin as t (t.summary.id)}
 				{@render card(t.summary, t.payload)}
 			{/each}
@@ -366,7 +368,7 @@
 				</button>
 			</div>
 		{:else}
-			<div class="mt-3.5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+			<div class="mt-4 grid gap-5 md:grid-cols-2">
 				{#each shownMine as t (t.id)}
 					{@render card(t, null)}
 				{/each}
@@ -390,7 +392,7 @@
 		<Dialog.Overlay forceMount>
 			{#snippet child({ props, open })}
 				{#if open}
-					<div {...props} transition:fade={{ duration: 150 }} class="fixed inset-0 z-80 bg-black/45 backdrop-blur-[4px]"></div>
+					<div {...props} transition:fade={{ duration: 160 }} class="fixed inset-0 z-80 bg-black/55 backdrop-blur-[6px]"></div>
 				{/if}
 			{/snippet}
 		</Dialog.Overlay>
@@ -399,11 +401,11 @@
 				{#if open && previewing}
 					<div
 						{...props}
-						transition:fly={{ y: 12, duration: 200, easing: cubicOut }}
-						class="fixed top-1/2 left-1/2 z-85 flex max-h-[88vh] w-[min(44rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border border-border bg-surface text-text shadow-2xl outline-none"
+						transition:fly={{ y: 12, duration: 220, easing: cubicOut }}
+						class="studio-popover fixed top-1/2 left-1/2 z-85 flex max-h-[88vh] w-[min(44rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border border-border text-text outline-none"
 						data-testid="template-preview-dialog"
 					>
-						<div class="flex items-start gap-3 border-b border-border bg-surface-alt/35 p-5">
+						<div class="studio-dot-grid flex items-start gap-3 border-b border-border p-5">
 							<span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-surface shadow-xs ring-1 ring-border">
 								<PageIcon icon={previewing.summary.icon} kind={previewing.summary.kind} class="text-xl leading-none" />
 							</span>
@@ -462,7 +464,7 @@
 		<Dialog.Overlay forceMount>
 			{#snippet child({ props, open })}
 				{#if open}
-					<div {...props} transition:fade={{ duration: 150 }} class="fixed inset-0 z-80 bg-black/45 backdrop-blur-[4px]"></div>
+					<div {...props} transition:fade={{ duration: 160 }} class="fixed inset-0 z-80 bg-black/55 backdrop-blur-[6px]"></div>
 				{/if}
 			{/snippet}
 		</Dialog.Overlay>
@@ -471,11 +473,11 @@
 				{#if open}
 					<div
 						{...props}
-						transition:fly={{ y: 12, duration: 200, easing: cubicOut }}
-						class="fixed top-1/2 left-1/2 z-85 flex max-h-[88vh] w-[min(34rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border border-border bg-surface text-text shadow-2xl outline-none"
+						transition:fly={{ y: 12, duration: 220, easing: cubicOut }}
+						class="studio-popover fixed top-1/2 left-1/2 z-85 flex max-h-[88vh] w-[min(34rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border border-border text-text outline-none"
 						data-testid="save-template-dialog"
 					>
-						<div class="border-b border-border bg-surface-alt/35 p-5">
+						<div class="studio-dot-grid border-b border-border p-5">
 							<Dialog.Title class="text-base font-semibold">Save a page as template</Dialog.Title>
 							<p class="mt-1 text-xs leading-relaxed text-muted">
 								Pick one of your pages. A snapshot of its content (projects keep properties and up to 500 rows) is saved; the original page stays untouched.

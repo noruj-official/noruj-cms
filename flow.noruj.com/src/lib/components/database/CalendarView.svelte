@@ -217,7 +217,7 @@
 					? 'bg-surface-alt/40'
 					: 'bg-surface';
 	const navButton =
-		'inline-flex cursor-pointer items-center gap-1 rounded-lg border border-border bg-surface px-2.5 py-1 text-sm text-text transition-colors hover:bg-surface-alt focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none max-sm:min-h-10 max-sm:px-3';
+		'inline-flex cursor-pointer items-center gap-1 rounded-lg border border-border bg-surface px-2.5 py-1 text-xs font-medium text-text transition-colors hover:bg-surface-alt focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none';
 </script>
 
 <svelte:window onpointermove={onMove} onpointerup={onUp} onpointercancel={() => (drag = null)} onkeydown={onWindowKey} onfocus={() => (today = toIsoDate(new Date()))} />

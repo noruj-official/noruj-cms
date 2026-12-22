@@ -13,10 +13,10 @@
 </script>
 
 <div class="relative flex items-center">
-	<Search size={14} class="pointer-events-none absolute left-2.5 text-muted" aria-hidden="true" />
+	<Search size={13} class="pointer-events-none absolute left-2.5 text-muted" aria-hidden="true" />
 	<input
 		type="search"
-		class="w-36 rounded-md border border-border bg-surface py-1 pr-7 pl-8 text-sm text-text placeholder:text-muted focus:border-accent focus:ring-1 focus:ring-accent focus:outline-none max-sm:min-h-10 max-sm:w-32 [&::-webkit-search-cancel-button]:hidden"
+		class="w-36 rounded-lg border border-border bg-surface/80 py-1 pr-6 pl-7 text-[13px] text-text placeholder:text-muted transition-colors focus:border-border-strong focus:ring-2 focus:ring-accent/20 focus:outline-none max-sm:w-28 max-sm:text-xs [&::-webkit-search-cancel-button]:hidden"
 		placeholder="Search..."
 		aria-label="Search rows"
 		bind:value={store.search}

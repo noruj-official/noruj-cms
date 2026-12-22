@@ -45,7 +45,7 @@
 					<div
 						{...props}
 						transition:fade={{ duration: 160 }}
-						class="fixed inset-0 z-80 bg-black/45 backdrop-blur-[4px]"
+						class="fixed inset-0 z-80 bg-black/55 backdrop-blur-[6px]"
 					></div>
 				{/if}
 			{/snippet}
@@ -61,8 +61,8 @@
 				{#if isOpen}
 					<div
 						{...props}
-						transition:fly={{ y: 12, duration: 200, easing: cubicOut }}
-						class="fixed top-1/2 left-1/2 z-85 w-[min(26rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border bg-surface p-5 text-text shadow-xl focus:outline-none"
+						transition:fly={{ y: 12, duration: 220, easing: cubicOut }}
+						class="studio-popover fixed top-1/2 left-1/2 z-85 w-[min(26rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-border p-5 text-text focus:outline-none"
 						data-testid={testid}
 					>
 						<div class="flex items-start gap-3">

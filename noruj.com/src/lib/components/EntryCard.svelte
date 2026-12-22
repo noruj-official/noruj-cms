@@ -21,6 +21,7 @@
 	{#if entry.coverUrl && failedCover !== entry.coverUrl}
 		<div class="cover">
 			<img src={entry.coverUrl} alt="" loading="lazy" decoding="async" onerror={() => (failedCover = entry.coverUrl)} />
+			<span class="card-badge">{categoryLabel ?? entry.category}</span>
 		</div>
 	{:else}
 		<div class="cover cover-placeholder" aria-hidden="true">

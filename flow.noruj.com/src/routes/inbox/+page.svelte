@@ -4,7 +4,6 @@
 	import { cubicOut } from 'svelte/easing';
 	import { slide } from 'svelte/transition';
 	import { api } from '#lib/api.js';
-	import SiteTabs from '#lib/components/shell/SiteTabs.svelte';
 	import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
 	import type { ContactMessageView } from '#lib/noruj-lab.js';
 	import type { PageProps } from './$types';
@@ -28,15 +27,14 @@
 	}
 </script>
 
-<div class="mx-auto max-w-5xl px-6 py-8">
-	<SiteTabs />
+<div class="mx-auto max-w-5xl px-6 pt-1 pb-8">
 	<div class="mb-6">
-		<p class="font-mono text-xs uppercase tracking-wider text-accent">Publishing</p>
-		<h1 class="text-2xl font-bold tracking-tight">Contact Inbox</h1>
+		<p class="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-accent">Publishing</p>
+		<h1 class="mt-1 font-serif text-3xl font-normal tracking-tight sm:text-4xl">Contact Inbox</h1>
 	</div>
 
 	{#if messages.length === 0}
-		<div class="rounded-xl border border-dashed border-border bg-surface p-10 text-center">
+		<div class="rounded-2xl border border-dashed border-border bg-surface/60 p-10 text-center">
 			<Inbox size={24} class="mx-auto mb-2 text-muted" />
 			<p class="text-sm text-muted">No contact messages yet.</p>
 		</div>
@@ -45,7 +43,7 @@
 			{#each messages as msg (msg.id)}
 				<article
 					transition:slide={{ duration: 180, easing: cubicOut }}
-					class="rounded-xl border border-border bg-surface p-4 shadow-sm"
+					class="rounded-2xl border border-border bg-surface p-5 shadow-xs transition-colors hover:border-border-strong"
 				>
 					<div class="flex items-start justify-between gap-4">
 						<div>

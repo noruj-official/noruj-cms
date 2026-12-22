@@ -92,8 +92,8 @@
 				{#if open}
 					<div
 						{...props}
-						transition:fade={{ duration: 150 }}
-						class="fixed inset-0 z-80 bg-black/45 backdrop-blur-[4px]"
+						transition:fade={{ duration: 160 }}
+						class="fixed inset-0 z-80 bg-black/55 backdrop-blur-[6px]"
 					></div>
 				{/if}
 			{/snippet}
@@ -110,25 +110,27 @@
 					<div
 						{...props}
 						aria-label="Move “{moving.title || 'Untitled'}” to"
-						transition:fly={{ y: -10, duration: 180, easing: cubicOut }}
-						class="fixed top-[12vh] left-1/2 z-85 w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 overflow-hidden rounded-xl border border-border bg-surface text-text shadow-2xl outline-none"
+						transition:fly={{ y: -12, duration: 200, easing: cubicOut }}
+						class="studio-dot-grid studio-popover fixed top-[11vh] left-1/2 z-85 w-[min(30rem,calc(100vw-2rem))] -translate-x-1/2 overflow-hidden rounded-2xl border border-border text-text outline-none"
 						data-testid="move-dialog"
 					>
-						<div class="px-4 pt-3 text-xs text-muted">Move “{moving.title || 'Untitled'}” to…</div>
+						<div class="px-4 pt-3 pb-1 text-xs font-medium text-muted">Move “{moving.title || 'Untitled'}” to…</div>
 						<Command.Root label="Move destination" shouldFilter={false} loop bind:value={selectedValue}>
-							<Command.Input
-								bind:ref={input}
-								bind:value={query}
-								aria-label="Search destinations"
-								autocomplete="off"
-								spellcheck="false"
-								maxlength={200}
-								placeholder="Search pages…"
-								class="w-full border-0 border-b border-border bg-transparent px-4 py-2 text-base text-text placeholder:text-muted focus:ring-0 focus:outline-none"
-								data-testid="move-search"
-							/>
+							<div class="border-b border-border/80 px-3 pb-2.5 pt-1">
+								<Command.Input
+									bind:ref={input}
+									bind:value={query}
+									aria-label="Search destinations"
+									autocomplete="off"
+									spellcheck="false"
+									maxlength={200}
+									placeholder="Search pages…"
+									class="w-full rounded-xl border border-border-strong bg-surface/90 px-3.5 py-2 text-[14px] text-text placeholder:text-muted focus:border-text/45 focus:ring-0 focus:outline-none"
+									data-testid="move-search"
+								/>
+							</div>
 
-							<Command.List aria-label="Destinations" class="max-h-[50vh] overflow-y-auto p-1" data-testid="move-options">
+							<Command.List aria-label="Destinations" class="max-h-[50vh] overflow-y-auto p-1.5" data-testid="move-options">
 								<Command.Viewport>
 									{#each options as o (o.id ?? 'root')}
 										<Command.Item

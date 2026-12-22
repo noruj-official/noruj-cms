@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { KanbanSquare } from '@lucide/svelte';
+	import { ChevronRight, KanbanSquare } from '@lucide/svelte';
 	import { untrack } from 'svelte';
 	import { api } from '#lib/api.js';
 	import { workspace } from '#lib/workspace.svelte.js';
@@ -94,19 +94,19 @@
 {#if !quiet || shown.length > 0 || linkedIssues.length > 0}
 <div data-testid="backlinks" data-page={pageId} data-state={!loaded ? 'loading' : shown.length > 0 ? 'ready' : 'empty'}>
 	{#if shown.length > 0}
-		<section class="mt-10 border-t border-neutral-200 pt-3 dark:border-neutral-800" aria-label="Linked from">
+		<section class="mt-10 border-t border-border pt-3" aria-label="Linked from">
 			<h2 class="text-sm font-medium">
 				<button
 					type="button"
-					class="-ml-1 flex items-center gap-1.5 rounded-md px-1 py-0.5 text-neutral-700 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800"
+					class="-ml-1 flex cursor-pointer items-center gap-1.5 rounded-lg px-1.5 py-1 text-muted transition-colors hover:bg-surface-alt hover:text-text"
 					aria-expanded={open}
 					aria-controls="backlinks-list"
 					onclick={toggle}
 					data-testid="backlinks-toggle"
 				>
-					<span class="inline-block w-3 text-xs transition-transform motion-reduce:transition-none {open ? 'rotate-90' : ''}" aria-hidden="true">▸</span>
+					<ChevronRight size={13} class={['transition-transform duration-150 motion-reduce:transition-none', open && 'rotate-90']} aria-hidden="true" />
 					Linked from
-					<span class="rounded-full bg-neutral-100 px-1.5 text-xs text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300" data-testid="backlinks-count">{shown.length}</span>
+					<span class="rounded-full bg-surface-alt px-1.5 text-xs text-muted" data-testid="backlinks-count">{shown.length}</span>
 				</button>
 			</h2>
 			{#if open}
@@ -115,7 +115,7 @@
 						<li>
 							<a
 								href="/p/{link.id}"
-								class="flex items-center gap-2 rounded-md px-2 py-1 text-sm text-neutral-800 hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-neutral-800"
+								class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-text transition-colors hover:bg-surface-alt"
 								data-testid="backlink"
 								data-page-id={link.id}
 							>

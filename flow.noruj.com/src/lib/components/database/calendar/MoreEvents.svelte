@@ -42,7 +42,7 @@
 			sideOffset={4}
 			align="start"
 			collisionPadding={12}
-			class="z-30 max-h-[calc(100dvh-8rem)] w-64 max-w-[calc(100vw-1.5rem)] overflow-y-auto overscroll-contain rounded-xl border border-neutral-200 bg-white p-2 text-sm text-neutral-900 shadow-lg focus:outline-none dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100"
+			class="studio-popover z-30 max-h-[calc(100dvh-8rem)] w-64 max-w-[calc(100vw-1.5rem)] overflow-y-auto overscroll-contain rounded-2xl border border-border p-2.5 text-sm text-text focus:outline-none"
 			aria-label="Events on {longDayLabel(date)}"
 			data-testid="cal-more-popover"
 		>

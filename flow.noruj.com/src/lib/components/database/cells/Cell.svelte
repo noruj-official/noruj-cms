@@ -191,7 +191,7 @@
 										<div
 											{...props}
 											transition:fly={{ y: -4, duration: 120, easing: cubicOut }}
-											class="z-90 min-w-36 overflow-hidden rounded-xl border border-border bg-surface p-1 shadow-xl"
+											class="studio-popover z-90 min-w-36 overflow-hidden rounded-2xl border border-border p-1.5"
 										>
 											{#each available as opt (opt.id)}
 												<DropdownMenu.Item

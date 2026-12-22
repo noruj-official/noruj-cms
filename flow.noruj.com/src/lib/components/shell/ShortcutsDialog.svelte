@@ -91,7 +91,7 @@
 					<div
 						{...props}
 						transition:fade={{ duration: 160 }}
-						class="fixed inset-0 z-80 bg-black/45 backdrop-blur-[4px]"
+						class="fixed inset-0 z-80 bg-black/55 backdrop-blur-[6px]"
 						data-testid="shortcuts-overlay"
 					></div>
 				{/if}
@@ -102,11 +102,11 @@
 				{#if open}
 					<div
 						{...props}
-						transition:fly={{ y: 12, duration: 200, easing: cubicOut }}
-						class="fixed top-1/2 left-1/2 z-85 flex max-h-[86vh] w-[min(46rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border border-border bg-surface text-text shadow-2xl focus:outline-none"
+						transition:fly={{ y: 12, duration: 220, easing: cubicOut }}
+						class="studio-popover fixed top-1/2 left-1/2 z-85 flex max-h-[86vh] w-[min(46rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border border-border text-text focus:outline-none"
 						data-testid="shortcuts-dialog"
 					>
-						<div class="flex items-center justify-between gap-3 border-b border-border bg-surface-alt/35 px-5 py-4">
+						<div class="studio-dot-grid flex items-center justify-between gap-3 border-b border-border px-5 py-4">
 							<div class="flex items-center gap-3">
 								<span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent">
 									<Keyboard size={18} aria-hidden="true" />

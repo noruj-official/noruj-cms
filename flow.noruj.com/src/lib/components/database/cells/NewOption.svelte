@@ -57,7 +57,7 @@
 			sideOffset={4}
 			align="start"
 			collisionPadding={12}
-			class="z-40 w-60 max-w-[calc(100vw-1.5rem)] space-y-1.5 rounded-xl border border-neutral-200 bg-white p-2 text-xs text-neutral-900 shadow-lg focus:outline-none dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100"
+			class="studio-popover z-40 w-60 max-w-[calc(100vw-1.5rem)] space-y-1.5 rounded-2xl border border-border p-2.5 text-xs text-text focus:outline-none"
 			aria-label="Choose or create an option for {property.name}"
 			data-testid="db-option-popover"
 		>

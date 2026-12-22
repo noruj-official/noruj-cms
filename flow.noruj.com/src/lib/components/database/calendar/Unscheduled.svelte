@@ -36,7 +36,7 @@
 		return typeof t === 'string' && t.trim() ? t : 'Untitled';
 	};
 	const button =
-		'cursor-pointer rounded-md border border-border bg-surface px-2 py-1 text-xs text-text transition-colors hover:bg-surface-alt focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none max-sm:min-h-10 max-sm:px-3';
+		'cursor-pointer rounded-md border border-border bg-surface px-2 py-1 text-xs text-text transition-colors hover:bg-surface-alt focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none';
 
 	function pick(id: string, value: string) {
 		if (!value) return;
@@ -46,10 +46,10 @@
 </script>
 
 <section class="min-w-0 rounded-xl border border-border bg-surface lg:sticky lg:top-2 lg:w-64 lg:shrink-0" aria-labelledby="{uid}-title" data-testid="cal-unscheduled">
-	<h3 id="{uid}-title" class="text-sm font-semibold text-text">
+	<h3 id="{uid}-title" class="text-[13px] font-semibold text-text">
 		<button
 			type="button"
-			class="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none max-sm:min-h-10 lg:pointer-events-none"
+			class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-1.5 text-left focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none lg:pointer-events-none"
 			aria-expanded={open}
 			aria-controls="{uid}-list"
 			onclick={() => (open = !open)}
@@ -74,7 +74,7 @@
 						<div class="flex items-center gap-1">
 							<button
 								type="button"
-								class="min-w-0 flex-1 truncate rounded px-1.5 py-1 text-left text-sm text-text select-none hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none max-sm:min-h-10 {readonly ? '' : 'cursor-grab'}"
+								class="min-w-0 flex-1 truncate rounded px-1.5 py-1 text-left text-[13px] text-text select-none hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none {readonly ? '' : 'cursor-grab'}"
 								aria-describedby={readonly ? undefined : hintId}
 								onclick={() => onopenrow(row.id)}
 								onpointerdown={(e) => onpointerdown(e, row, name)}
@@ -99,7 +99,7 @@
 							<div class="mt-1 flex flex-wrap items-center gap-1 px-1 pb-1" data-testid="cal-set-date-form">
 								<input
 									type="date"
-									class="min-w-0 flex-1 rounded border border-border bg-surface px-2 py-1 text-xs text-text focus:border-accent focus:outline-none max-sm:min-h-10"
+									class="min-w-0 flex-1 rounded border border-border bg-surface px-2 py-1 text-xs text-text focus:border-accent focus:outline-none"
 									aria-label="Date for {name}"
 									onchange={(e) => pick(row.id, e.currentTarget.value)}
 									data-testid="cal-set-date-input"

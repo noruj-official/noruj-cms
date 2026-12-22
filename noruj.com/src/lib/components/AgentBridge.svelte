@@ -57,7 +57,7 @@
 					<div
 						{...props}
 						transition:fade={{ duration: 150 }}
-						class="fixed inset-0 z-100 bg-black/50 backdrop-blur-[2px]"
+						class="fixed inset-0 z-100 bg-[color-mix(in_srgb,var(--bg)_45%,#000_55%)] backdrop-blur-[6px]"
 					></div>
 				{/if}
 			{/snippet}
@@ -68,8 +68,8 @@
 					<div
 						{...props}
 						data-agent-hidden
-						transition:fly={{ y: 12, duration: 180, easing: cubicOut }}
-						class="fixed top-1/2 left-1/2 z-105 w-[min(92vw,26rem)] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border bg-surface p-5 text-text shadow-xl"
+						transition:fly={{ y: 12, duration: 200, easing: cubicOut }}
+						class="fixed top-1/2 left-1/2 z-105 w-[min(92vw,26rem)] -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-border bg-[color-mix(in_srgb,var(--surface)_96%,transparent)] p-6 text-text shadow-lg backdrop-blur-xl"
 					>
 						<AlertDialog.Title class="text-base font-semibold">
 							Approve agent action?
@@ -77,17 +77,17 @@
 						<AlertDialog.Description class="mt-2 text-sm text-muted">
 							{pending.step.confirm}
 						</AlertDialog.Description>
-						<div class="mt-4 flex justify-end gap-2">
+						<div class="mt-5 flex justify-end gap-2">
 							<AlertDialog.Cancel
 								type="button"
-								class="rounded-lg border border-border px-3 py-1.5 text-sm font-medium text-text hover:bg-surface-alt"
+								class="btn"
 								onclick={() => pending?.resolve(false)}
 							>
 								Deny
 							</AlertDialog.Cancel>
 							<AlertDialog.Action
 								type="button"
-								class="rounded-lg bg-accent px-3 py-1.5 text-sm font-medium text-white hover:opacity-90"
+								class="btn btn-primary"
 								onclick={() => pending?.resolve(true)}
 							>
 								Approve

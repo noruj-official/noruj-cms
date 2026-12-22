@@ -37,7 +37,7 @@
 </script>
 
 <div
-	class="mb-2.5 flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-border bg-surface px-3 py-2 text-xs text-muted"
+	class="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-surface px-3 py-1.5 text-xs text-muted"
 	data-testid="project-overview"
 >
 	<div class="flex flex-wrap items-center gap-3">

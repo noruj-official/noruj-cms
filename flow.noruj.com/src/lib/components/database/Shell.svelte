@@ -28,6 +28,10 @@
 	const uid = $props.id();
 	let root = $state<HTMLElement>();
 	const view = $derived(store.view);
+	const views = $derived(store.schema.views);
+	const activeIndex = $derived(Math.max(0, views.findIndex((v) => v.id === view.id)));
+	let slideHeights = $state<Record<string, number>>({});
+	const activeHeight = $derived(slideHeights[view.id]);
 	let showAll = $state(false);
 	let projectOpen = $state(false);
 	const capped = $derived(embedded && !showAll && view.type !== 'calendar');
@@ -99,7 +103,7 @@
 			{#if !store.readOnly}
 				<button
 					type="button"
-					class="mt-0.5 inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs font-medium text-muted transition-colors hover:bg-surface-alt hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none max-sm:min-h-10"
+					class="mt-0.5 inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface/90 px-2.5 py-1 text-xs font-medium text-muted shadow-xs transition-colors hover:border-border-strong hover:bg-surface-alt hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
 					onclick={() => (projectOpen = true)}
 					data-testid="db-project-trigger"
 				>
@@ -119,20 +123,44 @@
 			aria-labelledby="{uid}-tab-{view.id}"
 			data-testid="db-panel"
 			data-layout={view.type}
-			class={capped ? 'max-h-[26rem] overflow-auto overscroll-contain' : undefined}
+			class={[
+				'overflow-hidden transition-[height] duration-350 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
+				capped && 'max-h-[26rem] overflow-y-auto overscroll-contain'
+			]}
+			style:height={capped ? undefined : activeHeight ? `${activeHeight}px` : undefined}
 			data-capped={capped ? '' : undefined}
 		>
-			{#if view.type === 'table'}
-				<TableView {store} {view} />
-			{:else if view.type === 'board'}
-				<BoardView {store} {view} />
-			{:else if view.type === 'gallery'}
-				<GalleryView {store} {view} />
-			{:else if view.type === 'list'}
-				<ListView {store} {view} />
-			{:else}
-				<CalendarView {store} {view} />
-			{/if}
+			<div
+				class="flex w-full items-start transition-transform duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+				style:transform="translateX(-{activeIndex * 100}%)"
+				data-active-index={activeIndex}
+			>
+				{#each views as v (v.id)}
+					{const isCurrent = $derived(v.id === view.id)}
+					<div
+						inert={!isCurrent}
+						aria-hidden={!isCurrent}
+						class={[
+							'w-full shrink-0 transition-opacity duration-350 motion-reduce:transition-none',
+							isCurrent ? 'opacity-100' : 'opacity-25'
+						]}
+					>
+						<div bind:offsetHeight={slideHeights[v.id]} class="min-w-0">
+							{#if v.type === 'table'}
+								<TableView {store} view={v} />
+							{:else if v.type === 'board'}
+								<BoardView {store} view={v} />
+							{:else if v.type === 'gallery'}
+								<GalleryView {store} view={v} />
+							{:else if v.type === 'list'}
+								<ListView {store} view={v} />
+							{:else}
+								<CalendarView {store} view={v} />
+							{/if}
+						</div>
+					</div>
+				{/each}
+			</div>
 		</div>
 
 		{#if manyRows}

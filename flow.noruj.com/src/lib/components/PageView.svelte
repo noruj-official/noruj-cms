@@ -647,7 +647,7 @@
 	</div>
 
 	{#if shareOpen && page.kind === 'doc' && !trashed}
-		<div class="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-surface p-2.5 text-xs shadow-sm" data-testid="share-panel">
+		<div class="studio-popover mb-3 flex flex-wrap items-center gap-2 rounded-2xl border border-border p-3 text-xs" data-testid="share-panel">
 			{#if shareUrl}
 				<input type="text" readonly value={shareUrl} aria-label="Shared link" class="min-w-0 flex-1 rounded-lg border border-border bg-bg px-2.5 py-1.5 text-xs text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none" data-testid="share-url" />
 				<button type="button" class="rounded-lg border border-border px-2.5 py-1.5 font-medium text-text transition-colors hover:bg-surface-alt focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none" onclick={() => shareUrl && navigator.clipboard?.writeText(shareUrl).then(() => showToast('Share link copied'))}>Copy</button>

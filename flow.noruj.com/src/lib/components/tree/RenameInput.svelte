@@ -28,7 +28,7 @@
 	autocomplete="off"
 	spellcheck="false"
 	aria-label="Page title"
-	class="min-w-0 flex-1 rounded border border-neutral-300 px-1 py-0 text-sm focus:ring-1 focus:ring-blue-500 dark:border-neutral-600"
+	class="min-w-0 flex-1 rounded-md border border-border bg-surface px-1.5 py-0 text-sm text-text focus:border-accent focus:ring-1 focus:ring-accent focus:outline-none"
 	data-testid="rename-input"
 	onkeydown={(e) => {
 		if (e.key === 'Enter') {

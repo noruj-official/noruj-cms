@@ -63,7 +63,7 @@
 		const next = root.dataset.theme === "dark" ? "light" : "dark";
 		root.dataset.theme = next;
 		const meta = document.querySelector('meta[name="theme-color"]');
-		if (meta) meta.setAttribute("content", next === "dark" ? "#0e0f11" : "#faf9f5");
+		if (meta) meta.setAttribute("content", next === "dark" ? "#111112" : "#faf9f5");
 		try {
 			localStorage.setItem("noruj-theme", next);
 		} catch {}
@@ -138,7 +138,7 @@
 									<div
 										{...props}
 										transition:fly={{ x: 320, duration: 240, easing: cubicOut }}
-										class="fixed inset-y-0 right-0 z-85 flex w-[min(84vw,320px)] flex-col gap-5 border-l border-border bg-surface p-5 shadow-lg"
+										class="fixed inset-y-0 right-0 z-85 flex w-[min(84vw,320px)] flex-col gap-5 border-l border-border bg-[color-mix(in_srgb,var(--surface)_94%,transparent)] p-5 shadow-lg backdrop-blur-xl"
 									>
 										<div class="flex items-center justify-between border-b border-border pb-3">
 											<a href="/" class="brand text-[1.35rem]" onclick={() => (open = false)}>
@@ -155,7 +155,7 @@
 											{#each navLinks as item (item.href)}
 												<a
 													href={item.href}
-													class="flex items-center justify-between rounded-[10px] px-3.5 py-2.5 font-medium text-muted transition-colors duration-150 hover:bg-surface-alt hover:text-text aria-[current=page]:bg-accent-soft aria-[current=page]:font-semibold aria-[current=page]:text-accent"
+													class="flex items-center justify-between rounded-xl px-3.5 py-2.5 font-medium text-muted transition-colors duration-150 hover:bg-surface-alt hover:text-text aria-[current=page]:bg-surface-alt aria-[current=page]:font-semibold aria-[current=page]:text-text"
 													aria-current={isActive(item.href) ? "page" : undefined}
 													onclick={() => (open = false)}
 												>

@@ -185,7 +185,7 @@
 						<div
 							{...props}
 							transition:fly={{ y: -6, duration: reduced() ? 0 : 150, easing: cubicOut }}
-							class="z-50 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-border bg-surface p-2 text-text shadow-xl outline-none"
+							class="studio-popover z-50 w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-border p-2.5 text-text outline-none"
 							role="dialog"
 							aria-label="Choose an icon"
 							tabindex="-1"
@@ -234,7 +234,7 @@
 								<Tabs.Content value="emoji" id="icon-panel-emoji" tabindex={-1} class="outline-none">
 									<input
 										type="text"
-										class="mb-2 w-full rounded-md border border-border bg-surface px-2 py-1 text-sm text-text placeholder:text-muted focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+										class="mb-2 w-full rounded-lg border border-border bg-surface/80 px-2.5 py-1.5 text-sm text-text placeholder:text-muted focus-visible:border-border-strong focus-visible:ring-2 focus-visible:ring-accent/25 focus-visible:outline-none"
 										placeholder="Search emoji…"
 										aria-label="Search emoji"
 										autocomplete="off"
@@ -264,7 +264,7 @@
 									<div bind:this={scroller} class="max-h-64 overflow-y-auto" role="menu" aria-label="Emoji">
 										{#each groups as g (g.name)}
 											{#if g.items.length}
-												<p class="sticky top-0 bg-surface px-1 py-1 text-[11px] font-semibold tracking-wide text-muted uppercase" data-category={g.name}>
+												<p class="sticky top-0 bg-surface/90 px-1 py-1 text-[10.5px] font-medium tracking-[0.06em] text-muted/75 uppercase backdrop-blur-xs" data-category={g.name}>
 													{g.name}
 												</p>
 												<div class="grid grid-cols-8 gap-0.5">

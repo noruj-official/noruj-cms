@@ -78,13 +78,13 @@
 						<div
 							{...props}
 							transition:fly={{ y: -6, duration: reduced() ? 0 : 150, easing: cubicOut }}
-							class="z-50 w-60 max-w-[calc(100vw-1.5rem)] rounded-xl border border-border bg-surface p-3 text-text shadow-xl outline-none"
+							class="studio-popover z-50 w-60 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-border p-3 text-text outline-none"
 							role="dialog"
 							aria-label="Choose a cover"
 							tabindex="-1"
 							data-testid="cover-menu"
 						>
-							<p class="text-[11px] font-semibold tracking-wide text-muted uppercase">Colour</p>
+							<p class="text-[10.5px] font-medium tracking-[0.06em] text-muted/75 uppercase">Colour</p>
 							<div class="mt-2 grid grid-cols-3 gap-2">
 								{#each COVER_PRESETS as p (p)}
 									<button

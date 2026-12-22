@@ -16,13 +16,16 @@
 	import { setLayout, ShellLayout } from '#lib/components/shell/layout.svelte.js';
 	import ShortcutsDialog from '#lib/components/shell/ShortcutsDialog.svelte';
 	import SidebarResizer from '#lib/components/shell/SidebarResizer.svelte';
+	import SiteTabs, { siteTabIndex } from '#lib/components/shell/SiteTabs.svelte';
 	import { isMacPlatform, isTypingTarget, keyLabel, matchShortcut } from '#lib/components/shell/shortcuts.js';
 	import { focusRing } from '#lib/components/shell/styles.js';
 	import { isThemeAccent } from '#lib/theme.js';
 	import { workspace } from '#lib/workspace.svelte.js';
-	import { afterNavigate } from '$app/navigation';
+	import { afterNavigate, beforeNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { onMount, untrack } from 'svelte';
+	import { cubicOut } from 'svelte/easing';
+	import { fly } from 'svelte/transition';
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();
@@ -42,7 +45,7 @@
 				document.documentElement.dataset.themeMode = mode;
 				document.cookie = `flow_theme_mode=${mode}; Path=/; Max-Age=31536000; SameSite=Lax`;
 				const meta = document.querySelector('meta[name="theme-color"]');
-				if (meta) meta.setAttribute('content', mode === 'dark' ? '#0e0f11' : '#faf9f5');
+				if (meta) meta.setAttribute('content', mode === 'dark' ? '#111112' : '#faf9f5');
 			}
 			const accent = localStorage.getItem('flow.theme.accent');
 			if (isThemeAccent(accent)) {
@@ -119,6 +122,37 @@
 				break;
 		}
 	}
+	const ROUTE_ORDER = ['/', '/p', '/site', '/lab', '/categories', '/media', '/inbox', '/templates', '/trash', '/settings'];
+	function routeRank(pathname: string): number {
+		if (pathname === '/') return 0;
+		const idx = ROUTE_ORDER.findIndex((prefix) => prefix !== '/' && (pathname === prefix || pathname.startsWith(`${prefix}/`)));
+		return idx >= 0 ? idx : 1;
+	}
+
+	let slideDir = $state<1 | -1>(1);
+	let reducedMotion = $state(false);
+	const inSiteTabs = $derived(siteTabIndex(page.url.pathname) >= 0);
+
+	onMount(() => {
+		reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+	});
+
+	beforeNavigate(({ from, to }) => {
+		if (!from || !to || from.url.pathname === to.url.pathname) return;
+		const fromSite = siteTabIndex(from.url.pathname);
+		const toSite = siteTabIndex(to.url.pathname);
+		if (fromSite >= 0 && toSite >= 0 && fromSite !== toSite) {
+			slideDir = toSite > fromSite ? 1 : -1;
+			return;
+		}
+		const fromRank = routeRank(from.url.pathname);
+		const toRank = routeRank(to.url.pathname);
+		if (fromRank !== toRank) {
+			slideDir = toRank > fromRank ? 1 : -1;
+		} else {
+			slideDir = 1;
+		}
+	});
 	afterNavigate(() => (menuOpen = false));
 
 	let lastHydratedWorkspace: typeof data.workspace = null;
@@ -233,7 +267,22 @@
 						<Search size={18} aria-hidden="true" />
 					</button>
 				</div>
-				{@render children()}
+				{#if inSiteTabs}
+					<div class="mx-auto max-w-5xl px-6 pt-8">
+						<SiteTabs />
+					</div>
+				{/if}
+				<div class="grid overflow-x-clip">
+					{#key page.url.pathname}
+						<div
+							class="[grid-area:1/1] min-w-0"
+							in:fly={{ x: reducedMotion ? 0 : slideDir * (inSiteTabs ? 68 : 42), duration: reducedMotion ? 0 : 320, easing: cubicOut }}
+							out:fly={{ x: reducedMotion ? 0 : -slideDir * (inSiteTabs ? 68 : 42), duration: reducedMotion ? 0 : 200, easing: cubicOut }}
+						>
+							{@render children()}
+						</div>
+					{/key}
+				</div>
 			</main>
 		</div>
 		<SearchDialog />

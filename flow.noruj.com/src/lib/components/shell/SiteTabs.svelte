@@ -1,3 +1,11 @@
+<script module lang="ts">
+	export const SITE_TAB_ORDER = ['/site', '/lab', '/categories', '/media', '/inbox'] as const;
+
+	export function siteTabIndex(pathname: string): number {
+		return SITE_TAB_ORDER.findIndex((href) => pathname === href || pathname.startsWith(`${href}/`));
+	}
+</script>
+
 <script lang="ts">
 	import { Globe, Image as ImageIcon, Inbox, Layers, Tag } from '@lucide/svelte';
 	import { page } from '$app/state';
@@ -18,23 +26,28 @@
 	const path = $derived(page.url.pathname);
 </script>
 
-<nav aria-label="Publishing sections" class="mb-6 flex flex-wrap items-center gap-1 border-b border-border">
+<nav aria-label="Publishing sections" class="mb-6 flex items-center gap-0.5 overflow-x-auto border-b border-border" data-testid="site-tabs">
 	{#each TABS as tab (tab.href)}
-		{const active = $derived(path.startsWith(tab.href))}
+		{const active = $derived(path === tab.href || path.startsWith(`${tab.href}/`))}
 		{const Icon = $derived(tab.icon)}
 		<a
 			href={tab.href}
 			aria-current={active ? 'page' : undefined}
 			data-testid={tab.testId}
 			class={[
-				'relative inline-flex shrink-0 items-center gap-1.5 px-3 py-2 text-sm whitespace-nowrap transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none',
-				active
-					? 'font-medium text-text after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full after:bg-accent'
-					: 'text-muted hover:text-text'
+				'group relative inline-flex shrink-0 items-center gap-1.5 rounded-t-lg px-3 py-2.5 text-[13px] font-medium whitespace-nowrap transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset',
+				active ? 'text-text' : 'text-muted hover:text-text'
 			]}
 		>
-			<Icon size={14} class={active ? 'text-accent' : 'text-muted'} aria-hidden="true" />
+			<Icon size={14} class={['transition-colors', active ? 'text-accent' : 'text-muted']} aria-hidden="true" />
 			<span>{tab.label}</span>
+			<span
+				class={[
+					'pointer-events-none absolute inset-x-2 bottom-0 h-[2px] origin-center rounded-full bg-text transition-all duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
+					active ? 'scale-x-100 opacity-100' : 'scale-x-0 opacity-0'
+				]}
+				aria-hidden="true"
+			></span>
 		</a>
 	{/each}
 </nav>

@@ -14,7 +14,6 @@
 	import { flip } from 'svelte/animate';
 	import { cubicOut } from 'svelte/easing';
 	import { api } from '#lib/api.js';
-	import SiteTabs from '#lib/components/shell/SiteTabs.svelte';
 	import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
 	import Select from '#lib/components/ui/Select.svelte';
 	import Sheet from '#lib/components/ui/Sheet.svelte';
@@ -167,19 +166,18 @@
 
 <svelte:head><title>Site &amp; Routes — Noruj Flow</title></svelte:head>
 
-<div class="mx-auto max-w-5xl px-6 py-8">
-	<SiteTabs />
+<div class="mx-auto max-w-5xl px-6 pt-1 pb-8">
 	<div class="mb-6 flex flex-wrap items-start justify-between gap-4">
 		<div>
-			<p class="font-mono text-xs uppercase tracking-wider text-accent">noruj.com CMS</p>
-			<h1 class="text-2xl font-bold tracking-tight">Site &amp; Routes</h1>
+			<p class="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-accent">noruj.com CMS</p>
+			<h1 class="mt-1 font-serif text-3xl font-normal tracking-tight sm:text-4xl">Site &amp; Routes</h1>
 			<p class="mt-1 max-w-xl text-sm text-muted">
 				Control every section and navigation link on <span class="font-mono text-text">noruj.com</span>. Rename <span class="font-mono text-text">/lab</span> to <span class="font-mono text-text">/blog</span>, add new sections, or hide routes from the navbar without redeploying.
 			</p>
 		</div>
 		<button
 			type="button"
-			class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 text-sm font-semibold text-white hover:opacity-90"
+			class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-text px-3.5 py-2 text-sm font-medium text-bg shadow-xs transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
 			onclick={openNew}
 			data-testid="route-add-button"
 		>
@@ -189,13 +187,13 @@
 	</div>
 
 	{#if errorMsg && !sheetOpen}
-		<p role="alert" class="mb-4 rounded-lg bg-red-600/10 px-4 py-3 text-sm text-red-700 dark:text-red-400">
+		<p role="alert" class="mb-4 rounded-xl bg-red-600/10 px-4 py-3 text-sm text-red-700 dark:text-red-400">
 			{errorMsg}
 		</p>
 	{/if}
 
-	<div class="mb-6 rounded-xl border border-border bg-surface-alt/50 p-4">
-		<p class="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">Live navbar preview</p>
+	<div class="mb-6 rounded-2xl border border-border bg-surface-alt/50 p-4">
+		<p class="mb-2 text-[10.5px] font-medium uppercase tracking-[0.06em] text-muted">Live navbar preview</p>
 		<div class="flex flex-wrap items-center gap-2">
 			<span class="rounded-lg border border-border bg-surface px-3 py-1 text-xs font-medium text-text">Home</span>
 			{#each routes.filter((r) => r.visibleInNav) as r (r.id)}
@@ -211,7 +209,7 @@
 		{#each routes as route (route.id)}
 			<div
 				animate:flip={{ duration: 240, easing: cubicOut }}
-				class="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-surface px-4 py-3.5 shadow-sm"
+				class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-surface px-4 py-3.5 shadow-xs transition-colors hover:border-border-strong"
 				data-testid="site-route-card"
 				data-route-id={route.id}
 			>

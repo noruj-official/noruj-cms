@@ -115,8 +115,8 @@
 				{#if open}
 					<div
 						{...props}
-						transition:fade={{ duration: 160 }}
-						class="fixed inset-0 z-70 bg-black/40 backdrop-blur-[3px]"
+						transition:fade={{ duration: 180 }}
+						class="fixed inset-0 z-70 bg-black/55 backdrop-blur-[6px]"
 						data-testid="version-history"
 					></div>
 				{/if}
@@ -127,8 +127,8 @@
 				{#if open}
 					<div
 						{...props}
-						transition:fly={{ x: 480, duration: 220, easing: cubicOut }}
-						class="fixed inset-y-0 right-0 z-75 flex w-full max-w-3xl flex-col border-l border-border bg-surface text-text shadow-2xl outline-none"
+						transition:fly={{ x: 480, duration: 240, easing: cubicOut }}
+						class="studio-popover fixed inset-y-0 right-0 z-75 flex w-full max-w-3xl flex-col border-l border-border text-text outline-none"
 					>
 						<header class="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3">
 							<div class="min-w-0 flex-1">
@@ -205,7 +205,7 @@
 										</div>
 										<button
 											type="button"
-											class="cursor-pointer rounded-lg bg-accent px-3 py-1.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
+											class="cursor-pointer rounded-lg bg-text px-3 py-1.5 text-sm font-medium text-bg transition-opacity hover:opacity-90 disabled:opacity-50"
 											disabled={busy || locked}
 											onclick={() => (asking = true)}
 											data-testid="restore-version"

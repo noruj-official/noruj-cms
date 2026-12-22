@@ -31,14 +31,14 @@
 	const missingLayouts = $derived(VIEW_TYPES.filter((t) => !views.some((v) => v.type === t)));
 
 	const tabButton =
-		'flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-1.5 text-sm whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none max-sm:min-h-10';
+		'group relative flex shrink-0 items-center gap-1.5 rounded-t-lg px-2.5 py-1.5 text-[13px] font-medium whitespace-nowrap transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset max-sm:text-xs';
 	const iconButton =
-		'flex h-8 w-8 items-center justify-center rounded-md text-muted hover:bg-surface-alt hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none aria-expanded:bg-surface-alt aria-expanded:text-text max-sm:h-10 max-sm:w-10';
+		'flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface-alt hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none aria-expanded:bg-surface-alt aria-expanded:text-text';
 	const panelClass =
-		'z-50 max-h-[calc(100dvh-8rem)] w-60 max-w-[calc(100vw-1.5rem)] overflow-y-auto overscroll-contain rounded-xl border border-border bg-surface p-1 text-text shadow-lg outline-none';
+		'studio-popover z-50 max-h-[calc(100dvh-8rem)] w-60 max-w-[calc(100vw-1.5rem)] overflow-y-auto overscroll-contain rounded-2xl border border-border p-1.5 text-text outline-none';
 	const rowClass =
-		'flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm text-text outline-none data-[highlighted]:bg-surface-alt data-[disabled]:cursor-not-allowed data-[disabled]:text-muted data-[disabled]:data-[highlighted]:bg-transparent max-sm:min-h-10';
-	const headingClass = 'px-2 py-1 text-[11px] font-semibold tracking-wide text-muted uppercase';
+		'flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[13px] text-text outline-none transition-colors data-[highlighted]:bg-surface-alt data-[disabled]:cursor-not-allowed data-[disabled]:text-muted data-[disabled]:data-[highlighted]:bg-transparent max-sm:min-h-10';
+	const headingClass = 'px-2.5 py-1 text-[10.5px] font-medium tracking-[0.06em] text-muted/75 uppercase';
 	const sepClass = 'my-1 border-t border-border';
 
 	/** Closes the menu first (so focus goes back to its button), then runs the action. */
@@ -152,17 +152,24 @@
 					class={[
 						tabButton,
 						'cursor-pointer',
-						isActive ? 'border-accent font-medium text-text' : 'border-transparent text-muted hover:text-text'
+						isActive ? 'text-text' : 'text-muted hover:text-text'
 					]}
 					onclick={() => select(v.id)}
 					ondblclick={() => startRename(v)}
 					onkeydown={(e) => onTabKeydown(e, i)}
 					data-testid="db-tab-{v.id}"
 				>
-					<span class={isActive ? 'text-accent' : 'text-muted'}>
+					<span class={['transition-colors', isActive ? 'text-accent' : 'text-muted']}>
 						<LayoutIcon type={v.type} />
 					</span>
 					<span data-testid="view-{v.type}">{v.name}</span>
+					<span
+						class={[
+							'pointer-events-none absolute inset-x-2 bottom-0 h-[2px] origin-center rounded-full bg-text transition-all duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
+							isActive ? 'scale-x-100 opacity-100' : 'scale-x-0 opacity-0'
+						]}
+						aria-hidden="true"
+					></span>
 				</button>
 			{/if}
 		{/each}

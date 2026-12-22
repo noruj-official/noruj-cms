@@ -7,7 +7,7 @@
 	import { relativeTime } from '#lib/relative-time.js';
 	import type { PageSummary } from '#lib/schemas.js';
 	import { filterByTitle, groupByRecency } from './grouping.js';
-	import { focusRing, iconButton, rowActive } from './styles.js';
+	import { floating, focusRing, iconButton, rowActive, sectionLabel } from './styles.js';
 
 	// The "More" popover of the Favorites section: the favorites that did not fit, filterable, grouped by last edit.
 	let {
@@ -76,7 +76,7 @@
 						<div
 							{...props}
 							transition:fly|global={{ y: -6, duration: 150, easing: cubicOut }}
-							class="z-50 flex max-h-[min(400px,var(--bits-popover-content-available-height,400px))] w-[min(20rem,calc(100vw-1rem))] flex-col overflow-hidden rounded-xl border border-border bg-surface text-text shadow-lg outline-none"
+							class="{floating} z-50 flex max-h-[min(400px,var(--bits-popover-content-available-height,400px))] w-[min(20rem,calc(100vw-1rem))] flex-col overflow-hidden outline-none"
 							aria-label="More favorites"
 							data-testid="favorites-popover"
 							{onkeydown}
@@ -101,12 +101,12 @@
 							<div class="min-h-0 flex-1 overflow-y-auto p-1">
 								{#each groups as g (g.id)}
 									<div role="group" aria-labelledby="{uid}-{g.id}" data-testid="favorites-group" data-group={g.id}>
-										<p id="{uid}-{g.id}" class="px-2 pt-2 pb-1 text-[11px] font-semibold tracking-wide text-muted uppercase">{g.label}</p>
+										<p id="{uid}-{g.id}" class="px-2 pt-2 pb-1 {sectionLabel}">{g.label}</p>
 										{#each g.items as f (f.id)}
-											<div class="group relative rounded-md hover:bg-surface-alt {currentId === f.id ? rowActive : ''}" data-testid="favorite-more-item">
+											<div class="group relative rounded-lg transition-colors hover:bg-surface-alt {currentId === f.id ? rowActive : ''}" data-testid="favorite-more-item">
 												<a
 													href="/p/{f.id}"
-													class="flex items-center gap-1 rounded-md py-1.5 pr-9 pl-2 text-sm text-text focus-visible:ring-accent {focusRing}"
+													class="flex items-center gap-1.5 rounded-lg py-1.5 pr-9 pl-2 text-[13px] text-text focus-visible:ring-accent {focusRing}"
 													aria-current={currentId === f.id ? 'page' : undefined}
 													data-testid="favorite-more-link"
 													onclick={onclose}

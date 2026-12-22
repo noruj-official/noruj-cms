@@ -20,6 +20,7 @@
 		Sun,
 		Trash2
 	} from '@lucide/svelte';
+	import { Tabs } from 'bits-ui';
 	import { api } from '#lib/api.js';
 	import Checkbox from '#lib/components/ui/Checkbox.svelte';
 	import Switch from '#lib/components/ui/Switch.svelte';
@@ -52,8 +53,7 @@
 
 	type SectionId = 'theme' | 'ai' | 'reminders' | 'data' | 'storage';
 	let activeSection = $state<SectionId>('theme');
-	let pageEl = $state<HTMLDivElement | null>(null);
-	let scrollLockUntil = 0;
+	let slideHeights = $state<Partial<Record<SectionId, number>>>({});
 
 	const SECTIONS: { id: SectionId; label: string; icon: typeof Palette }[] = [
 		{ id: 'theme', label: 'Theme & Brand', icon: Palette },
@@ -62,6 +62,9 @@
 		{ id: 'data', label: 'Export & Import', icon: Download },
 		{ id: 'storage', label: 'Storage', icon: HardDrive }
 	];
+
+	const activeIndex = $derived(Math.max(0, SECTIONS.findIndex((s) => s.id === activeSection)));
+	const activeHeight = $derived(slideHeights[activeSection]);
 
 	const MAX_IMPORT_BYTES = 2_000_000;
 	const size = (n: number) =>
@@ -90,7 +93,7 @@
 			if (meta) {
 				const isDark =
 					mode === 'dark' || (mode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
-				meta.setAttribute('content', isDark ? '#0e0f11' : '#faf9f5');
+				meta.setAttribute('content', isDark ? '#111112' : '#faf9f5');
 			}
 			document.documentElement.dataset.accent = accent;
 			localStorage.setItem('flow.theme.accent', accent);
@@ -405,43 +408,11 @@
 		}
 		sitePreviewDark = siteDefaultMode === 'dark';
 
-		const scroller = pageEl?.closest('main') ?? null;
-		const target = scroller ?? window;
-		let raf = 0;
-		const updateActive = () => {
-			raf = 0;
-			if (Date.now() < scrollLockUntil) return;
-			const containerRect = scroller ? scroller.getBoundingClientRect() : null;
-			const scrollTop = scroller ? scroller.scrollTop : window.scrollY;
-			const maxScroll = scroller
-				? scroller.scrollHeight - scroller.clientHeight
-				: document.documentElement.scrollHeight - window.innerHeight;
-			if (maxScroll > 0 && scrollTop >= maxScroll - 24) {
-				activeSection = SECTIONS[SECTIONS.length - 1].id;
-				return;
-			}
-			const threshold = (containerRect ? containerRect.top : 0) + 140;
-			let current: SectionId = SECTIONS[0].id;
-			for (const s of SECTIONS) {
-				const el = document.getElementById(`settings-${s.id}`);
-				if (!el) continue;
-				if (el.getBoundingClientRect().top <= threshold) {
-					current = s.id;
-				}
-			}
-			activeSection = current;
-		};
-		const onScroll = () => {
-			if (!raf) raf = requestAnimationFrame(updateActive);
-		};
-		target.addEventListener('scroll', onScroll, { passive: true });
-		window.addEventListener('resize', onScroll, { passive: true });
-		updateActive();
-		return () => {
-			if (raf) cancelAnimationFrame(raf);
-			target.removeEventListener('scroll', onScroll);
-			window.removeEventListener('resize', onScroll);
-		};
+		// Support direct hash links like /settings#ai
+		const hash = window.location.hash.replace('#', '').replace(/^settings-/, '') as SectionId;
+		if (SECTIONS.some((s) => s.id === hash)) {
+			activeSection = hash;
+		}
 	});
 
 	async function startCleanup() {
@@ -471,58 +442,92 @@
 		working = false;
 	}
 
-	function jumpTo(id: SectionId) {
-		activeSection = id;
-		scrollLockUntil = Date.now() + 650;
-		document.getElementById(`settings-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+	function handleTabChange(next: string) {
+		if (SECTIONS.some((s) => s.id === next)) {
+			activeSection = next as SectionId;
+		}
 	}
 </script>
 
 <svelte:head><title>Settings</title></svelte:head>
 
-<div bind:this={pageEl} class="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10" data-testid="settings-page">
-	<!-- Editorial header -->
-	<header class="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-6">
-		<div class="flex items-start gap-3.5">
-			<span class="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-accent-soft text-accent shadow-xs ring-1 ring-accent/15">
-				<SettingsIcon size={20} aria-hidden="true" />
-			</span>
-			<div>
-				<p class="font-mono text-[11px] font-medium tracking-wider text-accent uppercase">Workspace &amp; CMS</p>
-				<h1 class="mt-0.5 text-2xl font-semibold tracking-tight text-text sm:text-3xl">Settings</h1>
-				<p class="mt-1 text-sm text-muted">Manage Flow appearance, the live <span class="font-medium text-text">noruj.com</span> brand theme, AI &amp; RAG, reminders, and your data.</p>
+<div class="mx-auto max-w-5xl px-4 pb-12 sm:px-6" data-testid="settings-page">
+	<!-- Editorial studio hero header -->
+	<header class="studio-dot-grid -mx-4 border-b border-border px-4 pt-9 pb-7 sm:-mx-6 sm:px-6 sm:pt-12 sm:pb-8">
+		<div class="flex flex-wrap items-end justify-between gap-4">
+			<div class="flex items-start gap-4">
+				<span class="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-border bg-surface text-text shadow-xs">
+					<SettingsIcon size={20} aria-hidden="true" />
+				</span>
+				<div>
+					<p class="font-mono text-[11px] font-medium tracking-[0.12em] text-accent uppercase">Workspace &amp; CMS</p>
+					<h1 class="mt-1 font-serif text-4xl font-normal tracking-tight text-text sm:text-5xl">Settings</h1>
+					<p class="mt-1.5 max-w-xl text-sm leading-relaxed text-muted">
+						Manage Flow appearance, the live <span class="font-medium text-text">noruj.com</span> brand theme, AI &amp; RAG, reminders, and your data.
+					</p>
+				</div>
 			</div>
+			<a
+				href="/site"
+				class="inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface/90 px-3.5 py-2 text-xs font-medium text-text shadow-xs transition-colors hover:border-border-strong hover:bg-surface-alt"
+			>
+				<Globe size={13} class="text-muted" aria-hidden="true" />
+				Site &amp; Routes
+				<ExternalLink size={11} class="text-muted" aria-hidden="true" />
+			</a>
 		</div>
-		<a
-			href="/site"
-			class="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 text-xs font-medium text-text shadow-xs transition-colors hover:border-accent/40 hover:bg-surface-alt"
-		>
-			<Globe size={13} class="text-muted" aria-hidden="true" />
-			Site &amp; Routes
-			<ExternalLink size={11} class="text-muted" aria-hidden="true" />
-		</a>
 	</header>
 
-	<div class="mt-7 grid gap-8 lg:grid-cols-[13.5rem_1fr]">
-		<!-- Sticky section navigation -->
-		<nav class="flex gap-1.5 overflow-x-auto pb-1 lg:sticky lg:top-6 lg:flex-col lg:self-start lg:pb-0" aria-label="Settings sections">
-			{#each SECTIONS as section (section.id)}
-				<button
-					type="button"
-					class="flex shrink-0 cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent {activeSection === section.id
-						? 'bg-accent-soft text-accent shadow-xs'
-						: 'text-muted hover:bg-surface-alt hover:text-text'}"
-					onclick={() => jumpTo(section.id)}
-				>
-					<section.icon size={15} aria-hidden="true" />
-					<span>{section.label}</span>
-				</button>
-			{/each}
-		</nav>
+	<Tabs.Root value={activeSection} onValueChange={handleTabChange} class="mt-6">
+		<!-- Sleek gallery tab bar with smooth sliding active indicator -->
+		<div class="relative border-b border-border">
+			<Tabs.List
+				class="flex items-center gap-1 overflow-x-auto pb-px"
+				aria-label="Settings sections"
+				data-testid="settings-tabs"
+			>
+				{#each SECTIONS as section (section.id)}
+					<Tabs.Trigger
+						value={section.id}
+						data-testid="settings-tab-{section.id}"
+						class="group relative inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-t-lg px-3.5 py-2.5 text-[13px] font-medium whitespace-nowrap text-muted transition-colors duration-150 outline-none hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset data-[state=active]:text-text"
+					>
+						<section.icon
+							size={14}
+							class="shrink-0 transition-colors group-data-[state=active]:text-accent"
+							aria-hidden="true"
+						/>
+						<span>{section.label}</span>
+						<span
+							class="pointer-events-none absolute inset-x-2 -bottom-px h-[2px] origin-center scale-x-0 rounded-full bg-text opacity-0 transition-all duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] group-data-[state=active]:scale-x-100 group-data-[state=active]:opacity-100"
+							aria-hidden="true"
+						></span>
+					</Tabs.Trigger>
+				{/each}
+			</Tabs.List>
+		</div>
 
-		<div class="min-w-0 space-y-6">
-			<!-- Theme & Brand -->
-			<div id="settings-theme" class="scroll-mt-6 space-y-5">
+		<!-- Horizontal gallery slider viewport -->
+		<div
+			class="mt-6 overflow-hidden transition-[height] duration-350 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+			style:height={activeHeight ? `${activeHeight}px` : undefined}
+			data-testid="settings-gallery"
+		>
+			<div
+				class="flex w-full items-start transition-transform duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+				style:transform="translateX(-{activeIndex * 100}%)"
+				data-active-index={activeIndex}
+			>
+				<!-- Slide 1: Theme & Brand -->
+				<Tabs.Content value="theme">
+					{#snippet child({ props })}
+						<div
+							{...props}
+							hidden={undefined}
+							inert={activeSection !== 'theme'}
+							class="w-full shrink-0 outline-none transition-opacity duration-350 motion-reduce:transition-none {activeSection === 'theme' ? 'opacity-100' : 'opacity-25'}"
+						>
+					<div bind:offsetHeight={slideHeights.theme} id="settings-theme" class="space-y-5 pb-1">
 				<!-- Published noruj.com Theme Manager -->
 				<section
 					class="overflow-hidden rounded-2xl border border-border bg-surface shadow-xs"
@@ -644,7 +649,7 @@
 							</div>
 							<div
 								class="flex flex-1 flex-col justify-between rounded-xl border p-4 transition-colors duration-200"
-								style:background-color={sitePreviewDark ? '#0e0f11' : '#faf9f5'}
+								style:background-color={sitePreviewDark ? '#111112' : '#faf9f5'}
 								style:border-color={sitePreviewDark ? '#262932' : '#e2dfd7'}
 								style:color={sitePreviewDark ? '#f3f2ee' : '#161615'}
 								data-testid="noruj-theme-preview"
@@ -766,10 +771,22 @@
 						</div>
 					</div>
 				</section>
-			</div>
+				</div>
+						</div>
+					{/snippet}
+				</Tabs.Content>
 
-			<!-- AI & RAG -->
-			<section id="settings-ai" class="scroll-mt-6 rounded-2xl border border-border bg-surface p-6 shadow-xs" aria-labelledby="ai-title" data-testid="ai-section">
+				<!-- Slide 2: AI & RAG -->
+				<Tabs.Content value="ai">
+					{#snippet child({ props })}
+						<div
+							{...props}
+							hidden={undefined}
+							inert={activeSection !== 'ai'}
+							class="w-full shrink-0 outline-none transition-opacity duration-350 motion-reduce:transition-none {activeSection === 'ai' ? 'opacity-100' : 'opacity-25'}"
+						>
+					<div bind:offsetHeight={slideHeights.ai} class="pb-1">
+			<section id="settings-ai" class="rounded-2xl border border-border bg-surface p-6 shadow-xs" aria-labelledby="ai-title" data-testid="ai-section">
 				<div class="flex items-center gap-2.5">
 					<span class="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent">
 						<Sparkles size={16} aria-hidden="true" />
@@ -945,7 +962,7 @@
 						<button
 							type="submit"
 							disabled={aiSaving}
-							class="cursor-pointer rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white shadow-xs transition-opacity duration-150 hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-not-allowed disabled:opacity-50"
+							class="cursor-pointer rounded-xl bg-text px-4 py-2 text-sm font-medium text-bg shadow-xs transition-opacity duration-150 hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-not-allowed disabled:opacity-50"
 							data-testid="ai-save"
 						>
 							{aiSaving ? 'Saving…' : 'Save AI & RAG settings'}
@@ -955,9 +972,22 @@
 					</div>
 				</form>
 			</section>
+					</div>
+						</div>
+					{/snippet}
+				</Tabs.Content>
 
-			<!-- Reminders -->
-			<section id="settings-reminders" class="scroll-mt-6 rounded-2xl border border-border bg-surface p-6 shadow-xs" aria-labelledby="reminders-title" data-testid="reminders-section">
+				<!-- Slide 3: Reminders -->
+				<Tabs.Content value="reminders">
+					{#snippet child({ props })}
+						<div
+							{...props}
+							hidden={undefined}
+							inert={activeSection !== 'reminders'}
+							class="w-full shrink-0 outline-none transition-opacity duration-350 motion-reduce:transition-none {activeSection === 'reminders' ? 'opacity-100' : 'opacity-25'}"
+						>
+					<div bind:offsetHeight={slideHeights.reminders} class="pb-1">
+			<section id="settings-reminders" class="rounded-2xl border border-border bg-surface p-6 shadow-xs" aria-labelledby="reminders-title" data-testid="reminders-section">
 				<div class="flex flex-wrap items-center justify-between gap-2">
 					<div class="flex items-center gap-2.5">
 						<span class="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-surface-alt text-muted">
@@ -1001,7 +1031,7 @@
 					<button
 						type="submit"
 						disabled={reminderBusy}
-						class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 text-sm font-medium text-white shadow-xs transition-opacity duration-150 hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-not-allowed disabled:opacity-50"
+						class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-text px-3.5 py-2 text-sm font-medium text-bg shadow-xs transition-opacity duration-150 hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-not-allowed disabled:opacity-50"
 						data-testid="reminder-add"
 					>
 						<Plus size={15} aria-hidden="true" />
@@ -1032,9 +1062,21 @@
 					<p class="mt-4 text-xs text-muted">No reminders yet.</p>
 				{/if}
 			</section>
+					</div>
+						</div>
+					{/snippet}
+				</Tabs.Content>
 
-			<!-- Data: Export & Import -->
-			<div id="settings-data" class="scroll-mt-6 space-y-5">
+				<!-- Slide 4: Export & Import -->
+				<Tabs.Content value="data">
+					{#snippet child({ props })}
+						<div
+							{...props}
+							hidden={undefined}
+							inert={activeSection !== 'data'}
+							class="w-full shrink-0 outline-none transition-opacity duration-350 motion-reduce:transition-none {activeSection === 'data' ? 'opacity-100' : 'opacity-25'}"
+						>
+					<div bind:offsetHeight={slideHeights.data} id="settings-data" class="space-y-5 pb-1">
 				<section class="rounded-2xl border border-border bg-surface p-6 shadow-xs" aria-labelledby="export-title" data-testid="export-section">
 					<div class="flex items-center gap-2.5">
 						<span class="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-surface-alt text-muted">
@@ -1054,7 +1096,7 @@
 								href="/api/export/backup"
 								download
 								data-sveltekit-reload
-								class="mt-4 inline-flex w-fit items-center gap-2 rounded-lg bg-accent px-3.5 py-2 text-xs font-medium text-white shadow-xs transition-opacity duration-150 hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+								class="mt-4 inline-flex w-fit items-center gap-2 rounded-xl bg-text px-3.5 py-2 text-xs font-medium text-bg shadow-xs transition-opacity duration-150 hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
 								data-testid="download-backup"
 							>
 								<Database size={14} aria-hidden="true" />
@@ -1167,9 +1209,21 @@
 					</div>
 				</section>
 			</div>
+						</div>
+					{/snippet}
+				</Tabs.Content>
 
-			<!-- Storage -->
-			<section id="settings-storage" class="scroll-mt-6 rounded-2xl border border-border bg-surface p-6 shadow-xs" aria-labelledby="storage-title" data-testid="storage-section">
+				<!-- Slide 5: Storage -->
+				<Tabs.Content value="storage">
+					{#snippet child({ props })}
+						<div
+							{...props}
+							hidden={undefined}
+							inert={activeSection !== 'storage'}
+							class="w-full shrink-0 outline-none transition-opacity duration-350 motion-reduce:transition-none {activeSection === 'storage' ? 'opacity-100' : 'opacity-25'}"
+						>
+					<div bind:offsetHeight={slideHeights.storage} class="pb-1">
+			<section id="settings-storage" class="rounded-2xl border border-border bg-surface p-6 shadow-xs" aria-labelledby="storage-title" data-testid="storage-section">
 				<div class="flex items-center gap-2.5">
 					<span class="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-surface-alt text-muted">
 						<HardDrive size={16} aria-hidden="true" />
@@ -1204,7 +1258,7 @@
 				<button
 					type="button"
 					disabled={working}
-					class="mt-4 inline-flex cursor-pointer items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white shadow-xs transition-opacity duration-150 hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-not-allowed disabled:opacity-50"
+					class="mt-4 inline-flex cursor-pointer items-center gap-2 rounded-xl bg-text px-4 py-2 text-sm font-medium text-bg shadow-xs transition-opacity duration-150 hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-not-allowed disabled:opacity-50"
 					onclick={() => void startCleanup()}
 					data-testid="cleanup-images"
 				>
@@ -1214,8 +1268,13 @@
 				{#if sweepError}<p role="alert" class="mt-3 text-sm text-red-700 dark:text-red-400" data-testid="storage-error">{sweepError}</p>{/if}
 				{#if cleanupNote}<p role="status" class="mt-3 text-sm text-text" data-testid="cleanup-result">{cleanupNote}</p>{/if}
 			</section>
+					</div>
+						</div>
+					{/snippet}
+				</Tabs.Content>
+			</div>
 		</div>
-	</div>
+	</Tabs.Root>
 </div>
 
 {#snippet modeIcon(mode: ThemeMode, iconSize: number)}

@@ -51,7 +51,7 @@
 					<div
 						{...props}
 						transition:fly={{ y: 12, duration: 220, easing: cubicOut }}
-						class="fixed top-1/2 left-1/2 z-85 w-[min(calc(100vw-2rem),440px)] -translate-x-1/2 -translate-y-1/2 rounded-lg border border-border bg-surface p-6 shadow-lg"
+						class="fixed top-1/2 left-1/2 z-85 w-[min(calc(100vw-2rem),440px)] -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-border bg-[color-mix(in_srgb,var(--surface)_96%,transparent)] p-6 shadow-lg backdrop-blur-xl"
 					>
 						<div class="flex items-start gap-3.5">
 							{#if danger}

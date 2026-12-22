@@ -28,7 +28,7 @@
 						<div
 							{...props}
 							transition:fade={{ duration: 130 }}
-							class="z-95 rounded-lg bg-text px-2.5 py-1.5 text-[0.78rem] font-medium text-bg shadow-[0_8px_20px_rgba(0,0,0,0.2)]"
+							class="z-95 rounded-xl border border-white/10 bg-text px-2.5 py-1.5 text-[0.78rem] font-medium text-bg shadow-lg backdrop-blur-md"
 						>
 							{text}
 						</div>

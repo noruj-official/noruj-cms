@@ -1,5 +1,6 @@
 <script lang="ts">
 	import {
+		ChevronRight,
 		ChevronsDownUp,
 		ChevronsUpDown,
 		Database,
@@ -15,7 +16,9 @@
 		Sun,
 		Trash2
 	} from '@lucide/svelte';
-	import { Tooltip } from 'bits-ui';
+	import { DropdownMenu, Tooltip } from 'bits-ui';
+	import { cubicOut } from 'svelte/easing';
+	import { fly } from 'svelte/transition';
 	import { page } from '$app/state';
 	import { onDestroy, onMount, untrack } from 'svelte';
 	import { authClient } from '#lib/auth-client.js';
@@ -55,7 +58,10 @@
 		const next = isDark ? 'light' : 'dark';
 		document.documentElement.dataset.themeMode = next;
 		try {
-			localStorage.setItem('flow-theme-mode', next);
+			localStorage.setItem('flow.theme.mode', next);
+			document.cookie = `flow_theme_mode=${next}; Path=/; Max-Age=31536000; SameSite=Lax`;
+			const meta = document.querySelector('meta[name="theme-color"]');
+			if (meta) meta.setAttribute('content', next === 'dark' ? '#111112' : '#faf9f5');
 		} catch {
 			/* ignore storage errors */
 		}
@@ -89,18 +95,20 @@
 	}
 
 	const cmsLink = `group flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-[13px] font-medium text-muted ${rowHover} ${focusRing}`;
-	const utilBtn = `inline-flex h-8 flex-1 cursor-pointer items-center justify-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface-alt hover:text-text ${focusRing}`;
+	const accountItem =
+		'flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] text-text outline-none transition-colors duration-120 data-[highlighted]:bg-surface-alt';
+	const utilBtn = `inline-flex h-7 flex-1 cursor-pointer items-center justify-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface-alt hover:text-text ${focusRing}`;
 </script>
 
 <aside class="flex h-full w-full min-w-0 flex-col border-r border-border bg-bg text-text" aria-label="Sidebar" data-variant={variant}>
 	<!-- Brand header -->
-	<div class="flex items-center justify-between gap-2 px-3.5 pt-3.5 pb-2.5">
+	<div class="flex items-center justify-between gap-2 px-3.5 pt-3 pb-2">
 		<a
 			href="/"
-			class="inline-flex min-w-0 items-center gap-2.5 rounded-lg text-[15px] font-semibold tracking-tight text-text transition-opacity hover:opacity-85 {focusRing}"
+			class="inline-flex min-w-0 items-center gap-2.5 rounded-lg text-[14px] font-semibold tracking-tight text-text transition-opacity hover:opacity-85 {focusRing}"
 			data-testid="app-name"
 		>
-			<BrandMark size={26} class="rounded-lg shadow-xs" />
+			<BrandMark size={24} class="rounded-[7px] shadow-xs" />
 			<span class="truncate">{appName}</span>
 		</a>
 		{#if variant === 'pane'}
@@ -113,7 +121,7 @@
 				data-testid="sidebar-collapse"
 				onclick={() => layout.setCollapsed(true)}
 			>
-				<PanelLeftClose size={16} aria-hidden="true" />
+				<PanelLeftClose size={15} aria-hidden="true" />
 			</button>
 		{/if}
 	</div>
@@ -122,35 +130,35 @@
 	<div class="flex gap-1.5 px-3 pb-2">
 		<button
 			type="button"
-			class="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-accent px-2.5 py-2 text-xs font-semibold text-white shadow-xs transition-all duration-150 hover:opacity-90 active:scale-[0.98] {focusRing}"
+			class="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-text px-2.5 py-1.5 text-[12.5px] font-medium text-bg shadow-xs transition-all duration-150 hover:opacity-90 active:scale-[0.98] {focusRing}"
 			title="New page ({alt}+N)"
 			onclick={() => workspace.create('doc')}
 			data-testid="new-page"
 		>
-			<FilePlus2 size={14} aria-hidden="true" />Page
+			<FilePlus2 size={13} aria-hidden="true" />Page
 		</button>
 		<button
 			type="button"
-			class="group inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-2 text-xs font-semibold text-text shadow-xs transition-all duration-150 hover:border-accent/40 hover:bg-surface-alt active:scale-[0.98] {focusRing}"
+			class="group inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-[12.5px] font-medium text-text transition-all duration-150 hover:border-border-strong hover:bg-surface-alt active:scale-[0.98] {focusRing}"
 			title="New project ({alt}+Shift+N)"
 			onclick={() => workspace.create('project')}
 			data-testid="new-database"
 		>
-			<Database size={14} class="text-muted transition-colors group-hover:text-accent" aria-hidden="true" />Project
+			<Database size={13} class="text-muted transition-colors group-hover:text-text" aria-hidden="true" />Project
 		</button>
 	</div>
 
 	<!-- Search trigger -->
-	<div class="px-3 pb-3">
+	<div class="px-3 pb-2.5">
 		<button
 			type="button"
-			class="flex w-full cursor-pointer items-center gap-2 rounded-lg border border-border/80 bg-surface px-2.5 py-1.5 text-left text-xs text-muted shadow-xs transition-colors duration-150 hover:border-accent/35 hover:bg-surface-alt hover:text-text {focusRing}"
+			class="flex w-full cursor-pointer items-center gap-2 rounded-lg border border-border bg-surface/80 px-2.5 py-1.5 text-left text-[12.5px] text-muted transition-colors duration-150 hover:border-border-strong hover:bg-surface-alt hover:text-text {focusRing}"
 			onclick={() => (workspace.searchOpen = true)}
 			data-testid="search-open"
 		>
-			<Search size={13} class="shrink-0" aria-hidden="true" />
+			<Search size={13} class="shrink-0 opacity-75" aria-hidden="true" />
 			<span class="flex-1">Search…</span>
-			<kbd class="rounded border border-border bg-surface-alt px-1.5 py-0.5 font-mono text-[10px] text-muted">{mod}K</kbd>
+			<kbd class="rounded border border-border bg-surface-alt/90 px-1.5 py-0.5 font-mono text-[10px] leading-none text-muted">{mod}K</kbd>
 		</button>
 	</div>
 
@@ -294,26 +302,95 @@
 			</div>
 		</Tooltip.Provider>
 
-		<!-- User card -->
-		<div class="mt-2 flex items-center gap-2 rounded-xl border border-border/80 bg-surface-alt/55 px-2 py-1.5">
-			<span class="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-accent-soft text-xs font-semibold text-accent" aria-hidden="true">
-				{initials}
-			</span>
-			<div class="min-w-0 flex-1">
-				{#if user.name}
-					<p class="truncate text-xs font-medium text-text">{user.name}</p>
-				{/if}
-				<p class="truncate text-[11px] text-muted" title={user.email}>{user.email}</p>
-			</div>
+		<!-- Sleek account menu dropdown (Bits UI DropdownMenu) -->
+		<div class="mt-2 flex items-center gap-1">
+			<DropdownMenu.Root>
+				<DropdownMenu.Trigger
+					class="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-xl border border-transparent px-2 py-1.5 text-left transition-colors duration-150 hover:border-border hover:bg-surface-alt data-[state=open]:border-border data-[state=open]:bg-surface-alt {focusRing}"
+					aria-label="Account menu"
+				>
+					<span class="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-accent-soft text-[11px] font-semibold text-accent ring-1 ring-accent/25" aria-hidden="true">
+						{initials}
+					</span>
+					<span class="min-w-0 flex-1">
+						{#if user.name}
+							<span class="block truncate text-[12.5px] font-medium leading-tight text-text">{user.name}</span>
+						{/if}
+						<span class="block truncate text-[11px] leading-tight text-muted" title={user.email}>{user.email}</span>
+					</span>
+					<ChevronRight size={13} class="shrink-0 text-muted/70" aria-hidden="true" />
+				</DropdownMenu.Trigger>
+				<DropdownMenu.Portal>
+					<DropdownMenu.Content forceMount side="top" align="start" sideOffset={8} collisionPadding={10}>
+						{#snippet child({ wrapperProps, props, open })}
+							{#if open}
+								<div {...wrapperProps}>
+									<div
+										{...props}
+										transition:fly={{ y: 6, duration: 160, easing: cubicOut }}
+										class="studio-popover z-80 w-60 rounded-2xl border border-border p-1.5 text-text outline-none"
+									>
+										<div class="flex items-center gap-2.5 px-2.5 py-2">
+											<span class="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent-soft text-xs font-semibold text-accent ring-1 ring-accent/30" aria-hidden="true">
+												{initials}
+											</span>
+											<div class="min-w-0 flex-1">
+												<p class="truncate text-[13px] font-semibold leading-tight text-text">{user.name || 'Workspace owner'}</p>
+												<p class="truncate text-[11px] leading-tight text-muted">{user.email}</p>
+											</div>
+										</div>
+										<DropdownMenu.Separator class="my-1 border-t border-border" />
+										<DropdownMenu.Item class={accountItem}>
+											{#snippet child({ props: itemProps })}
+												<a {...itemProps} href="/settings">
+													<Settings size={14} class="shrink-0 text-muted" aria-hidden="true" />
+													<span>Settings</span>
+												</a>
+											{/snippet}
+										</DropdownMenu.Item>
+										<DropdownMenu.Item class={accountItem}>
+											{#snippet child({ props: itemProps })}
+												<a {...itemProps} href="/site">
+													<Globe size={14} class="shrink-0 text-muted" aria-hidden="true" />
+													<span>Publishing</span>
+												</a>
+											{/snippet}
+										</DropdownMenu.Item>
+										<DropdownMenu.Item class={accountItem} onSelect={() => (workspace.shortcutsOpen = true)}>
+											<Keyboard size={14} class="shrink-0 text-muted" aria-hidden="true" />
+											<span>Keyboard shortcuts</span>
+										</DropdownMenu.Item>
+										<DropdownMenu.Item class={accountItem} onSelect={toggleTheme}>
+											{#if isDark}
+												<Sun size={14} class="shrink-0 text-muted" aria-hidden="true" />
+												<span>Light mode</span>
+											{:else}
+												<Moon size={14} class="shrink-0 text-muted" aria-hidden="true" />
+												<span>Dark mode</span>
+											{/if}
+										</DropdownMenu.Item>
+										<DropdownMenu.Separator class="my-1 border-t border-border" />
+										<DropdownMenu.Item class="{accountItem} text-red-600 dark:text-red-400" onSelect={signOut}>
+											<LogOut size={14} class="shrink-0" aria-hidden="true" />
+											<span>Sign out</span>
+										</DropdownMenu.Item>
+									</div>
+								</div>
+							{/if}
+						{/snippet}
+					</DropdownMenu.Content>
+				</DropdownMenu.Portal>
+			</DropdownMenu.Root>
+
 			<button
 				type="button"
-				class="grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-lg text-muted transition-colors hover:bg-surface hover:text-red-600 dark:hover:text-red-400 {focusRing}"
+				class="grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-lg text-muted transition-colors hover:bg-surface-alt hover:text-red-600 dark:hover:text-red-400 {focusRing}"
 				aria-label="Sign out"
 				title="Sign out"
 				onclick={signOut}
 				data-testid="sign-out"
 			>
-				<LogOut size={14} aria-hidden="true" />
+				<LogOut size={13} aria-hidden="true" />
 			</button>
 		</div>
 	</div>

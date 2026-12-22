@@ -54,7 +54,7 @@
 						<div
 							{...props}
 							transition:fly={{ y: -6, duration: 160, easing: cubicOut }}
-							class="z-90 max-h-[280px] min-w-[var(--bits-select-anchor-width)] overflow-hidden rounded-xl border border-border bg-surface shadow-lg"
+							class="z-90 max-h-[280px] min-w-[var(--bits-select-anchor-width)] overflow-hidden rounded-2xl border border-border bg-[color-mix(in_srgb,var(--surface)_94%,transparent)] shadow-lg backdrop-blur-xl"
 						>
 							<Select.Viewport class="max-h-[268px] overflow-y-auto p-1.5">
 								{#each options as opt (opt.value)}

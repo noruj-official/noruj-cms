@@ -11,9 +11,9 @@
 </svelte:head>
 
 <main class="mx-auto max-w-3xl px-4 py-10 text-text sm:px-6" data-testid="shared-page">
-	<header class="mb-6 border-b border-border pb-4">
-		<p class="mb-2 text-xs font-medium tracking-wide text-muted uppercase">Read-only shared page</p>
-		<h1 class="text-3xl font-bold tracking-tight text-text">
+	<header class="studio-dot-grid mb-6 rounded-t-2xl border-b border-border pb-5 pt-2">
+		<p class="mb-2 font-mono text-[11px] font-medium tracking-[0.12em] text-accent uppercase">Read-only shared page</p>
+		<h1 class="font-serif text-4xl font-normal tracking-tight text-text sm:text-5xl">
 			{#if data.page.icon && !data.page.icon.startsWith('file:')}<span class="mr-2" aria-hidden="true">{data.page.icon}</span>{/if}
 			{data.page.title || 'Untitled'}
 		</h1>

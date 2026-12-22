@@ -5,7 +5,6 @@
 	import { flip } from 'svelte/animate';
 	import { cubicOut } from 'svelte/easing';
 	import { api } from '#lib/api.js';
-	import SiteTabs from '#lib/components/shell/SiteTabs.svelte';
 	import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
 	import type { LabCategory, LabEntryView } from '#lib/noruj-lab.js';
 	import type { Page } from '#lib/schemas.js';
@@ -73,12 +72,11 @@
 	}
 </script>
 
-<div class="mx-auto max-w-5xl px-6 py-8">
-	<SiteTabs />
+<div class="mx-auto max-w-5xl px-6 pt-1 pb-8">
 	<div class="mb-6 flex flex-wrap items-center justify-between gap-4">
 		<div>
-			<p class="font-mono text-xs uppercase tracking-wider text-accent">noruj.com</p>
-			<h1 class="text-2xl font-bold tracking-tight">Lab Posts</h1>
+			<p class="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-accent">noruj.com</p>
+			<h1 class="mt-1 font-serif text-3xl font-normal tracking-tight sm:text-4xl">Lab Posts</h1>
 		</div>
 		<div class="flex flex-wrap items-center gap-2 text-xs text-muted">
 			<span class="rounded-full border border-border bg-surface-alt px-2.5 py-1 tabular-nums">
@@ -90,7 +88,7 @@
 			<button
 				type="button"
 				disabled={creating}
-				class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 focus-visible:outline-none disabled:opacity-50"
+				class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-text px-3 py-1.5 text-xs font-medium text-bg shadow-xs transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 focus-visible:outline-none disabled:opacity-50"
 				onclick={() => void createLabPost()}
 			>
 				<FilePlus2 size={14} aria-hidden="true" />
@@ -106,16 +104,16 @@
 				type="search"
 				placeholder="Search posts…"
 				bind:value={search}
-				class="w-full rounded-lg border border-border bg-surface py-2 pr-3 pl-9 text-sm text-text"
+				class="w-full rounded-xl border border-border bg-surface/80 py-2 pr-3 pl-9 text-sm text-text transition-colors focus:border-border-strong focus:ring-2 focus:ring-accent/20 focus:outline-none"
 			/>
 		</div>
-		<div class="inline-flex rounded-lg border border-border bg-surface-alt p-1">
+		<div class="inline-flex rounded-xl border border-border bg-surface-alt p-1">
 			{#each (['all', 'published', 'draft'] as const) as s (s)}
 				<button
 					type="button"
 					class={[
-						'cursor-pointer rounded-md px-3 py-1 text-xs font-medium capitalize transition-colors',
-						statusFilter === s ? 'bg-surface text-text shadow-sm' : 'text-muted hover:text-text'
+						'cursor-pointer rounded-lg px-3 py-1 text-xs font-medium capitalize transition-colors',
+						statusFilter === s ? 'bg-surface text-text shadow-xs' : 'text-muted hover:text-text'
 					]}
 					onclick={() => (statusFilter = s)}
 				>
@@ -126,13 +124,13 @@
 	</div>
 
 	{#if errorMsg}
-		<p role="alert" class="mb-4 rounded-lg bg-red-600/10 px-4 py-3 text-sm text-red-700 dark:text-red-400">
+		<p role="alert" class="mb-4 rounded-xl bg-red-600/10 px-4 py-3 text-sm text-red-700 dark:text-red-400">
 			{errorMsg}
 		</p>
 	{/if}
 
 	{#if filtered.length === 0}
-		<div class="rounded-xl border border-dashed border-border bg-surface p-10 text-center">
+		<div class="rounded-2xl border border-dashed border-border bg-surface/60 p-10 text-center">
 			<Globe size={24} class="mx-auto mb-2 text-muted" />
 			<p class="text-sm text-muted">
 				{entries.length === 0
@@ -143,7 +141,7 @@
 				<button
 					type="button"
 					disabled={creating}
-					class="mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 focus-visible:outline-none disabled:opacity-50"
+					class="mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-text px-3.5 py-2 text-sm font-medium text-bg transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 focus-visible:outline-none disabled:opacity-50"
 					onclick={() => void createLabPost()}
 				>
 					<FilePlus2 size={15} aria-hidden="true" />
@@ -156,7 +154,7 @@
 			{#each filtered as entry (entry.id)}
 				<div
 					animate:flip={{ duration: 240, easing: cubicOut }}
-					class="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-surface p-4 shadow-sm"
+					class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-surface p-4 shadow-xs transition-colors hover:border-border-strong"
 				>
 					<div class="min-w-0 flex-1">
 						<div class="mb-1 flex flex-wrap items-center gap-2">

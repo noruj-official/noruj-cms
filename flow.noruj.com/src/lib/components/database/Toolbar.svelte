@@ -23,14 +23,14 @@
 	]);
 
 	const toolBtn =
-		'inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-transparent px-2.5 py-1.5 text-sm font-medium text-muted transition-colors hover:bg-surface-alt hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45 max-sm:min-h-10 max-sm:px-3';
+		'inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-transparent px-2 py-1 text-[13px] font-medium text-muted transition-colors hover:bg-surface-alt hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45 max-sm:text-xs';
 
 	const primaryBtn =
-		'inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-sm font-medium text-white shadow-xs transition-colors hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 focus-visible:ring-offset-bg focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45 max-sm:min-h-10';
+		'inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg bg-text px-2.5 py-1 text-[13px] font-medium text-bg shadow-xs transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 focus-visible:ring-offset-bg focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45 max-sm:text-xs';
 </script>
 
 <div
-	class="mb-3 flex flex-wrap items-center gap-1.5 rounded-xl border border-border bg-surface px-2 py-1.5"
+	class="mb-2.5 flex flex-wrap items-center gap-1 rounded-xl border border-border bg-surface px-2 py-1.5"
 	role="group"
 	aria-label="Project tools"
 	data-testid="db-toolbar"

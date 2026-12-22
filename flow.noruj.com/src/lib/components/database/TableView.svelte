@@ -640,7 +640,7 @@
 														<div
 															{...props}
 															transition:fly={{ y: -6, duration: 150, easing: cubicOut }}
-															class="z-50 w-44 max-w-[calc(100vw-1.5rem)] overflow-y-auto overscroll-contain rounded-xl border border-border bg-surface p-1 text-text shadow-lg outline-none"
+															class="studio-popover z-50 w-44 max-w-[calc(100vw-1.5rem)] overflow-y-auto overscroll-contain rounded-2xl border border-border p-1.5 text-text outline-none"
 															data-testid="row-menu"
 														>
 															<DropdownMenu.Item class={rowMenuItem} onSelect={() => store.openRow(row.id)}>

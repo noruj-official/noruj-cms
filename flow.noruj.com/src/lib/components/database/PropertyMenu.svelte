@@ -207,7 +207,7 @@
 						<div
 							{...props}
 							transition:fly={{ y: -6, duration: 150, easing: cubicOut }}
-							class="z-50 max-h-[calc(100dvh-8rem)] w-64 max-w-[calc(100vw-1.5rem)] space-y-2.5 overflow-y-auto overscroll-contain rounded-xl border border-border bg-surface p-3 text-xs text-text shadow-lg outline-none"
+							class="studio-popover z-50 max-h-[calc(100dvh-8rem)] w-64 max-w-[calc(100vw-1.5rem)] space-y-2.5 overflow-y-auto overscroll-contain rounded-2xl border border-border p-3 text-xs text-text outline-none"
 							aria-label="Property settings for {property.name}"
 							data-testid="db-prop-menu"
 						>

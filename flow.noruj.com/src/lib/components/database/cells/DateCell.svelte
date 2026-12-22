@@ -106,7 +106,7 @@
 							<div
 								{...props}
 								transition:fly={{ y: -6, duration: 150, easing: cubicOut }}
-								class="z-50 w-64 max-w-[calc(100vw-1.5rem)] space-y-2 rounded-xl border border-border bg-surface p-3 text-xs text-text shadow-lg outline-none"
+								class="studio-popover z-50 w-64 max-w-[calc(100vw-1.5rem)] space-y-2 rounded-2xl border border-border p-3 text-xs text-text outline-none"
 								role="dialog"
 								aria-label="Edit {property.name}"
 								data-testid="db-date-popover"

@@ -808,7 +808,7 @@
 					<PalettePopover kind={popover} current={attr(popover === 'color' ? 'textColor' : 'highlight', 'color')} onpick={pickColor} onclose={() => closePopover()} />
 				{:else if popover === 'ai'}
 					<div
-						class="space-y-2.5 rounded-xl border border-border bg-surface p-3.5 text-sm text-text shadow-lg"
+						class="studio-popover space-y-2.5 rounded-2xl border border-border p-3.5 text-sm text-text"
 						role="dialog"
 						aria-label="Ask AI"
 						data-testid="ai-popover"

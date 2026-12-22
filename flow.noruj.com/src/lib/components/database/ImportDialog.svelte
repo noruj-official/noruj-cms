@@ -67,13 +67,13 @@
 	}}
 >
 	<Dialog.Portal>
-		<Dialog.Overlay class="fixed inset-0 z-40 bg-black/35 backdrop-blur-[1px]" />
+		<Dialog.Overlay class="fixed inset-0 z-40 bg-black/55 backdrop-blur-[6px]" />
 		<Dialog.Content
-			class="fixed top-1/2 left-1/2 z-50 max-h-[calc(100dvh-1.5rem)] w-[min(42rem,calc(100vw-1.5rem))] -translate-x-1/2 -translate-y-1/2 space-y-3 overflow-y-auto rounded-xl border border-neutral-200 bg-white p-4 text-neutral-900 shadow-2xl focus:outline-none dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100"
+			class="studio-popover fixed top-1/2 left-1/2 z-50 max-h-[calc(100dvh-1.5rem)] w-[min(42rem,calc(100vw-1.5rem))] -translate-x-1/2 -translate-y-1/2 space-y-3 overflow-y-auto rounded-2xl border border-border p-5 text-text outline-none"
 			data-testid="db-import-dialog"
 		>
 			<Dialog.Title class="text-base font-semibold">Import {file.name}</Dialog.Title>
-			<Dialog.Description class="text-sm text-neutral-600 dark:text-neutral-400" data-testid="db-import-summary">
+			<Dialog.Description class="text-sm text-muted" data-testid="db-import-summary">
 				{preview.rows.toLocaleString('en-US')}
 				{preview.rows === 1 ? 'row' : 'rows'} will be added to this project ({(preview.existing_rows ?? 0).toLocaleString('en-US')} now, at most {preview.row_limit.toLocaleString('en-US')}).
 				Choose what each column of the file becomes.

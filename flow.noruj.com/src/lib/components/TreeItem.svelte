@@ -69,10 +69,10 @@
 	<div
 		bind:this={rowEl}
 		class={[
-			'group relative flex h-7 items-center gap-1 rounded-md pr-1 pl-1.5 text-[13px] transition-colors duration-150',
+			'group relative flex h-[30px] items-center gap-1.5 rounded-lg pr-1 pl-1.5 text-[13px] transition-colors duration-150',
 			currentId === item.id
-				? 'bg-accent-soft font-medium text-accent'
-				: 'text-text hover:bg-surface-alt',
+				? 'bg-surface-alt font-medium text-text shadow-[inset_0_0_0_1px_var(--border)]'
+				: 'text-muted hover:bg-surface-alt/70 hover:text-text',
 			ring && 'ring-1 ring-accent ring-inset',
 			drop === 'inside' && 'bg-accent-soft ring-1 ring-accent ring-inset',
 			drop === 'before' && 'shadow-[inset_0_2px_0_0_var(--accent)]',

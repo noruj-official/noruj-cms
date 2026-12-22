@@ -26,8 +26,8 @@
 				{#if isOpen}
 					<div
 						{...props}
-						transition:fade={{ duration: 180 }}
-						class="fixed inset-0 z-70 bg-black/40 backdrop-blur-[3px]"
+						transition:fade={{ duration: 200 }}
+						class="fixed inset-0 z-70 bg-black/50 backdrop-blur-[5px]"
 					></div>
 				{/if}
 			{/snippet}
@@ -38,9 +38,9 @@
 					<div
 						{...props}
 						aria-label={ariaLabel}
-						transition:fly={{ x: side === 'left' ? -320 : 380, duration: 220, easing: cubicOut }}
+						transition:fly={{ x: side === 'left' ? -320 : 380, duration: 240, easing: cubicOut }}
 						class={[
-							'fixed inset-y-0 z-75 flex flex-col overflow-y-auto bg-surface text-text shadow-2xl outline-none',
+							'studio-popover fixed inset-y-0 z-75 flex flex-col overflow-y-auto text-text outline-none',
 							side === 'left' ? 'left-0 border-r border-border' : 'right-0 border-l border-border',
 							widthClass
 						]}
