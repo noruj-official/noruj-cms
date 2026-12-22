@@ -6,12 +6,13 @@
 	import EntryCard from "#lib/components/EntryCard.svelte";
 	import type { LabEntrySummary } from "#lib/server/lab";
 	import { getEntryPath } from "#lib/shared/seo";
-	import type { CategoryItem, LabCategory } from "#lib/shared/site";
+	import { DEFAULT_TAXONOMY_LABELS, type CategoryItem, type LabCategory, type TaxonomyLabels } from "#lib/shared/site";
 
 	let {
 		entries,
 		categories,
 		category,
+		categoryLabels = DEFAULT_TAXONOMY_LABELS,
 		basePath = "/lab",
 		eyebrow = "Independent Lab",
 		heading = "Builds &",
@@ -21,6 +22,7 @@
 		entries: LabEntrySummary[];
 		categories: CategoryItem[];
 		category?: LabCategory;
+		categoryLabels?: TaxonomyLabels;
 		basePath?: string;
 		eyebrow?: string;
 		heading?: string;
@@ -91,7 +93,7 @@
 		</div>
 		<div class="page-stat">
 			<strong class="tabular">{categories.length}</strong>
-			<span>Domains</span>
+			<span>{categories.length === 1 ? categoryLabels.singular : categoryLabels.plural}</span>
 		</div>
 	</div>
 </section>
@@ -121,7 +123,7 @@
 {/if}
 
 <div class="videos-toolbar">
-	<nav class="pill-row" style="margin: 0;" aria-label="Lab categories">
+	<nav class="pill-row" style="margin: 0;" aria-label="Lab {categoryLabels.plural.toLowerCase()}">
 		<button type="button" class="pill" aria-current={!activeCategory ? "page" : undefined} onclick={() => selectCategory(undefined)}>
 			All <span class="pill-count tabular">{entries.length}</span>
 		</button>

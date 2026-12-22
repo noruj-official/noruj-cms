@@ -130,6 +130,18 @@ export interface LabCategory {
 	postCount?: number;
 }
 
+export const taxonomyLabelsSchema = z.object({
+	singular: z.string().trim().min(1, 'Singular label is required').max(32),
+	plural: z.string().trim().min(1, 'Plural label is required').max(32)
+});
+
+export type TaxonomyLabels = z.infer<typeof taxonomyLabelsSchema>;
+
+export const DEFAULT_TAXONOMY_LABELS: TaxonomyLabels = {
+	singular: 'Category',
+	plural: 'Categories'
+};
+
 export interface LabEntryView {
 	id: string;
 	sourcePageId: string | null;

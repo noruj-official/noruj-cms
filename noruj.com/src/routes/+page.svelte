@@ -11,6 +11,7 @@
 	let { data } = $props();
 
 	const categories = $derived(data.categories);
+	const categoryLabels = $derived(data.categoryLabels);
 
 	const categoryShortMap = $derived(
 		Object.fromEntries(categories.map((c) => [c.id, c.short])),
@@ -62,7 +63,8 @@
 	</a>
 </section>
 
-<section class="domains-strip" aria-label="Lab domains">
+{#if categories.length > 0}
+<section class="domains-strip" aria-label="Lab {categoryLabels.plural.toLowerCase()}">
 	{#each categories as cat (cat.id)}
 		{const Icon = $derived(getCategoryIcon(cat.icon, cat.id))}
 		<a href="/lab?category={cat.id}" class="domain-tile">
@@ -71,6 +73,7 @@
 		</a>
 	{/each}
 </section>
+{/if}
 
 {#if data.latest.length}
 <section class="section latest">

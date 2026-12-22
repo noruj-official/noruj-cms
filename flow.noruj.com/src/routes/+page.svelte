@@ -137,7 +137,7 @@
 				</span>
 				<div class="min-w-0">
 					<p class="text-lg font-bold leading-tight tabular-nums">{labStats.categories}</p>
-					<p class="truncate text-xs text-muted">Categories</p>
+					<p class="truncate text-xs text-muted">{data.categoryLabels?.plural ?? 'Categories'}</p>
 				</div>
 			</a>
 			<a href="/media" class={statCard}>

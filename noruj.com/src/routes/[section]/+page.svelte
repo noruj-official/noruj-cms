@@ -45,6 +45,7 @@
 		entries={data.entries}
 		categories={data.categories}
 		category={data.category}
+		categoryLabels={data.categoryLabels}
 		basePath="/{data.route.slug}"
 		eyebrow={data.route.label}
 		heading={data.route.label}

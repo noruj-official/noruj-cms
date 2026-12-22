@@ -32,6 +32,7 @@
 	let saving = $state(false);
 	let errorMsg = $state('');
 	let categories = $state<LabCategory[]>([]);
+	let categoryLabel = $state('Category');
 	let siteRoutes = $state<SiteRouteView[]>([]);
 	let linkedEntry = $state<LabEntryView | null>(null);
 
@@ -89,11 +90,16 @@
 				? `sourceRowId=${encodeURIComponent(rowId)}`
 				: `sourcePageId=${encodeURIComponent(pageId ?? '')}`;
 			const [catRes, routeRes, entryRes] = await Promise.all([
-				api<{ categories: LabCategory[] }>('/api/lab/categories'),
+				api<{ categories: LabCategory[]; categoryLabels?: { singular: string; plural: string } }>(
+					'/api/lab/categories'
+				),
 				api<{ routes: SiteRouteView[] }>('/api/site/routes'),
 				api<{ entry: LabEntryView | null }>(`/api/lab?${query}`)
 			]);
 			categories = catRes.categories;
+			if (catRes.categoryLabels?.singular) {
+				categoryLabel = catRes.categoryLabels.singular;
+			}
 			siteRoutes = routeRes.routes;
 			linkedEntry = entryRes.entry;
 			if (entryRes.entry) {
@@ -118,7 +124,7 @@
 				slug = slugifyLabTitle(title);
 				slugTouched = false;
 				routeId = publishableRoutes[0]?.id ?? 'lab';
-				category = categories[0]?.id ?? 'ai';
+				category = categories[0]?.id ?? '';
 				summary = '';
 				problem = '';
 				results = '';
@@ -277,8 +283,8 @@
 
 			<div class="grid gap-3 sm:grid-cols-2">
 				<div class="space-y-1">
-					<label for="lab-category" class="text-xs font-medium text-muted">Category</label>
-					<Select id="lab-category" bind:value={category} options={categoryOptions} ariaLabel="Category" />
+					<label for="lab-category" class="text-xs font-medium text-muted">{categoryLabel}</label>
+					<Select id="lab-category" bind:value={category} options={categoryOptions} ariaLabel={categoryLabel} />
 				</div>
 				<div class="space-y-1">
 					<label for="lab-slug" class="text-xs font-medium text-muted">Slug</label>

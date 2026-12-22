@@ -6,6 +6,7 @@ export const load: LayoutServerLoad = async () => {
 	return {
 		navLinks: site.navLinks,
 		routes: site.routes,
+		categoryLabels: site.categoryLabels,
 		theme: site.theme,
 	};
 };

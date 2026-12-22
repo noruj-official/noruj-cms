@@ -45,15 +45,15 @@ export interface CategoryItem {
 	sortOrder: number;
 }
 
-export const DEFAULT_CATEGORIES: readonly CategoryItem[] = [
-	{ id: "ai", label: "Artificial Intelligence", short: "AI", icon: "sparkles", sortOrder: 1 },
-	{ id: "robotics", label: "Robotics", short: "Robotics", icon: "bot", sortOrder: 2 },
-	{ id: "electronics", label: "Electronics", short: "Electronics", icon: "cpu", sortOrder: 3 },
-	{ id: "automotive", label: "Automobiles", short: "Automotive", icon: "car", sortOrder: 4 },
-	{ id: "energy", label: "Electricity & Energy", short: "Energy", icon: "zap", sortOrder: 5 },
-	{ id: "software", label: "Software", short: "Software", icon: "code", sortOrder: 6 },
-	{ id: "engineering", label: "Engineering", short: "Engineering", icon: "wrench", sortOrder: 7 },
-];
+export interface TaxonomyLabels {
+	singular: string;
+	plural: string;
+}
+
+export const DEFAULT_TAXONOMY_LABELS: TaxonomyLabels = {
+	singular: "Category",
+	plural: "Categories",
+};
 
 export type LabCategory = string;
 

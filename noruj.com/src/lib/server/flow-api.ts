@@ -1,7 +1,12 @@
 import { dev } from "$app/env";
 import * as privateEnv from "$app/env/private";
 import type { LabEntrySummary, LabEntryView, SitemapEntry } from "#lib/server/lab";
-import { DEFAULT_CATEGORIES, NAV_LINKS, type CategoryItem } from "#lib/shared/site";
+import {
+	DEFAULT_TAXONOMY_LABELS,
+	NAV_LINKS,
+	type CategoryItem,
+	type TaxonomyLabels,
+} from "#lib/shared/site";
 
 export interface SiteRouteItem {
 	id: string;
@@ -63,10 +68,18 @@ export interface SiteThemeConfig {
 const VALID_THEME_ACCENTS = new Set<string>(["terracotta", "blue", "emerald", "violet", "amber", "rose"]);
 const DEFAULT_SITE_THEME: SiteThemeConfig = { accent: "terracotta", defaultMode: "system" };
 
+function sanitizeTaxonomyLabels(raw?: Partial<TaxonomyLabels> | null): TaxonomyLabels {
+	return {
+		singular: raw?.singular?.trim() || DEFAULT_TAXONOMY_LABELS.singular,
+		plural: raw?.plural?.trim() || DEFAULT_TAXONOMY_LABELS.plural,
+	};
+}
+
 export async function fetchFlowSite(): Promise<{
 	routes: SiteRouteItem[];
 	navLinks: NavLinkItem[];
 	categories: CategoryItem[];
+	categoryLabels: TaxonomyLabels;
 	theme: SiteThemeConfig;
 }> {
 	try {
@@ -78,6 +91,7 @@ export async function fetchFlowSite(): Promise<{
 			routes?: SiteRouteItem[];
 			navRoutes?: SiteRouteItem[];
 			categories?: CategoryItem[];
+			categoryLabels?: Partial<TaxonomyLabels>;
 			theme?: { accent?: string; defaultMode?: string };
 		};
 		const routes = data.routes ?? [];
@@ -97,14 +111,16 @@ export async function fetchFlowSite(): Promise<{
 		return {
 			routes,
 			navLinks: navLinks.length > 1 ? navLinks : [...NAV_LINKS],
-			categories: data.categories?.length ? data.categories : [...DEFAULT_CATEGORIES],
+			categories: data.categories ?? [],
+			categoryLabels: sanitizeTaxonomyLabels(data.categoryLabels),
 			theme: { accent, defaultMode },
 		};
 	} catch {
 		return {
 			routes: [],
 			navLinks: [...NAV_LINKS],
-			categories: [...DEFAULT_CATEGORIES],
+			categories: [],
+			categoryLabels: { ...DEFAULT_TAXONOMY_LABELS },
 			theme: { ...DEFAULT_SITE_THEME },
 		};
 	}
@@ -115,7 +131,11 @@ export async function fetchFlowLabFeed(opts: {
 	route?: string;
 	limit?: number;
 	offset?: number;
-} = {}): Promise<{ entries: LabEntrySummary[]; categories: CategoryItem[] }> {
+} = {}): Promise<{
+	entries: LabEntrySummary[];
+	categories: CategoryItem[];
+	categoryLabels: TaxonomyLabels;
+}> {
 	try {
 		const url = new URL(`${getFlowBaseUrl()}/api/public/lab`);
 		if (opts.category) url.searchParams.set("category", opts.category);
@@ -129,13 +149,19 @@ export async function fetchFlowLabFeed(opts: {
 				Omit<LabEntrySummary, "publishedAt" | "createdAt" | "updatedAt"> & RawDates
 			>;
 			categories?: CategoryItem[];
+			categoryLabels?: Partial<TaxonomyLabels>;
 		};
 		return {
 			entries: (data.entries ?? []).map(hydrateDates),
-			categories: data.categories?.length ? data.categories : [...DEFAULT_CATEGORIES],
+			categories: data.categories ?? [],
+			categoryLabels: sanitizeTaxonomyLabels(data.categoryLabels),
 		};
 	} catch {
-		return { entries: [], categories: [...DEFAULT_CATEGORIES] };
+		return {
+			entries: [],
+			categories: [],
+			categoryLabels: { ...DEFAULT_TAXONOMY_LABELS },
+		};
 	}
 }
 

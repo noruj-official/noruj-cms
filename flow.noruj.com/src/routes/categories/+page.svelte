@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { Pencil, Plus, Tag, Trash2, X } from '@lucide/svelte';
+	import { invalidateAll } from '$app/navigation';
+	import { Check, Pencil, Plus, Tag, Trash2, X } from '@lucide/svelte';
 	import { untrack } from 'svelte';
 	import { flip } from 'svelte/animate';
 	import { cubicOut } from 'svelte/easing';
@@ -8,23 +9,30 @@
 	import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
 	import Select from '#lib/components/ui/Select.svelte';
 	import Sheet from '#lib/components/ui/Sheet.svelte';
-	import { slugifyLabTitle, type LabCategory } from '#lib/noruj-lab.js';
+	import { slugifyLabTitle, type LabCategory, type TaxonomyLabels } from '#lib/noruj-lab.js';
 	import type { PageProps } from './$types';
 
 	const ICON_OPTIONS = [
-		{ value: 'sparkles', label: 'Sparkles (AI)' },
-		{ value: 'bot', label: 'Bot (Robotics)' },
-		{ value: 'cpu', label: 'CPU (Electronics)' },
-		{ value: 'car', label: 'Car (Automotive)' },
-		{ value: 'zap', label: 'Zap (Energy)' },
-		{ value: 'code', label: 'Code (Software)' },
-		{ value: 'wrench', label: 'Wrench (Engineering)' },
-		{ value: 'tag', label: 'Tag (General)' }
+		{ value: 'sparkles', label: 'Sparkles' },
+		{ value: 'bot', label: 'Bot' },
+		{ value: 'cpu', label: 'CPU' },
+		{ value: 'car', label: 'Car' },
+		{ value: 'zap', label: 'Zap' },
+		{ value: 'code', label: 'Code' },
+		{ value: 'wrench', label: 'Wrench' },
+		{ value: 'tag', label: 'Tag' }
 	] as const;
 
 	let { data }: PageProps = $props();
 
 	let categories = $state<LabCategory[]>(untrack(() => data.categories));
+	let labels = $state<TaxonomyLabels>(untrack(() => data.categoryLabels));
+	let labelSingular = $state(untrack(() => data.categoryLabels.singular));
+	let labelPlural = $state(untrack(() => data.categoryLabels.plural));
+	let savingLabels = $state(false);
+	let labelsSaved = $state(false);
+	let labelsError = $state('');
+
 	let sheetOpen = $state(false);
 	let editId = $state<string | null>(null);
 	let catId = $state('');
@@ -37,13 +45,49 @@
 	let pendingDelete = $state<LabCategory | null>(null);
 	let busy = $state(false);
 
+	const labelsDirty = $derived(
+		labelSingular.trim() !== labels.singular || labelPlural.trim() !== labels.plural
+	);
+
+	async function saveLabels(e: SubmitEvent) {
+		e.preventDefault();
+		if (savingLabels) return;
+		savingLabels = true;
+		labelsError = '';
+		labelsSaved = false;
+		try {
+			const res = await api<{ categoryLabels: TaxonomyLabels }>('/api/lab/categories', {
+				method: 'PUT',
+				json: {
+					singular: labelSingular.trim(),
+					plural: labelPlural.trim()
+				}
+			});
+			labels = res.categoryLabels;
+			labelSingular = res.categoryLabels.singular;
+			labelPlural = res.categoryLabels.plural;
+			labelsSaved = true;
+			setTimeout(() => (labelsSaved = false), 2000);
+			await invalidateAll();
+		} catch (err) {
+			labelsError = err instanceof Error ? err.message : 'Could not save labels';
+		} finally {
+			savingLabels = false;
+		}
+	}
+
 	async function load() {
 		errorMsg = '';
 		try {
-			const res = await api<{ categories: LabCategory[] }>('/api/lab/categories');
+			const res = await api<{ categories: LabCategory[]; categoryLabels?: TaxonomyLabels }>(
+				'/api/lab/categories'
+			);
 			categories = res.categories;
+			if (res.categoryLabels) {
+				labels = res.categoryLabels;
+			}
 		} catch (e) {
-			errorMsg = e instanceof Error ? e.message : 'Failed to load categories';
+			errorMsg = e instanceof Error ? e.message : `Failed to load ${labels.plural.toLowerCase()}`;
 		}
 	}
 
@@ -104,7 +148,8 @@
 			pendingDelete = null;
 			await load();
 		} catch (err) {
-			errorMsg = err instanceof Error ? err.message : 'Could not delete category';
+			errorMsg =
+				err instanceof Error ? err.message : `Could not delete ${labels.singular.toLowerCase()}`;
 			pendingDelete = null;
 		} finally {
 			busy = false;
@@ -117,16 +162,64 @@
 	<div class="mb-6 flex items-center justify-between gap-4">
 		<div>
 			<p class="font-mono text-xs uppercase tracking-wider text-accent">noruj.com</p>
-			<h1 class="text-2xl font-bold tracking-tight">Lab Categories</h1>
+			<h1 class="text-2xl font-bold tracking-tight">Lab {labels.plural}</h1>
 		</div>
 		<button
 			type="button"
 			class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 text-sm font-semibold text-white hover:opacity-90"
 			onclick={openNew}
 		>
-			<Plus size={15} /> Add category
+			<Plus size={15} /> Add {labels.singular.toLowerCase()}
 		</button>
 	</div>
+
+	<form
+		class="mb-6 flex flex-wrap items-end gap-3 rounded-xl border border-border bg-surface-alt/50 p-4"
+		onsubmit={saveLabels}
+	>
+		<div class="min-w-[140px] flex-1 space-y-1">
+			<label for="taxonomy-singular" class="text-xs font-medium text-muted">Display name (singular)</label>
+			<input
+				id="taxonomy-singular"
+				type="text"
+				required
+				maxlength="32"
+				bind:value={labelSingular}
+				placeholder="e.g. Domain"
+				class="w-full rounded-lg border border-border bg-surface px-3 py-1.5 text-sm text-text"
+			/>
+		</div>
+		<div class="min-w-[140px] flex-1 space-y-1">
+			<label for="taxonomy-plural" class="text-xs font-medium text-muted">Display name (plural)</label>
+			<input
+				id="taxonomy-plural"
+				type="text"
+				required
+				maxlength="32"
+				bind:value={labelPlural}
+				placeholder="e.g. Domains"
+				class="w-full rounded-lg border border-border bg-surface px-3 py-1.5 text-sm text-text"
+			/>
+		</div>
+		<button
+			type="submit"
+			disabled={savingLabels || (!labelsDirty && !labelsError)}
+			class="inline-flex h-[34px] cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-surface px-3.5 text-sm font-medium text-text hover:bg-surface-alt disabled:cursor-not-allowed disabled:opacity-50"
+		>
+			{#if labelsSaved}
+				<Check size={14} class="text-emerald-600" /> Saved
+			{:else}
+				{savingLabels ? 'Saving…' : 'Update label'}
+			{/if}
+		</button>
+		{#if labelsError}
+			<p role="alert" class="w-full text-xs text-red-700 dark:text-red-400">{labelsError}</p>
+		{:else}
+			<p class="w-full text-xs text-muted">
+				Shown across Flow and noruj.com (for example, rename “Categories” to “Domains”).
+			</p>
+		{/if}
+	</form>
 
 	{#if errorMsg && !sheetOpen}
 		<p role="alert" class="mb-4 rounded-lg bg-red-600/10 px-4 py-3 text-sm text-red-700 dark:text-red-400">
@@ -162,22 +255,30 @@
 					<button
 						type="button"
 						disabled={(cat.postCount ?? 0) > 0}
-						title={(cat.postCount ?? 0) > 0 ? 'Reassign posts before deleting' : 'Delete category'}
+						title={(cat.postCount ?? 0) > 0
+							? 'Reassign posts before deleting'
+							: `Delete ${labels.singular.toLowerCase()}`}
 						class="cursor-pointer rounded-lg border border-border p-1.5 text-muted hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-40"
-						aria-label="Delete category"
+						aria-label="Delete {labels.singular.toLowerCase()}"
 						onclick={() => (pendingDelete = cat)}
 					>
 						<Trash2 size={13} />
 					</button>
 				</div>
 			</div>
+		{:else}
+			<p class="rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted">
+				No {labels.plural.toLowerCase()} yet. Click “Add {labels.singular.toLowerCase()}” to create one.
+			</p>
 		{/each}
 	</div>
 </div>
 
-<Sheet bind:open={sheetOpen} side="right" widthClass="w-[min(92vw,420px)]" ariaLabel="Category editor">
+<Sheet bind:open={sheetOpen} side="right" widthClass="w-[min(92vw,420px)]" ariaLabel="{labels.singular} editor">
 	<div class="flex items-center justify-between border-b border-border px-5 py-4">
-		<h2 class="text-base font-semibold">{editId ? `Edit “${editId}”` : 'New category'}</h2>
+		<h2 class="text-base font-semibold">
+			{editId ? `Edit “${editId}”` : `New ${labels.singular.toLowerCase()}`}
+		</h2>
 		<button
 			type="button"
 			class="cursor-pointer rounded-lg p-1.5 text-muted hover:bg-surface-alt"
@@ -230,7 +331,7 @@
 		<div class="grid grid-cols-2 gap-3">
 			<div class="space-y-1">
 				<label for="cat-icon" class="text-xs font-medium text-muted">Icon</label>
-				<Select id="cat-icon" bind:value={catIcon} options={ICON_OPTIONS} ariaLabel="Category icon" />
+				<Select id="cat-icon" bind:value={catIcon} options={ICON_OPTIONS} ariaLabel="{labels.singular} icon" />
 			</div>
 			<div class="space-y-1">
 				<label for="cat-order" class="text-xs font-medium text-muted">Order</label>
@@ -269,7 +370,7 @@
 
 <ConfirmDialog
 	open={Boolean(pendingDelete)}
-	title="Delete category?"
+	title="Delete {labels.singular.toLowerCase()}?"
 	message={pendingDelete ? `Remove “${pendingDelete.label}” from Noruj Lab?` : ''}
 	confirmLabel="Delete"
 	danger

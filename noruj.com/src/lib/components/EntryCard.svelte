@@ -28,7 +28,7 @@
 		</div>
 	{/if}
 	<div class="card-meta">
-		<span>{categoryLabel ?? (entry.category === "ai" ? "AI" : entry.category)}</span>
+		<span>{categoryLabel ?? entry.category}</span>
 		<span class="tabular">{dateLabel}</span>
 	</div>
 	<h3 class="card-clamp-2">{entry.title}</h3>

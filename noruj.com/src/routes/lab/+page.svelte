@@ -29,4 +29,9 @@
 	description="Builds, experiments and field notes from Noor’s workbench."
 	{schema}
 />
-<LabFeed entries={data.entries} categories={data.categories} category={data.category} />
+<LabFeed
+	entries={data.entries}
+	categories={data.categories}
+	category={data.category}
+	categoryLabels={data.categoryLabels}
+/>

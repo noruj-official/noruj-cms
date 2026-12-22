@@ -1,14 +1,19 @@
 <script lang="ts">
 	import { Globe, Image as ImageIcon, Inbox, Layers, Tag } from '@lucide/svelte';
 	import { page } from '$app/state';
+	import { DEFAULT_TAXONOMY_LABELS } from '#lib/noruj-lab.js';
 
-	const TABS = [
+	const categoriesLabel = $derived(
+		(page.data.categoryLabels?.plural as string | undefined) ?? DEFAULT_TAXONOMY_LABELS.plural
+	);
+
+	const TABS = $derived([
 		{ href: '/site', label: 'Routes', icon: Layers, testId: 'site-tab-routes' },
 		{ href: '/lab', label: 'Content', icon: Globe, testId: 'site-tab-content' },
-		{ href: '/categories', label: 'Categories', icon: Tag, testId: 'site-tab-categories' },
+		{ href: '/categories', label: categoriesLabel, icon: Tag, testId: 'site-tab-categories' },
 		{ href: '/media', label: 'Media', icon: ImageIcon, testId: 'site-tab-media' },
 		{ href: '/inbox', label: 'Inbox', icon: Inbox, testId: 'site-tab-inbox' }
-	] as const;
+	]);
 
 	const path = $derived(page.url.pathname);
 </script>

@@ -10,11 +10,11 @@ export const load: PageServerLoad = async ({ params, url, setHeaders, parent }) 
 
 	const rawCat = url.searchParams.get("category");
 	const parsedCat = rawCat ? labCategorySchema.safeParse(rawCat).data : undefined;
-	const { entries, categories } = await fetchFlowLabFeed({ route: route.id });
+	const { entries, categories, categoryLabels } = await fetchFlowLabFeed({ route: route.id });
 	const category = parsedCat && categories.some((c) => c.id === parsedCat) ? parsedCat : undefined;
 
 	setHeaders({
 		"cache-control": "public, max-age=0, s-maxage=300, stale-while-revalidate=3600",
 	});
-	return { route, entries, category, categories };
+	return { route, entries, category, categories, categoryLabels };
 };

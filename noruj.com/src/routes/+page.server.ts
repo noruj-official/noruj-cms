@@ -4,7 +4,7 @@ import { getYouTubeCatalog } from "#lib/server/youtube";
 import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ setHeaders }) => {
-	const { entries: latest, categories } = await fetchFlowLabFeed({ limit: 6 });
+	const { entries: latest, categories, categoryLabels } = await fetchFlowLabFeed({ limit: 6 });
 
 	const videos = getYouTubeCatalog(cfEnv as object)
 		.then((yt) => yt.videos.slice(0, 3))
@@ -17,6 +17,7 @@ export const load: PageServerLoad = async ({ setHeaders }) => {
 	return {
 		latest,
 		categories,
+		categoryLabels,
 		videos,
 	};
 };

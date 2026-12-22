@@ -1,13 +1,15 @@
 import { json } from '@sveltejs/kit';
 import { env } from 'cloudflare:workers';
 import { listLabCategories, listSiteRoutes } from '#lib/server/noruj-lab.js';
+import { getPublicTaxonomyLabels } from '#lib/server/site-settings.js';
 import { getPublicSiteTheme } from '#lib/server/site-theme.js';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ setHeaders }) => {
-	const [routes, categories, theme] = await Promise.all([
+	const [routes, categories, categoryLabels, theme] = await Promise.all([
 		listSiteRoutes(env.DB, { publishedOnly: true }),
 		listLabCategories(env.DB, { publishedOnly: true }),
+		getPublicTaxonomyLabels(env.DB),
 		getPublicSiteTheme(env.DB)
 	]);
 
@@ -20,6 +22,7 @@ export const GET: RequestHandler = async ({ setHeaders }) => {
 		routes,
 		navRoutes: routes.filter((r) => r.visibleInNav),
 		categories,
+		categoryLabels,
 		theme: { accent: theme.accent, defaultMode: theme.defaultMode }
 	});
 };
