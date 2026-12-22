@@ -39,6 +39,49 @@ type LabEntryRow = {
 	published_at: number | null;
 };
 
+type LabEntrySummaryRow = {
+	id: string;
+	source_page_id: string | null;
+	source_row_id: string | null;
+	route_id: string;
+	route_slug?: string | null;
+	slug: string;
+	category: string;
+	title: string;
+	summary: string;
+	cost_inr: number;
+	cover_url: string;
+	status: 'draft' | 'published';
+	featured: number;
+	created_at: number;
+	updated_at: number;
+	published_at: number | null;
+};
+
+type LabSitemapRow = {
+	slug: string;
+	route_id: string;
+	route_slug: string | null;
+	title: string;
+	summary: string;
+	category: string;
+	cover_url: string;
+	updated_at: number;
+	published_at: number | null;
+};
+
+export interface LabSitemapEntry {
+	slug: string;
+	routeId: string;
+	routeSlug: string;
+	title: string;
+	summary: string;
+	category: string;
+	coverUrl: string;
+	updatedAt: number;
+	publishedAt: number | null;
+}
+
 type SiteRouteRow = {
 	id: string;
 	slug: string;
@@ -119,11 +162,44 @@ function toSiteRouteView(row: SiteRouteRow): SiteRouteView {
 	};
 }
 
-export async function listSiteRoutes(db: D1Database): Promise<SiteRouteView[]> {
+function toLabEntrySummaryView(row: LabEntrySummaryRow): LabEntryView {
+	return {
+		id: row.id,
+		sourcePageId: row.source_page_id,
+		sourceRowId: row.source_row_id ?? null,
+		routeId: row.route_id ?? 'lab',
+		routeSlug: row.route_slug ?? undefined,
+		slug: row.slug,
+		category: row.category,
+		title: row.title,
+		summary: row.summary,
+		problem: '',
+		components: [],
+		costInr: row.cost_inr,
+		youtubeUrl: '',
+		repoUrl: '',
+		coverUrl: row.cover_url,
+		bodyMd: '',
+		results: '',
+		status: row.status,
+		featured: Boolean(row.featured),
+		createdAt: row.created_at,
+		updatedAt: row.updated_at,
+		publishedAt: row.published_at
+	};
+}
+
+export async function listSiteRoutes(
+	db: D1Database,
+	opts: { publishedOnly?: boolean } = {}
+): Promise<SiteRouteView[]> {
+	const countWhere = opts.publishedOnly
+		? `e.route_id = r.id AND e.status = 'published'`
+		: `e.route_id = r.id`;
 	const { results } = await db
 		.prepare(
 			`SELECT r.id, r.slug, r.label, r.description, r.kind, r.icon, r.sort_order, r.visible_in_nav,
-			        (SELECT COUNT(*) FROM lab_entries e WHERE e.route_id = r.id) AS post_count
+			        (SELECT COUNT(*) FROM lab_entries e WHERE ${countWhere}) AS post_count
 			   FROM site_routes r
 			  ORDER BY r.sort_order ASC, r.label ASC`
 		)
@@ -214,11 +290,17 @@ export async function deleteSiteRoute(db: D1Database, id: string): Promise<void>
 	await db.prepare(`DELETE FROM site_routes WHERE id = ?`).bind(id).run();
 }
 
-export async function listLabCategories(db: D1Database): Promise<LabCategory[]> {
+export async function listLabCategories(
+	db: D1Database,
+	opts: { publishedOnly?: boolean } = {}
+): Promise<LabCategory[]> {
+	const countWhere = opts.publishedOnly
+		? `e.category = c.id AND e.status = 'published'`
+		: `e.category = c.id`;
 	const { results } = await db
 		.prepare(
 			`SELECT c.id, c.label, c.short, c.icon, c.sort_order,
-			        (SELECT COUNT(*) FROM lab_entries e WHERE e.category = c.id) AS post_count
+			        (SELECT COUNT(*) FROM lab_entries e WHERE ${countWhere}) AS post_count
 			   FROM categories c
 			  ORDER BY c.sort_order ASC, c.label ASC`
 		)
@@ -276,9 +358,10 @@ export async function listLabEntries(db: D1Database): Promise<LabEntryView[]> {
 
 export async function listPublishedLabEntries(
 	db: D1Database,
-	opts: { category?: string; route?: string; limit?: number } = {}
+	opts: { category?: string; route?: string; limit?: number; offset?: number } = {}
 ): Promise<LabEntryView[]> {
-	const limit = Math.min(Math.max(opts.limit ?? 100, 1), 200);
+	const limit = Math.min(Math.max(Math.trunc(opts.limit ?? 100), 1), 500);
+	const offset = Math.max(Math.trunc(opts.offset ?? 0), 0);
 	const conditions: string[] = [`e.status = 'published'`];
 	const params: unknown[] = [];
 
@@ -290,20 +373,46 @@ export async function listPublishedLabEntries(
 		conditions.push(`(r.slug = ? OR e.route_id = ?)`);
 		params.push(opts.route, opts.route);
 	}
-	params.push(limit);
+	params.push(limit, offset);
 
 	const { results } = await db
 		.prepare(
-			`SELECT e.*, r.slug AS route_slug
+			`SELECT e.id, e.source_page_id, e.source_row_id, e.route_id, r.slug AS route_slug,
+			        e.slug, e.category, e.title, e.summary, e.cost_inr, e.cover_url,
+			        e.status, e.featured, e.created_at, e.updated_at, e.published_at
 			   FROM lab_entries e
 			   LEFT JOIN site_routes r ON r.id = e.route_id
 			  WHERE ${conditions.join(' AND ')}
 			  ORDER BY e.featured DESC, e.published_at DESC
-			  LIMIT ?`
+			  LIMIT ? OFFSET ?`
 		)
 		.bind(...params)
-		.all<LabEntryRow>();
-	return results.map(toLabEntryView);
+		.all<LabEntrySummaryRow>();
+	return results.map(toLabEntrySummaryView);
+}
+
+export async function listPublishedSitemapEntries(db: D1Database): Promise<LabSitemapEntry[]> {
+	const { results } = await db
+		.prepare(
+			`SELECT e.slug, e.route_id, r.slug AS route_slug, e.title, e.summary,
+			        e.category, e.cover_url, e.updated_at, e.published_at
+			   FROM lab_entries e
+			   LEFT JOIN site_routes r ON r.id = e.route_id
+			  WHERE e.status = 'published'
+			  ORDER BY e.updated_at DESC`
+		)
+		.all<LabSitemapRow>();
+	return results.map((row) => ({
+		slug: row.slug,
+		routeId: row.route_id ?? 'lab',
+		routeSlug: row.route_slug || row.route_id || 'lab',
+		title: row.title,
+		summary: row.summary,
+		category: row.category,
+		coverUrl: row.cover_url,
+		updatedAt: row.updated_at,
+		publishedAt: row.published_at
+	}));
 }
 
 export async function getPublishedLabEntryBySlug(

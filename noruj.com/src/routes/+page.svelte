@@ -16,13 +16,30 @@
 		Object.fromEntries(categories.map((c) => [c.id, c.short])),
 	);
 
-	const schema = {
-		"@context": "https://schema.org",
-		"@type": "WebSite",
-		name: SITE.name,
-		url: SITE.url,
-		description: SITE.description,
-	};
+	const schema = [
+		{
+			"@context": "https://schema.org",
+			"@type": "WebSite",
+			name: SITE.name,
+			url: SITE.url,
+			description: SITE.description,
+			inLanguage: "en-IN",
+			publisher: {
+				"@type": "Person",
+				name: SITE.author,
+				url: `${SITE.url}/about`,
+			},
+		},
+		{
+			"@context": "https://schema.org",
+			"@type": "Person",
+			name: SITE.author,
+			url: `${SITE.url}/about`,
+			image: `${SITE.url}/images/noor-portrait.webp`,
+			jobTitle: "Technical Support Engineer",
+			sameAs: [SOCIAL.github, SOCIAL.linkedin, SOCIAL.youtube],
+		},
+	];
 </script>
 
 <Seo {schema} />

@@ -5,8 +5,8 @@ import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ setHeaders }) => {
 	const [routes, categories] = await Promise.all([
-		listSiteRoutes(env.DB),
-		listLabCategories(env.DB)
+		listSiteRoutes(env.DB, { publishedOnly: true }),
+		listLabCategories(env.DB, { publishedOnly: true })
 	]);
 
 	setHeaders({

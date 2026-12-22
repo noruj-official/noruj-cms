@@ -66,10 +66,15 @@
 	const schema = {
 		"@context": "https://schema.org",
 		"@type": "AboutPage",
+		name: `About ${SITE.author}`,
+		description:
+			"Meet Shaik Noor - from chip-level electronics repair to enterprise systems, robotics, AI experiments, and Noruj Tech Lab.",
+		url: `${SITE.url}/about`,
 		mainEntity: {
 			"@type": "Person",
 			name: SITE.author,
-			url: SITE.url,
+			url: `${SITE.url}/about`,
+			image: `${SITE.url}/images/noor-portrait.webp`,
 			jobTitle: "Technical Support Engineer",
 			sameAs: [SOCIAL.github, SOCIAL.linkedin, SOCIAL.youtube],
 		},

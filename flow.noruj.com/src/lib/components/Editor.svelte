@@ -8,7 +8,39 @@
 	import StarterKit from '@tiptap/starter-kit';
 	import { onMount, untrack } from 'svelte';
 	import { fly } from 'svelte/transition';
-	import { Sparkles } from '@lucide/svelte';
+	import { Separator, Toolbar } from 'bits-ui';
+	import {
+		AlignCenter,
+		AlignLeft,
+		AlignRight,
+		Bold,
+		Bug,
+		Check,
+		ChevronRight,
+		Code,
+		Copy,
+		Heading1,
+		Heading2,
+		Heading3,
+		ImagePlus,
+		Italic,
+		Lightbulb,
+		Link2,
+		List,
+		ListOrdered,
+		ListTodo,
+		Minus,
+		Quote,
+		Redo2,
+		Search,
+		Sparkles,
+		SquareCode,
+		Strikethrough,
+		Table as TableIcon,
+		Trash2,
+		Underline,
+		Undo2
+	} from '@lucide/svelte';
 	import { page } from '$app/state';
 	import { api, uploadImage } from '#lib/api.js';
 	import type { Page } from '#lib/schemas.js';
@@ -69,8 +101,16 @@
 	// Which toolbar popover is open, and whether keyboard focus is somewhere inside the editor component.
 	let popover = $state<'link' | 'color' | 'highlight' | 'ai' | null>(null);
 	let inside = $state(false);
+	type AiChatMessage = {
+		id: number;
+		role: 'user' | 'assistant';
+		text: string;
+		sources?: { id: string; title: string }[];
+	};
 	let aiPrompt = $state('');
-	let aiReply = $state<string | null>(null);
+	let aiMessages = $state<AiChatMessage[]>([]);
+	let aiMsgSeq = 1;
+	let aiCopiedId = $state<number | null>(null);
 	let aiError = $state<string | null>(null);
 	let aiBusy = $state(false);
 
@@ -79,16 +119,21 @@
 		if (!prompt || !editor || aiBusy) return;
 		aiBusy = true;
 		aiError = null;
-		aiReply = null;
+		const userMsg: AiChatMessage = { id: aiMsgSeq++, role: 'user', text: prompt };
+		aiMessages = [...aiMessages, userMsg];
+		aiPrompt = '';
 		try {
 			const { from, to } = editor.state.selection;
 			const selected = from !== to ? editor.state.doc.textBetween(from, to, '\n') : '';
 			const context = (selected || editor.getText()).slice(0, 12_000);
-			const res = await api<{ reply: string }>('/api/ai/chat', {
+			const res = await api<{ reply: string; sources?: { id: string; title: string }[] }>('/api/ai/chat', {
 				method: 'POST',
 				json: { prompt, context }
 			});
-			aiReply = res.reply;
+			aiMessages = [
+				...aiMessages,
+				{ id: aiMsgSeq++, role: 'assistant', text: res.reply, sources: res.sources }
+			];
 		} catch (e) {
 			aiError = e instanceof Error ? e.message : 'AI request failed';
 		} finally {
@@ -96,18 +141,28 @@
 		}
 	}
 
-	function insertAiReply() {
-		if (!editor || !aiReply) return;
+	function insertAiReply(text: string) {
+		if (!editor || !text) return;
 		// Never insert the reply as a string: Tiptap would parse it as HTML (see ai-insert.ts).
-		const content = aiReplyContent(aiReply);
+		const content = aiReplyContent(text);
 		if (!content) {
 			aiError = 'The reply had nothing to insert.';
 			return;
 		}
 		editor.chain().focus().insertContent(content).run();
-		aiReply = null;
-		aiPrompt = '';
 		popover = null;
+	}
+
+	async function copyAiReply(msg: AiChatMessage) {
+		try {
+			await navigator.clipboard.writeText(msg.text);
+			aiCopiedId = msg.id;
+			setTimeout(() => {
+				if (aiCopiedId === msg.id) aiCopiedId = null;
+			}, 1500);
+		} catch {
+			/* clipboard unavailable */
+		}
 	}
 
 	const active = (name: string, attrs?: Record<string, unknown>) => {
@@ -428,11 +483,72 @@
 		};
 	});
 
-	const btn = 'rounded px-2 py-1 text-sm hover:bg-neutral-200 dark:hover:bg-neutral-800';
-	const on = 'bg-neutral-200 dark:bg-neutral-800 font-semibold';
-	const sep = 'mx-1 h-5 w-px bg-neutral-300 dark:bg-neutral-700';
-	const ALIGN_LINES: Record<TextAlign, string> = { left: 'M2 3h12M2 7h8M2 11h12M2 15h8', center: 'M2 3h12M4 7h8M2 11h12M4 15h8', right: 'M2 3h12M6 7h8M2 11h12M6 15h8' };
-	const bar = 'rounded px-2 py-1 text-sm hover:bg-neutral-100 dark:hover:bg-neutral-800';
+	// Controlled function bindings for Bits UI Toolbar.Group (syncs directly with Tiptap transactions).
+	function getHeadingValue(): string {
+		if (active('heading', { level: 1 })) return 'h1';
+		if (active('heading', { level: 2 })) return 'h2';
+		if (active('heading', { level: 3 })) return 'h3';
+		return '';
+	}
+	function setHeadingValue(next: string) {
+		if (!editor) return;
+		const current = getHeadingValue();
+		const target = next || current;
+		const level = target === 'h1' ? 1 : target === 'h2' ? 2 : target === 'h3' ? 3 : null;
+		if (level) editor.chain().focus().toggleHeading({ level }).run();
+	}
+
+	const MARK_KEYS = ['bold', 'italic', 'underline', 'strike', 'code'] as const;
+	type MarkKey = (typeof MARK_KEYS)[number];
+	function getMarksValue(): string[] {
+		return MARK_KEYS.filter((k) => active(k));
+	}
+	function setMarksValue(next: string[]) {
+		if (!editor) return;
+		const prev = new Set(getMarksValue());
+		const curr = new Set(next);
+		const changed = MARK_KEYS.find((k) => prev.has(k) !== curr.has(k)) as MarkKey | undefined;
+		if (!changed) return;
+		const chain = editor.chain().focus();
+		if (changed === 'bold') chain.toggleBold().run();
+		else if (changed === 'italic') chain.toggleItalic().run();
+		else if (changed === 'underline') chain.toggleUnderline().run();
+		else if (changed === 'strike') chain.toggleStrike().run();
+		else if (changed === 'code') chain.toggleCode().run();
+	}
+
+	function getAlignValue(): string {
+		return align;
+	}
+	function setAlignValue(next: string) {
+		if (!editor) return;
+		editor.chain().focus().setTextAlign((next || 'left') as TextAlign).run();
+	}
+
+	const BLOCK_KEYS = ['bulletList', 'orderedList', 'taskList', 'blockquote', 'codeBlock'] as const;
+	type BlockKey = (typeof BLOCK_KEYS)[number];
+	function getBlockValue(): string {
+		return BLOCK_KEYS.find((k) => active(k)) ?? '';
+	}
+	function setBlockValue(next: string) {
+		if (!editor) return;
+		const target = (next || getBlockValue()) as BlockKey | '';
+		if (!target) return;
+		const chain = editor.chain().focus();
+		if (target === 'bulletList') chain.toggleBulletList().run();
+		else if (target === 'orderedList') chain.toggleOrderedList().run();
+		else if (target === 'taskList') chain.toggleTaskList().run();
+		else if (target === 'blockquote') chain.toggleBlockquote().run();
+		else if (target === 'codeBlock') chain.toggleCodeBlock().run();
+	}
+
+	const tbItem = 'inline-flex size-8 cursor-pointer items-center justify-center rounded-[9px] bg-transparent text-muted transition-all hover:bg-surface hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none active:scale-[0.98] data-[state=on]:bg-surface data-[state=on]:text-text data-[state=on]:shadow-xs';
+	const tbTextItem = 'inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[9px] bg-transparent px-2 text-xs font-medium text-muted transition-all hover:bg-surface hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none active:scale-[0.98] data-[state=on]:bg-surface data-[state=on]:text-text data-[state=on]:shadow-xs';
+	const tbBtnOn = 'bg-surface text-text shadow-xs hover:bg-surface';
+	const tbSep = 'mx-1 h-5 w-px shrink-0 bg-border';
+	const on = 'bg-accent-soft text-accent font-semibold hover:bg-accent-soft';
+	const sep = 'mx-1 h-4 w-px bg-border';
+	const bar = 'cursor-pointer rounded-md px-2 py-1 text-xs font-medium text-text transition-colors hover:bg-surface-alt focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none';
 </script>
 
 <svelte:window
@@ -450,47 +566,231 @@
 	}}
 >
 	<div bind:this={toolbarWrap} class="relative mb-3">
-		<div class="flex flex-wrap items-center gap-0.5 rounded-lg border border-neutral-200 bg-neutral-50 p-1 dark:border-neutral-800 dark:bg-neutral-900" role="toolbar" aria-label="Formatting" data-testid="toolbar">
-			<button type="button" class="{btn} {active('heading', { level: 1 }) ? on : ''}" title="Heading 1" aria-pressed={active('heading', { level: 1 })} onclick={() => editor?.chain().focus().toggleHeading({ level: 1 }).run()}>H1</button>
-			<button type="button" class="{btn} {active('heading', { level: 2 }) ? on : ''}" title="Heading 2" aria-pressed={active('heading', { level: 2 })} onclick={() => editor?.chain().focus().toggleHeading({ level: 2 }).run()}>H2</button>
-			<button type="button" class="{btn} {active('heading', { level: 3 }) ? on : ''}" title="Heading 3" aria-pressed={active('heading', { level: 3 })} onclick={() => editor?.chain().focus().toggleHeading({ level: 3 }).run()}>H3</button>
-			<span class={sep}></span>
-			<button type="button" class="{btn} font-bold {active('bold') ? on : ''}" title="Bold" aria-pressed={active('bold')} onclick={() => editor?.chain().focus().toggleBold().run()}>B</button>
-			<button type="button" class="{btn} italic {active('italic') ? on : ''}" title="Italic" aria-pressed={active('italic')} onclick={() => editor?.chain().focus().toggleItalic().run()}>I</button>
-			<button type="button" class="{btn} underline {active('underline') ? on : ''}" title="Underline" aria-pressed={active('underline')} onclick={() => editor?.chain().focus().toggleUnderline().run()} data-testid="tb-underline">U</button>
-			<button type="button" class="{btn} line-through {active('strike') ? on : ''}" title="Strikethrough" aria-pressed={active('strike')} onclick={() => editor?.chain().focus().toggleStrike().run()}>S</button>
-			<button type="button" class="{btn} font-mono {active('code') ? on : ''}" title="Inline code" aria-pressed={active('code')} onclick={() => editor?.chain().focus().toggleCode().run()}>&lt;/&gt;</button>
-			<button type="button" class="{btn} {active('link') ? on : ''}" title="Link" aria-pressed={active('link')} aria-haspopup="dialog" aria-expanded={popover === 'link'} onclick={() => togglePopover('link')} data-testid="tb-link">Link</button>
-			<button type="button" class="{btn} {active('highlight') ? on : ''}" title="Highlight" aria-label="Highlight" aria-pressed={active('highlight')} aria-haspopup="true" aria-expanded={popover === 'highlight'} onclick={() => togglePopover('highlight')} data-testid="tb-highlight"><mark data-highlight={attr('highlight', 'color') ?? 'yellow'} class="rounded px-1">A</mark></button>
-			<button type="button" class="{btn} {active('textColor') ? on : ''}" title="Text colour" aria-label="Text colour" aria-pressed={active('textColor')} aria-haspopup="true" aria-expanded={popover === 'color'} onclick={() => togglePopover('color')} data-testid="tb-color"><span class="font-bold" data-text-color={attr('textColor', 'color') ?? 'red'}>A</span></button>
-			<span class={sep}></span>
-			{#each ['left', 'center', 'right'] as const as a (a)}
-				<button type="button" class="{btn} {align === a ? on : ''}" title="Align {a}" aria-label="Align {a}" aria-pressed={align === a} onclick={() => editor?.chain().focus().setTextAlign(a).run()} data-testid="tb-align-{a}">
-					<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d={ALIGN_LINES[a]} /></svg>
-				</button>
-			{/each}
-			<span class={sep}></span>
-			<button type="button" class="{btn} {active('bulletList') ? on : ''}" title="Bullet list" aria-pressed={active('bulletList')} onclick={() => editor?.chain().focus().toggleBulletList().run()}>• List</button>
-			<button type="button" class="{btn} {active('orderedList') ? on : ''}" title="Numbered list" aria-pressed={active('orderedList')} onclick={() => editor?.chain().focus().toggleOrderedList().run()}>1. List</button>
-			<button type="button" class="{btn} {active('taskList') ? on : ''}" title="Checklist" aria-pressed={active('taskList')} onclick={() => editor?.chain().focus().toggleTaskList().run()} data-testid="tb-task">☑ Tasks</button>
-			<button type="button" class="{btn} {active('blockquote') ? on : ''}" title="Quote" aria-pressed={active('blockquote')} onclick={() => editor?.chain().focus().toggleBlockquote().run()}>❝</button>
-			<button type="button" class="{btn} font-mono {active('codeBlock') ? on : ''}" title="Code block" aria-pressed={active('codeBlock')} onclick={() => editor?.chain().focus().toggleCodeBlock().run()}>{'{ }'}</button>
-			<button type="button" class={btn} title="Divider" onclick={() => editor?.chain().focus().setHorizontalRule().run()}>―</button>
-			<span class={sep}></span>
-			<button type="button" class={btn} title="Insert table" onclick={() => editor?.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()} data-testid="tb-table">▦ Table</button>
-			<button type="button" class="{btn} {active('callout') ? on : ''}" title="Callout" aria-pressed={active('callout')} onclick={() => editor?.chain().focus().setCallout().run()} data-testid="tb-callout">💡 Callout</button>
-			<button type="button" class="{btn} {active('details') ? on : ''}" title="Toggle" aria-pressed={active('details')} onclick={insertToggle} data-testid="tb-toggle">▸ Toggle</button>
-			<span class={sep}></span>
-			<button type="button" class={btn} title="Insert image" onclick={() => fileInput.click()} data-testid="tb-image">🖼 Image</button>
-			<span class={sep}></span>
-			<button type="button" class="{btn} {findOpen ? on : ''}" title="Find and replace (Ctrl+H)" aria-expanded={findOpen} onclick={() => (findOpen ? closeFind() : openFind())} data-testid="tb-find">🔍 Find</button>
-			<button type="button" class={btn} title="Undo" onclick={() => editor?.chain().focus().undo().run()}>↶</button>
-			<button type="button" class={btn} title="Redo" onclick={() => editor?.chain().focus().redo().run()}>↷</button>
-			<span class={sep}></span>
-			<button type="button" class="{btn} {popover === 'ai' ? on : ''}" title="Ask AI" aria-haspopup="dialog" aria-expanded={popover === 'ai'} onclick={() => { popover = popover === 'ai' ? null : 'ai'; aiError = null; }} data-testid="tb-ai">✨ Ask AI</button>
+		<Toolbar.Root
+			aria-label="Formatting"
+			data-testid="toolbar"
+			class="flex min-h-11 flex-wrap items-center gap-x-0.5 gap-y-1 rounded-[10px] border border-border bg-surface-alt px-1.5 py-1 shadow-xs"
+		>
+			<Toolbar.Group type="single" bind:value={getHeadingValue, setHeadingValue} class="flex items-center gap-x-0.5" aria-label="Headings">
+				<Toolbar.GroupItem value="h1" title="Heading 1" aria-label="Heading 1" class={tbItem}>
+					<Heading1 class="size-4" aria-hidden="true" />
+				</Toolbar.GroupItem>
+				<Toolbar.GroupItem value="h2" title="Heading 2" aria-label="Heading 2" class={tbItem}>
+					<Heading2 class="size-4" aria-hidden="true" />
+				</Toolbar.GroupItem>
+				<Toolbar.GroupItem value="h3" title="Heading 3" aria-label="Heading 3" class={tbItem}>
+					<Heading3 class="size-4" aria-hidden="true" />
+				</Toolbar.GroupItem>
+			</Toolbar.Group>
+
+			<Separator.Root orientation="vertical" class={tbSep} />
+
+			<Toolbar.Group type="multiple" bind:value={getMarksValue, setMarksValue} class="flex items-center gap-x-0.5" aria-label="Text formatting">
+				<Toolbar.GroupItem value="bold" title="Bold" aria-label="Toggle bold" class={tbItem}>
+					<Bold class="size-4" aria-hidden="true" />
+				</Toolbar.GroupItem>
+				<Toolbar.GroupItem value="italic" title="Italic" aria-label="Toggle italic" class={tbItem}>
+					<Italic class="size-4" aria-hidden="true" />
+				</Toolbar.GroupItem>
+				<Toolbar.GroupItem value="underline" title="Underline" aria-label="Toggle underline" data-testid="tb-underline" class={tbItem}>
+					<Underline class="size-4" aria-hidden="true" />
+				</Toolbar.GroupItem>
+				<Toolbar.GroupItem value="strike" title="Strikethrough" aria-label="Toggle strikethrough" class={tbItem}>
+					<Strikethrough class="size-4" aria-hidden="true" />
+				</Toolbar.GroupItem>
+				<Toolbar.GroupItem value="code" title="Inline code" aria-label="Toggle inline code" class={tbItem}>
+					<Code class="size-4" aria-hidden="true" />
+				</Toolbar.GroupItem>
+			</Toolbar.Group>
+
+			<div class="flex items-center gap-x-0.5">
+				<Toolbar.Button
+					type="button"
+					class={[tbItem, active('link') && tbBtnOn]}
+					title="Link"
+					aria-label="Link"
+					aria-pressed={active('link')}
+					aria-haspopup="dialog"
+					aria-expanded={popover === 'link'}
+					onclick={() => togglePopover('link')}
+					data-testid="tb-link"
+				>
+					<Link2 class="size-4" aria-hidden="true" />
+				</Toolbar.Button>
+				<Toolbar.Button
+					type="button"
+					class={[tbItem, active('highlight') && tbBtnOn]}
+					title="Highlight"
+					aria-label="Highlight"
+					aria-pressed={active('highlight')}
+					aria-haspopup="true"
+					aria-expanded={popover === 'highlight'}
+					onclick={() => togglePopover('highlight')}
+					data-testid="tb-highlight"
+				>
+					<mark data-highlight={attr('highlight', 'color') ?? 'yellow'} class="rounded px-1 text-xs font-semibold">A</mark>
+				</Toolbar.Button>
+				<Toolbar.Button
+					type="button"
+					class={[tbItem, active('textColor') && tbBtnOn]}
+					title="Text colour"
+					aria-label="Text colour"
+					aria-pressed={active('textColor')}
+					aria-haspopup="true"
+					aria-expanded={popover === 'color'}
+					onclick={() => togglePopover('color')}
+					data-testid="tb-color"
+				>
+					<span class="text-xs font-bold" data-text-color={attr('textColor', 'color') ?? 'red'}>A</span>
+				</Toolbar.Button>
+			</div>
+
+			<Separator.Root orientation="vertical" class={tbSep} />
+
+			<Toolbar.Group type="single" bind:value={getAlignValue, setAlignValue} class="flex items-center gap-x-0.5" aria-label="Alignment">
+				<Toolbar.GroupItem value="left" title="Align left" aria-label="Align left" data-testid="tb-align-left" class={tbItem}>
+					<AlignLeft class="size-4" aria-hidden="true" />
+				</Toolbar.GroupItem>
+				<Toolbar.GroupItem value="center" title="Align center" aria-label="Align center" data-testid="tb-align-center" class={tbItem}>
+					<AlignCenter class="size-4" aria-hidden="true" />
+				</Toolbar.GroupItem>
+				<Toolbar.GroupItem value="right" title="Align right" aria-label="Align right" data-testid="tb-align-right" class={tbItem}>
+					<AlignRight class="size-4" aria-hidden="true" />
+				</Toolbar.GroupItem>
+			</Toolbar.Group>
+
+			<Separator.Root orientation="vertical" class={tbSep} />
+
+			<Toolbar.Group type="single" bind:value={getBlockValue, setBlockValue} class="flex items-center gap-x-0.5" aria-label="Blocks">
+				<Toolbar.GroupItem value="bulletList" title="Bullet list" aria-label="Bullet list" class={tbItem}>
+					<List class="size-4" aria-hidden="true" />
+				</Toolbar.GroupItem>
+				<Toolbar.GroupItem value="orderedList" title="Numbered list" aria-label="Numbered list" class={tbItem}>
+					<ListOrdered class="size-4" aria-hidden="true" />
+				</Toolbar.GroupItem>
+				<Toolbar.GroupItem value="taskList" title="Checklist" aria-label="Checklist" data-testid="tb-task" class={tbItem}>
+					<ListTodo class="size-4" aria-hidden="true" />
+				</Toolbar.GroupItem>
+				<Toolbar.GroupItem value="blockquote" title="Quote" aria-label="Quote" class={tbItem}>
+					<Quote class="size-4" aria-hidden="true" />
+				</Toolbar.GroupItem>
+				<Toolbar.GroupItem value="codeBlock" title="Code block" aria-label="Code block" class={tbItem}>
+					<SquareCode class="size-4" aria-hidden="true" />
+				</Toolbar.GroupItem>
+			</Toolbar.Group>
+			<Toolbar.Button
+				type="button"
+				class={tbItem}
+				title="Divider"
+				aria-label="Insert divider"
+				onclick={() => editor?.chain().focus().setHorizontalRule().run()}
+			>
+				<Minus class="size-4" aria-hidden="true" />
+			</Toolbar.Button>
+
+			<Separator.Root orientation="vertical" class={tbSep} />
+
+			<div class="flex items-center gap-x-0.5">
+				<Toolbar.Button
+					type="button"
+					class={tbTextItem}
+					title="Insert table"
+					onclick={() => editor?.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}
+					data-testid="tb-table"
+				>
+					<TableIcon class="size-3.5" aria-hidden="true" />
+					<span>Table</span>
+				</Toolbar.Button>
+				<Toolbar.Button
+					type="button"
+					class={[tbTextItem, active('callout') && tbBtnOn]}
+					title="Callout"
+					aria-pressed={active('callout')}
+					onclick={() => editor?.chain().focus().setCallout().run()}
+					data-testid="tb-callout"
+				>
+					<Lightbulb class="size-3.5" aria-hidden="true" />
+					<span>Callout</span>
+				</Toolbar.Button>
+				<Toolbar.Button
+					type="button"
+					class={[tbTextItem, active('details') && tbBtnOn]}
+					title="Toggle"
+					aria-pressed={active('details')}
+					onclick={insertToggle}
+					data-testid="tb-toggle"
+				>
+					<ChevronRight class="size-3.5" aria-hidden="true" />
+					<span>Toggle</span>
+				</Toolbar.Button>
+				<Toolbar.Button
+					type="button"
+					class={tbTextItem}
+					title="Insert image"
+					onclick={() => fileInput.click()}
+					data-testid="tb-image"
+				>
+					<ImagePlus class="size-3.5" aria-hidden="true" />
+					<span>Image</span>
+				</Toolbar.Button>
+			</div>
+
+			<Separator.Root orientation="vertical" class={tbSep} />
+
+			<div class="flex items-center gap-x-0.5">
+				<Toolbar.Button
+					type="button"
+					class={[tbItem, findOpen && tbBtnOn]}
+					title="Find and replace (Ctrl+H)"
+					aria-label="Find and replace"
+					aria-expanded={findOpen}
+					onclick={() => (findOpen ? closeFind() : openFind())}
+					data-testid="tb-find"
+				>
+					<Search class="size-4" aria-hidden="true" />
+				</Toolbar.Button>
+				<Toolbar.Button
+					type="button"
+					class={tbItem}
+					title="Undo"
+					aria-label="Undo"
+					onclick={() => editor?.chain().focus().undo().run()}
+				>
+					<Undo2 class="size-4" aria-hidden="true" />
+				</Toolbar.Button>
+				<Toolbar.Button
+					type="button"
+					class={tbItem}
+					title="Redo"
+					aria-label="Redo"
+					onclick={() => editor?.chain().focus().redo().run()}
+				>
+					<Redo2 class="size-4" aria-hidden="true" />
+				</Toolbar.Button>
+			</div>
+
+			<Separator.Root orientation="vertical" class={tbSep} />
+
+			<div class="flex items-center">
+				<Toolbar.Button
+					type="button"
+					class={[
+						'inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[9px] px-2.5 text-xs font-medium transition-all focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none active:scale-[0.98]',
+						popover === 'ai' ? 'bg-surface text-accent shadow-xs' : 'bg-accent-soft/60 text-accent hover:bg-surface'
+					]}
+					title="Ask AI assistant"
+					aria-haspopup="dialog"
+					aria-expanded={popover === 'ai'}
+					onclick={() => { popover = popover === 'ai' ? null : 'ai'; aiError = null; }}
+					data-testid="tb-ai"
+				>
+					<Sparkles class="size-4" aria-hidden="true" />
+					<span>Ask AI</span>
+				</Toolbar.Button>
+			</div>
 			<input bind:this={fileInput} type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/avif" class="hidden" data-testid="image-input" onchange={(e) => { void insertImages(imagesOf(e.currentTarget.files)); e.currentTarget.value = ''; }} />
 			<input bind:this={attachmentInput} type="file" class="hidden" data-testid="attachment-input" onchange={(e) => { void insertAttachments(Array.from(e.currentTarget.files ?? [])); e.currentTarget.value = ''; }} />
-		</div>
+		</Toolbar.Root>
 
 		{#if findOpen && editor}
 			<div class="absolute top-full right-0 z-30 mt-1 w-[min(100%,28rem)]">
@@ -514,11 +814,78 @@
 						data-testid="ai-popover"
 						in:fly={{ y: -6, duration: 150 }}
 					>
+						<div class="flex items-center justify-between gap-2">
+							<span class="inline-flex items-center gap-1.5 text-xs font-semibold text-text">
+								<Sparkles class="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+								AI Assistant (Debug &amp; Write)
+							</span>
+							<div class="flex items-center gap-2">
+								{#if aiMessages.length > 0}
+									<button
+										type="button"
+										class="inline-flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-muted hover:bg-surface-alt hover:text-text"
+										onclick={() => { aiMessages = []; aiError = null; }}
+									>
+										<Trash2 class="h-3 w-3" aria-hidden="true" /> Clear
+									</button>
+								{/if}
+								<a href="/settings#ai-title" class="text-[11px] font-medium text-accent hover:underline">Configure</a>
+							</div>
+						</div>
+
+						{#if aiMessages.length > 0}
+							<div class="max-h-60 space-y-2 overflow-y-auto pr-0.5">
+								{#each aiMessages as msg (msg.id)}
+									<div
+										class={msg.role === 'user'
+											? 'ml-6 rounded-lg bg-accent-soft/60 px-2.5 py-1.5 text-xs text-text'
+											: 'rounded-lg border border-border bg-surface-alt p-2.5 text-xs leading-relaxed text-text'}
+										data-testid={msg.role === 'assistant' ? 'ai-reply' : 'ai-user-msg'}
+									>
+										<p class="whitespace-pre-wrap">{msg.text}</p>
+										{#if msg.role === 'assistant'}
+											{#if msg.sources && msg.sources.length > 0}
+												<div class="mt-2 flex flex-wrap items-center gap-1 border-t border-border/60 pt-1.5 text-[10px] text-muted">
+													<span>Sources:</span>
+													{#each msg.sources as src (src.id)}
+														<a href="/p/{src.id}" class="rounded border border-border bg-surface px-1.5 py-0.5 text-text hover:border-accent hover:text-accent">
+															{src.title || 'Untitled'}
+														</a>
+													{/each}
+												</div>
+											{/if}
+											<div class="mt-2 flex justify-end gap-1.5">
+												<button
+													type="button"
+													class="inline-flex cursor-pointer items-center gap-1 rounded-md border border-border bg-surface px-2 py-0.5 text-[11px] text-muted hover:text-text"
+													onclick={() => void copyAiReply(msg)}
+												>
+													{#if aiCopiedId === msg.id}
+														<Check class="h-3 w-3 text-emerald-600" aria-hidden="true" /> Copied
+													{:else}
+														<Copy class="h-3 w-3" aria-hidden="true" /> Copy
+													{/if}
+												</button>
+												<button
+													type="button"
+													class="cursor-pointer rounded-md bg-accent px-2.5 py-0.5 text-[11px] font-medium text-white hover:opacity-90"
+													onclick={() => insertAiReply(msg.text)}
+													data-testid="ai-insert"
+												>
+													Insert
+												</button>
+											</div>
+										{/if}
+									</div>
+								{/each}
+							</div>
+						{/if}
+
 						<form class="flex gap-1.5" onsubmit={(e) => { e.preventDefault(); void askAi(); }}>
 							<input
 								type="text"
 								class="min-w-0 flex-1 rounded-lg border border-border bg-surface-alt/50 px-2.5 py-1.5 text-sm text-text placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/25 focus:outline-none"
-								placeholder="Ask AI to write, summarize, or rewrite..."
+								placeholder="Debug an issue, explain selection, or draft..."
 								bind:value={aiPrompt}
 								maxlength="4000"
 								data-testid="ai-prompt"
@@ -526,7 +893,7 @@
 							<button
 								type="submit"
 								disabled={aiBusy || !aiPrompt.trim()}
-								class="inline-flex items-center gap-1 rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-bg transition hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 focus-visible:ring-offset-surface focus-visible:outline-none disabled:opacity-50"
+								class="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-white transition hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none disabled:opacity-50"
 								data-testid="ai-submit"
 							>
 								<Sparkles class="h-3.5 w-3.5" aria-hidden="true" />
@@ -534,44 +901,30 @@
 							</button>
 						</form>
 						<div class="flex flex-wrap gap-1.5">
-							{#each ['Summarize', 'Improve writing', 'Continue'] as preset (preset)}
+							<button
+								type="button"
+								disabled={aiBusy}
+								class="inline-flex cursor-pointer items-center gap-1 rounded-md border border-border bg-surface px-2 py-1 text-xs text-muted transition hover:bg-surface-alt hover:text-text disabled:opacity-50"
+								onclick={() => void askAi('Debug this issue and propose a clear step-by-step fix.')}
+							>
+								<Bug class="h-3 w-3" aria-hidden="true" /> Debug / Fix
+							</button>
+							{#each ['Explain', 'Summarize', 'Improve writing', 'Continue'] as preset (preset)}
 								<button
 									type="button"
 									disabled={aiBusy}
-									class="rounded-md border border-border bg-surface px-2 py-1 text-xs text-muted transition hover:bg-surface-alt hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none disabled:opacity-50"
-									onclick={() => { aiPrompt = preset; void askAi(preset); }}
+									class="cursor-pointer rounded-md border border-border bg-surface px-2 py-1 text-xs text-muted transition hover:bg-surface-alt hover:text-text disabled:opacity-50"
+									onclick={() => void askAi(preset)}
 								>
 									{preset}
 								</button>
 							{/each}
 						</div>
 						<p class="text-[11px] leading-snug text-muted" data-testid="ai-privacy-notice">
-							Your prompt and current page text (up to 12,000 characters) are sent to your configured AI provider.
+							Uses selected text (or current page, up to 12,000 chars) + workspace RAG when enabled in Settings.
 						</p>
 						{#if aiError}
 							<p class="text-xs text-red-700 dark:text-red-400" role="alert" data-testid="ai-chat-error">{aiError}</p>
-						{/if}
-						{#if aiReply}
-							<div class="rounded-lg border border-border bg-surface-alt p-2.5 text-xs leading-relaxed text-text" data-testid="ai-reply">
-								{aiReply}
-							</div>
-							<div class="flex justify-end gap-2">
-								<button
-									type="button"
-									class="rounded-md px-2.5 py-1 text-xs text-muted transition hover:bg-surface-alt hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
-									onclick={() => (aiReply = null)}
-								>
-									Discard
-								</button>
-								<button
-									type="button"
-									class="rounded-md bg-accent px-3 py-1 text-xs font-medium text-bg transition hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 focus-visible:ring-offset-surface focus-visible:outline-none"
-									onclick={insertAiReply}
-									data-testid="ai-insert"
-								>
-									Insert
-								</button>
-							</div>
 						{/if}
 					</div>
 				{/if}

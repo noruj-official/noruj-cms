@@ -1,11 +1,11 @@
 import { error } from "@sveltejs/kit";
-import { fetchFlowLabFeed, fetchFlowSite } from "#lib/server/flow-api";
+import { fetchFlowLabFeed } from "#lib/server/flow-api";
 import { labCategorySchema } from "#lib/shared/schemas";
 import type { PageServerLoad } from "./$types";
 
-export const load: PageServerLoad = async ({ params, url, setHeaders }) => {
-	const site = await fetchFlowSite();
-	const route = site.routes.find((r) => r.slug === params.section);
+export const load: PageServerLoad = async ({ params, url, setHeaders, parent }) => {
+	const { routes } = await parent();
+	const route = routes.find((r) => r.slug === params.section);
 	if (!route) throw error(404, "Page not found");
 
 	const rawCat = url.searchParams.get("category");

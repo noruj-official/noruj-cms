@@ -2,6 +2,21 @@
 @plugin '@tailwindcss/forms';
 @plugin '@tailwindcss/typography';
 
+/* Make Tailwind's `dark:` utilities follow the app's `data-theme-mode` attribute instead of only the OS preference.
+   - Explicit dark mode: always dark.
+   - Explicit light mode: always light (even when OS is in dark mode).
+   - System mode (no attribute): follow prefers-color-scheme: dark. */
+@custom-variant dark {
+	&:where([data-theme-mode='dark'], [data-theme-mode='dark'] *) {
+		@slot;
+	}
+	@media (prefers-color-scheme: dark) {
+		&:where(:not([data-theme-mode='light'], [data-theme-mode='light'] *)) {
+			@slot;
+		}
+	}
+}
+
 @theme inline {
 	--color-bg: var(--bg);
 	--color-surface: var(--surface);
@@ -228,13 +243,19 @@ img.ProseMirror-separator {
 [data-text-color='blue'] { color: #1e40af; }
 [data-text-color='purple'] { color: #6b21a8; }
 @media (prefers-color-scheme: dark) {
-	[data-text-color='gray'] { color: #9ca3af; }
-	[data-text-color='red'] { color: #fca5a5; }
-	[data-text-color='orange'] { color: #fdba74; }
-	[data-text-color='green'] { color: #86efac; }
-	[data-text-color='blue'] { color: #93c5fd; }
-	[data-text-color='purple'] { color: #d8b4fe; }
+	:root:not([data-theme-mode='light']) [data-text-color='gray'] { color: #9ca3af; }
+	:root:not([data-theme-mode='light']) [data-text-color='red'] { color: #fca5a5; }
+	:root:not([data-theme-mode='light']) [data-text-color='orange'] { color: #fdba74; }
+	:root:not([data-theme-mode='light']) [data-text-color='green'] { color: #86efac; }
+	:root:not([data-theme-mode='light']) [data-text-color='blue'] { color: #93c5fd; }
+	:root:not([data-theme-mode='light']) [data-text-color='purple'] { color: #d8b4fe; }
 }
+:root[data-theme-mode='dark'] [data-text-color='gray'] { color: #9ca3af; }
+:root[data-theme-mode='dark'] [data-text-color='red'] { color: #fca5a5; }
+:root[data-theme-mode='dark'] [data-text-color='orange'] { color: #fdba74; }
+:root[data-theme-mode='dark'] [data-text-color='green'] { color: #86efac; }
+:root[data-theme-mode='dark'] [data-text-color='blue'] { color: #93c5fd; }
+:root[data-theme-mode='dark'] [data-text-color='purple'] { color: #d8b4fe; }
 
 /* Highlights keep the surrounding text colour; only the background changes. */
 mark[data-highlight] { color: inherit; border-radius: 0.2em; padding: 0 0.1em; }
@@ -244,12 +265,17 @@ mark[data-highlight='blue'] { background-color: #bfdbfe; }
 mark[data-highlight='pink'] { background-color: #fbcfe8; }
 mark[data-highlight='purple'] { background-color: #e9d5ff; }
 @media (prefers-color-scheme: dark) {
-	mark[data-highlight='yellow'] { background-color: rgb(234 179 8 / 0.22); }
-	mark[data-highlight='green'] { background-color: rgb(34 197 94 / 0.22); }
-	mark[data-highlight='blue'] { background-color: rgb(59 130 246 / 0.22); }
-	mark[data-highlight='pink'] { background-color: rgb(236 72 153 / 0.22); }
-	mark[data-highlight='purple'] { background-color: rgb(168 85 247 / 0.22); }
+	:root:not([data-theme-mode='light']) mark[data-highlight='yellow'] { background-color: rgb(234 179 8 / 0.22); }
+	:root:not([data-theme-mode='light']) mark[data-highlight='green'] { background-color: rgb(34 197 94 / 0.22); }
+	:root:not([data-theme-mode='light']) mark[data-highlight='blue'] { background-color: rgb(59 130 246 / 0.22); }
+	:root:not([data-theme-mode='light']) mark[data-highlight='pink'] { background-color: rgb(236 72 153 / 0.22); }
+	:root:not([data-theme-mode='light']) mark[data-highlight='purple'] { background-color: rgb(168 85 247 / 0.22); }
 }
+:root[data-theme-mode='dark'] mark[data-highlight='yellow'] { background-color: rgb(234 179 8 / 0.22); }
+:root[data-theme-mode='dark'] mark[data-highlight='green'] { background-color: rgb(34 197 94 / 0.22); }
+:root[data-theme-mode='dark'] mark[data-highlight='blue'] { background-color: rgb(59 130 246 / 0.22); }
+:root[data-theme-mode='dark'] mark[data-highlight='pink'] { background-color: rgb(236 72 153 / 0.22); }
+:root[data-theme-mode='dark'] mark[data-highlight='purple'] { background-color: rgb(168 85 247 / 0.22); }
 
 /* Text alignment (left is the default and stores nothing). */
 .tiptap [data-text-align='center'] { text-align: center; }
@@ -295,10 +321,13 @@ mark[data-highlight='purple'] { background-color: #e9d5ff; }
 .tiptap .callout-content > :first-child { margin-top: 0; }
 .tiptap .callout-content > :last-child { margin-bottom: 0; }
 @media (prefers-color-scheme: dark) {
-	.tiptap .callout { border-color: rgb(255 255 255 / 0.14); background: rgb(255 255 255 / 0.06); }
-	.tiptap .callout-icon:hover { background: rgb(255 255 255 / 0.1); }
-	.tiptap .callout-icon:focus-visible { outline-color: #60a5fa; }
+	:root:not([data-theme-mode='light']) .tiptap .callout { border-color: rgb(255 255 255 / 0.14); background: rgb(255 255 255 / 0.06); }
+	:root:not([data-theme-mode='light']) .tiptap .callout-icon:hover { background: rgb(255 255 255 / 0.1); }
+	:root:not([data-theme-mode='light']) .tiptap .callout-icon:focus-visible { outline-color: #60a5fa; }
 }
+:root[data-theme-mode='dark'] .tiptap .callout { border-color: rgb(255 255 255 / 0.14); background: rgb(255 255 255 / 0.06); }
+:root[data-theme-mode='dark'] .tiptap .callout-icon:hover { background: rgb(255 255 255 / 0.1); }
+:root[data-theme-mode='dark'] .tiptap .callout-icon:focus-visible { outline-color: #60a5fa; }
 
 /* Toggle list (Tiptap details). The first child of the node view is its arrow button. */
 .tiptap [data-type='details'] {
@@ -351,10 +380,13 @@ mark[data-highlight='purple'] { background-color: #e9d5ff; }
 .tiptap [data-type='detailsContent'] > :first-child { margin-top: 0.25rem; }
 .tiptap [data-type='detailsContent'] > :last-child { margin-bottom: 0.25rem; }
 @media (prefers-color-scheme: dark) {
-	.tiptap [data-type='details'] > button:hover { background: rgb(255 255 255 / 0.1); }
-	.tiptap [data-type='details'] > button:focus-visible { outline-color: #60a5fa; }
-	.tiptap [data-type='details'] summary:has(> br:only-child)::before { color: #a3a3a3; }
+	:root:not([data-theme-mode='light']) .tiptap [data-type='details'] > button:hover { background: rgb(255 255 255 / 0.1); }
+	:root:not([data-theme-mode='light']) .tiptap [data-type='details'] > button:focus-visible { outline-color: #60a5fa; }
+	:root:not([data-theme-mode='light']) .tiptap [data-type='details'] summary:has(> br:only-child)::before { color: #a3a3a3; }
 }
+:root[data-theme-mode='dark'] .tiptap [data-type='details'] > button:hover { background: rgb(255 255 255 / 0.1); }
+:root[data-theme-mode='dark'] .tiptap [data-type='details'] > button:focus-visible { outline-color: #60a5fa; }
+:root[data-theme-mode='dark'] .tiptap [data-type='details'] summary:has(> br:only-child)::before { color: #a3a3a3; }
 
 /* Tables: scroll sideways inside their own wrapper instead of widening the page on a phone. */
 .tiptap .tableWrapper { overflow-x: auto; margin: 1rem 0; }
@@ -386,11 +418,15 @@ mark[data-highlight='purple'] { background-color: #e9d5ff; }
 	pointer-events: none;
 }
 @media (prefers-color-scheme: dark) {
-	.tiptap th:not(.db-embed *),
-	.tiptap td:not(.db-embed *) { border-color: #525252; }
-	.tiptap th:not(.db-embed *) { background: #262626; }
-	.tiptap .selectedCell::after { background: rgb(96 165 250 / 0.25); }
+	:root:not([data-theme-mode='light']) .tiptap th:not(.db-embed *),
+	:root:not([data-theme-mode='light']) .tiptap td:not(.db-embed *) { border-color: #525252; }
+	:root:not([data-theme-mode='light']) .tiptap th:not(.db-embed *) { background: #262626; }
+	:root:not([data-theme-mode='light']) .tiptap .selectedCell::after { background: rgb(96 165 250 / 0.25); }
 }
+:root[data-theme-mode='dark'] .tiptap th:not(.db-embed *),
+:root[data-theme-mode='dark'] .tiptap td:not(.db-embed *) { border-color: #525252; }
+:root[data-theme-mode='dark'] .tiptap th:not(.db-embed *) { background: #262626; }
+:root[data-theme-mode='dark'] .tiptap .selectedCell::after { background: rgb(96 165 250 / 0.25); }
 
 /* Code block with its language picker. */
 .tiptap .code-block { position: relative; margin: 1.25rem 0; }
@@ -456,12 +492,17 @@ mark[data-highlight='purple'] { background-color: #e9d5ff; }
 .tiptap .find-match { background: rgb(250 204 21 / 0.4); border-radius: 0.125rem; }
 .tiptap .find-match.find-current { background: rgb(249 115 22 / 0.5); outline: 1px solid rgb(194 65 12); }
 @media (prefers-color-scheme: dark) {
-	.tiptap .page-mention-host.ProseMirror-selectednode > a,
-	.tiptap .sub-page-host.ProseMirror-selectednode > a { outline-color: #60a5fa; }
-	.tiptap .suggestion { background: rgb(96 165 250 / 0.22); }
-	.tiptap .find-match { background: rgb(250 204 21 / 0.3); }
-	.tiptap .find-match.find-current { background: rgb(251 146 60 / 0.5); outline-color: rgb(253 186 116); }
+	:root:not([data-theme-mode='light']) .tiptap .page-mention-host.ProseMirror-selectednode > a,
+	:root:not([data-theme-mode='light']) .tiptap .sub-page-host.ProseMirror-selectednode > a { outline-color: #60a5fa; }
+	:root:not([data-theme-mode='light']) .tiptap .suggestion { background: rgb(96 165 250 / 0.22); }
+	:root:not([data-theme-mode='light']) .tiptap .find-match { background: rgb(250 204 21 / 0.3); }
+	:root:not([data-theme-mode='light']) .tiptap .find-match.find-current { background: rgb(251 146 60 / 0.5); outline-color: rgb(253 186 116); }
 }
+:root[data-theme-mode='dark'] .tiptap .page-mention-host.ProseMirror-selectednode > a,
+:root[data-theme-mode='dark'] .tiptap .sub-page-host.ProseMirror-selectednode > a { outline-color: #60a5fa; }
+:root[data-theme-mode='dark'] .tiptap .suggestion { background: rgb(96 165 250 / 0.22); }
+:root[data-theme-mode='dark'] .tiptap .find-match { background: rgb(250 204 21 / 0.3); }
+:root[data-theme-mode='dark'] .tiptap .find-match.find-current { background: rgb(251 146 60 / 0.5); outline-color: rgb(253 186 116); }
 /* === editor blocks (end) === */
 
 /* ---- Multi-column editor layout ------------------------------------------------------------------------- */

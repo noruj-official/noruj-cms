@@ -381,11 +381,11 @@ test.describe('inline formatting', () => {
 		await expect(blue).toHaveCSS('color', 'rgb(30, 64, 175)'); // light scheme value from layout.css
 
 		// Alignment of the block.
-		await expect(app.getByTestId('tb-align-left')).toHaveAttribute('aria-pressed', 'true');
+		await expect(app.getByTestId('tb-align-left')).toHaveAttribute('aria-checked', 'true');
 		await app.getByTestId('tb-align-center').click();
 		await expect(editor.locator('p[data-text-align="center"]')).toHaveCSS('text-align', 'center');
-		await expect(app.getByTestId('tb-align-center')).toHaveAttribute('aria-pressed', 'true');
-		await expect(app.getByTestId('tb-align-left')).toHaveAttribute('aria-pressed', 'false');
+		await expect(app.getByTestId('tb-align-center')).toHaveAttribute('aria-checked', 'true');
+		await expect(app.getByTestId('tb-align-left')).toHaveAttribute('aria-checked', 'false');
 		await app.getByTestId('tb-align-right').click();
 		await expect(editor.locator('p[data-text-align="right"]')).toHaveCSS('text-align', 'right');
 

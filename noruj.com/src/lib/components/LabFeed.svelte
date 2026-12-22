@@ -5,16 +5,27 @@
 	import { replaceState } from "$app/navigation";
 	import EntryCard from "#lib/components/EntryCard.svelte";
 	import type { LabEntrySummary } from "#lib/server/lab";
+	import { getEntryPath } from "#lib/shared/seo";
 	import type { CategoryItem, LabCategory } from "#lib/shared/site";
 
 	let {
 		entries,
 		categories,
 		category,
+		basePath = "/lab",
+		eyebrow = "Independent Lab",
+		heading = "Builds &",
+		headingAccent = "field notes.",
+		lead = "Experiments, hardware teardowns, AI tests, and what I learn along the way.",
 	}: {
 		entries: LabEntrySummary[];
 		categories: CategoryItem[];
 		category?: LabCategory;
+		basePath?: string;
+		eyebrow?: string;
+		heading?: string;
+		headingAccent?: string;
+		lead?: string;
 	} = $props();
 	let activeCategory = $derived<LabCategory | undefined>(category);
 	let search = $state("");
@@ -33,7 +44,7 @@
 
 	function selectCategory(next?: LabCategory) {
 		activeCategory = next;
-		const href = next ? `/lab?category=${next}` : "/lab";
+		const href = next ? `${basePath}?category=${next}` : basePath;
 		replaceState(href, {});
 	}
 
@@ -69,9 +80,9 @@
 
 <section class="page-hero">
 	<div>
-		<p class="eyebrow">Independent Lab</p>
-		<h1>Builds &amp; <em>field notes.</em></h1>
-		<p class="lead">Experiments, hardware teardowns, AI tests, and what I learn along the way.</p>
+		<p class="eyebrow">{eyebrow}</p>
+		<h1>{heading} <em>{headingAccent}</em></h1>
+		<p class="lead">{lead}</p>
 	</div>
 	<div class="page-stats" aria-label="Lab stats">
 		<div class="page-stat">
@@ -86,7 +97,7 @@
 </section>
 
 {#if spotlight}
-	<a href="/lab/{spotlight.slug}" class="spotlight-card">
+	<a href={getEntryPath(spotlight)} class="spotlight-card">
 		<div class="spotlight-media">
 			{#if spotlight.coverUrl}
 				<img src={spotlight.coverUrl} alt="" fetchpriority="high" decoding="async" />

@@ -4,6 +4,14 @@ import { renderMarkdown } from "../src/lib/server/markdown.ts";
 import { parseEnv } from "../src/lib/shared/env.ts";
 import { contactInputSchema, labEntryInputSchema } from "../src/lib/shared/schemas.ts";
 import { formatDuration, parseIsoDuration } from "../src/lib/shared/youtube.ts";
+import {
+	escapeXml,
+	formatCanonicalUrl,
+	getEntryPath,
+	getEntryRouteSlug,
+	toAbsoluteUrl,
+	truncateDescription,
+} from "../src/lib/shared/seo.ts";
 
 test("parseEnv trims values and applies defaults", () => {
 	const env = parseEnv({
@@ -104,4 +112,22 @@ test("labEntryInputSchema rejects unsafe URL schemes", () => {
 		coverUrl: "/images/noor-portrait.webp",
 	});
 	assert.equal(ok.coverUrl, "/images/noor-portrait.webp");
+});
+
+test("seo helpers escape XML, normalize URLs, and resolve canonical entry paths", () => {
+	assert.equal(escapeXml(`a & b <c> "d" 'e'`), "a &amp; b &lt;c&gt; &quot;d&quot; &apos;e&apos;");
+	assert.equal(toAbsoluteUrl("/images/test.webp", "https://www.noruj.com/"), "https://www.noruj.com/images/test.webp");
+	assert.equal(toAbsoluteUrl("https://cdn.example.com/a.png", "https://www.noruj.com"), "https://cdn.example.com/a.png");
+	assert.equal(formatCanonicalUrl("/", "https://www.noruj.com"), "https://www.noruj.com/");
+	assert.equal(formatCanonicalUrl("/lab/", "https://www.noruj.com"), "https://www.noruj.com/lab");
+	assert.equal(getEntryRouteSlug({ routeSlug: "blog", routeId: "custom-1" }), "blog");
+	assert.equal(getEntryRouteSlug({ routeSlug: null, routeId: "notes" }), "notes");
+	assert.equal(getEntryRouteSlug({}), "lab");
+	assert.equal(getEntryPath({ slug: "esp32-power", routeSlug: "builds" }), "/builds/esp32-power");
+	assert.equal(getEntryPath({ slug: "esp32-power" }), "/lab/esp32-power");
+	assert.equal(truncateDescription("Short summary"), "Short summary");
+	const longText = "A very long description ".repeat(12);
+	const truncated = truncateDescription(longText, 80);
+	assert.ok(truncated.length <= 80);
+	assert.ok(truncated.endsWith("…"));
 });

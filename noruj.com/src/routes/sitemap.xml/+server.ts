@@ -1,23 +1,55 @@
-import { fetchFlowLabFeed } from "#lib/server/flow-api";
+import { fetchFlowSitemap } from "#lib/server/flow-api";
+import { escapeXml, getEntryPath } from "#lib/shared/seo";
 import { SITE } from "#lib/shared/site";
 import type { RequestHandler } from "./$types";
 
 export const GET: RequestHandler = async () => {
-	const { entries } = await fetchFlowLabFeed();
-	const staticRoutes = [
-		{ path: "", priority: "1.0", changefreq: "weekly" },
-		{ path: "/lab", priority: "0.9", changefreq: "daily" },
+	const { routes, entries } = await fetchFlowSitemap();
+
+	const latestByRoute = new Map<string, Date>();
+	let globalLatest: Date | undefined;
+	for (const entry of entries) {
+		if (!globalLatest || entry.updatedAt > globalLatest) globalLatest = entry.updatedAt;
+		const prev = latestByRoute.get(entry.routeSlug);
+		if (!prev || entry.updatedAt > prev) latestByRoute.set(entry.routeSlug, entry.updatedAt);
+	}
+
+	const staticRoutes: Array<{ path: string; priority: string; changefreq: string; lastmod?: Date }> = [
+		{ path: "/", priority: "1.0", changefreq: "weekly", lastmod: globalLatest },
+		{ path: "/lab", priority: "0.9", changefreq: "daily", lastmod: latestByRoute.get("lab") ?? globalLatest },
 		{ path: "/videos", priority: "0.8", changefreq: "daily" },
 		{ path: "/about", priority: "0.7", changefreq: "monthly" },
 	];
 
+	const seenPaths = new Set(staticRoutes.map((r) => r.path));
+	const dynamicRoutes: Array<{ path: string; priority: string; changefreq: string; lastmod?: Date }> = [];
+	for (const route of routes) {
+		const path = `/${route.slug}`;
+		if (seenPaths.has(path) || route.kind === "builtin") continue;
+		seenPaths.add(path);
+		dynamicRoutes.push({
+			path,
+			priority: route.visibleInNav ? "0.8" : "0.6",
+			changefreq: "weekly",
+			lastmod: latestByRoute.get(route.slug),
+		});
+	}
+
+	const urlNode = (loc: string, opts: { lastmod?: Date; changefreq: string; priority: string }) => {
+		const lastmod = opts.lastmod ? `<lastmod>${opts.lastmod.toISOString()}</lastmod>` : "";
+		return `  <url><loc>${escapeXml(loc)}</loc>${lastmod}<changefreq>${opts.changefreq}</changefreq><priority>${opts.priority}</priority></url>`;
+	};
+
 	const urls = [
-		...staticRoutes.map(
-			(r) => `<url><loc>${SITE.url}${r.path}</loc><changefreq>${r.changefreq}</changefreq><priority>${r.priority}</priority></url>`,
+		...staticRoutes.map((r) => urlNode(`${SITE.url}${r.path}`, r)),
+		...dynamicRoutes.map((r) => urlNode(`${SITE.url}${r.path}`, r)),
+		...entries.map((entry) =>
+			urlNode(`${SITE.url}${getEntryPath(entry)}`, {
+				lastmod: entry.updatedAt,
+				changefreq: "monthly",
+				priority: "0.8",
+			}),
 		),
-		...entries.map((entry) => {
-			return `<url><loc>${SITE.url}/lab/${entry.slug}</loc><lastmod>${entry.publishedAt.toISOString()}</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>`;
-		}),
 	];
 
 	const xml = `<?xml version="1.0" encoding="UTF-8"?>

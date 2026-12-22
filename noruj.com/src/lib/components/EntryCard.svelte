@@ -1,10 +1,11 @@
 <script lang="ts">
 	import ArrowUpRight from "@lucide/svelte/icons/arrow-up-right";
 	import type { LabEntrySummary } from "#lib/server/lab";
+	import { getEntryPath } from "#lib/shared/seo";
 
 	let { entry, categoryLabel }: { entry: LabEntrySummary; categoryLabel?: string } = $props();
 
-	const href = $derived("/lab/" + entry.slug);
+	const href = $derived(getEntryPath(entry));
 
 	let failedCover = $state("");
 	const dateLabel = $derived(

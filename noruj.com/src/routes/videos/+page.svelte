@@ -9,7 +9,7 @@
 	import { fly } from "svelte/transition";
 	import Seo from "#lib/components/Seo.svelte";
 	import { formatDuration } from "#lib/shared/youtube";
-	import { SOCIAL, START_HERE, VIDEO_ERAS, YOUTUBE_CHANNEL_HANDLE } from "#lib/shared/site";
+	import { SOCIAL, SITE, START_HERE, VIDEO_ERAS, YOUTUBE_CHANNEL_HANDLE } from "#lib/shared/site";
 
 	const PAGE_STEP = 24;
 	let { data } = $props();
@@ -49,6 +49,14 @@
 <Seo
 	title="Videos"
 	description="Videos, Shorts, and playlists from @noruj-official on YouTube."
+	schema={{
+		"@context": "https://schema.org",
+		"@type": "CollectionPage",
+		name: `Videos · ${SITE.name}`,
+		description: "Videos, Shorts, and playlists from @noruj-official on YouTube.",
+		url: `${SITE.url}/videos`,
+		sameAs: SOCIAL.youtube,
+	}}
 />
 
 {#await data.catalog}

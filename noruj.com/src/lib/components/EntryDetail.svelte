@@ -3,6 +3,7 @@
 	import Check from "@lucide/svelte/icons/check";
 	import Copy from "@lucide/svelte/icons/copy";
 	import ExternalLink from "@lucide/svelte/icons/external-link";
+	import { Button, Separator } from "bits-ui";
 	import { page } from "$app/state";
 	import { motionScrollProgress } from "#lib/client/motion";
 	import UiTooltip from "#lib/components/UiTooltip.svelte";
@@ -77,16 +78,25 @@
 <div class="reading-progress" aria-hidden="true" {@attach motionScrollProgress(() => articleEl)}></div>
 
 <article class="lab-article" {@attach setArticleEl}>
-	<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.75rem; margin-bottom: 1.25rem;">
-		<a href={backHref} class="btn"><ArrowLeft size={16} /> {backLabel}</a>
+	<div class="mb-5 flex flex-wrap items-center justify-between gap-3">
+		<Button.Root
+			href={backHref}
+			class="inline-flex h-9 items-center justify-center gap-1.5 rounded-[9px] border border-border bg-surface px-3 text-sm font-medium text-text shadow-xs transition-all hover:border-border-strong hover:bg-surface-alt focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none active:scale-[0.98]"
+		>
+			<ArrowLeft size={15} /> {backLabel}
+		</Button.Root>
 		<UiTooltip text={copied ? "Copied to clipboard" : "Copy article link"}>
-			<button type="button" class="btn" onclick={copyLink}>
+			<Button.Root
+				type="button"
+				onclick={copyLink}
+				class="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-[9px] border border-border bg-surface px-3 text-sm font-medium text-text shadow-xs transition-all hover:border-border-strong hover:bg-surface-alt focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none active:scale-[0.98]"
+			>
 				{#if copied}
-					<Check size={16} /> Link copied
+					<Check size={15} class="text-ok" /> Link copied
 				{:else}
-					<Copy size={16} /> Share
+					<Copy size={15} /> Share
 				{/if}
-			</button>
+			</Button.Root>
 		</UiTooltip>
 		<span class="sr-only" aria-live="polite">{copied ? "Article link copied to clipboard" : ""}</span>
 	</div>
@@ -96,6 +106,8 @@
 		<h1>{entry.title}</h1>
 		{#if entry.summary}<p class="lead">{entry.summary}</p>{/if}
 	</div>
+
+	<Separator.Root class="my-6 h-px w-full bg-border" />
 
 	{#if entry.coverUrl && failedCover !== entry.coverUrl}
 		<div class="cover">
@@ -153,7 +165,7 @@
 	{/if}
 
 	{#if html}
-		<div class="prose" {@attach proseCopy}>
+		<div class="prose dark:prose-invert max-w-none" {@attach proseCopy}>
 			{@html html}
 		</div>
 	{/if}
@@ -166,16 +178,27 @@
 	{/if}
 
 	{#if entry.youtubeUrl || entry.repoUrl}
-		<div class="btn-row" style="margin-top: 1.5rem;">
+		<Separator.Root class="my-6 h-px w-full bg-border" />
+		<div class="flex flex-wrap items-center gap-3">
 			{#if entry.youtubeUrl}
-				<a href={entry.youtubeUrl} target="_blank" rel="noopener noreferrer" class="btn btn-primary">
+				<Button.Root
+					href={entry.youtubeUrl}
+					target="_blank"
+					rel="noopener noreferrer"
+					class="inline-flex h-10 items-center justify-center gap-1.5 rounded-[9px] bg-text px-4 text-sm font-semibold text-bg shadow-xs transition-all hover:bg-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none active:scale-[0.98]"
+				>
 					Watch on YouTube <ExternalLink size={15} />
-				</a>
+				</Button.Root>
 			{/if}
 			{#if entry.repoUrl}
-				<a href={entry.repoUrl} target="_blank" rel="noopener noreferrer" class="btn">
+				<Button.Root
+					href={entry.repoUrl}
+					target="_blank"
+					rel="noopener noreferrer"
+					class="inline-flex h-10 items-center justify-center gap-1.5 rounded-[9px] border border-border bg-surface px-4 text-sm font-medium text-text shadow-xs transition-all hover:border-border-strong hover:bg-surface-alt focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none active:scale-[0.98]"
+				>
 					Source Code <ExternalLink size={15} />
-				</a>
+				</Button.Root>
 			{/if}
 		</div>
 	{/if}
