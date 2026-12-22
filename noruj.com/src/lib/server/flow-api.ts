@@ -1,0 +1,61 @@
+import { dev } from "$app/env";
+import * as privateEnv from "$app/env/private";
+import type { LabEntrySummary, LabEntryView } from "#lib/server/lab";
+import { DEFAULT_CATEGORIES, type CategoryItem } from "#lib/shared/site";
+
+function getFlowBaseUrl(): string {
+	const raw =
+		(privateEnv as Record<string, string | undefined>).FLOW_API_URL ||
+		(dev ? "http://localhost:5173" : "https://flow.noruj.com");
+	return raw.replace(/\/+$/, "");
+}
+
+function hydrateDates<T extends { publishedAt: Date | string | number | null }>(entry: T): Omit<T, "publishedAt"> & { publishedAt: Date } {
+	const ts = entry.publishedAt ? new Date(entry.publishedAt) : new Date();
+	return { ...entry, publishedAt: Number.isNaN(ts.getTime()) ? new Date() : ts };
+}
+
+export async function fetchFlowLabFeed(opts: {
+	category?: string;
+	limit?: number;
+} = {}): Promise<{ entries: LabEntrySummary[]; categories: CategoryItem[] }> {
+	try {
+		const url = new URL(`${getFlowBaseUrl()}/api/public/lab`);
+		if (opts.category) url.searchParams.set("category", opts.category);
+		if (opts.limit) url.searchParams.set("limit", String(opts.limit));
+		const res = await fetch(url.toString(), { signal: AbortSignal.timeout(4000) });
+		if (!res.ok) throw new Error(`Flow API ${res.status}`);
+		const data = (await res.json()) as {
+			entries?: Array<Omit<LabEntrySummary, "publishedAt"> & { publishedAt: string | number | null }>;
+			categories?: CategoryItem[];
+		};
+		return {
+			entries: (data.entries ?? []).map(hydrateDates),
+			categories: data.categories?.length ? data.categories : [...DEFAULT_CATEGORIES],
+		};
+	} catch {
+		return { entries: [], categories: [...DEFAULT_CATEGORIES] };
+	}
+}
+
+export async function fetchFlowLabEntryBySlug(
+	slug: string,
+): Promise<{ entry: LabEntryView; categoryLabel?: string } | null> {
+	try {
+		const res = await fetch(
+			`${getFlowBaseUrl()}/api/public/lab/${encodeURIComponent(slug)}`,
+			{ signal: AbortSignal.timeout(4000) },
+		);
+		if (res.status === 404 || !res.ok) return null;
+		const data = (await res.json()) as {
+			entry: Omit<LabEntryView, "publishedAt"> & { publishedAt: string | number | null };
+			categoryLabel?: string;
+		};
+		return {
+			entry: hydrateDates(data.entry),
+			categoryLabel: data.categoryLabel,
+		};
+	} catch {
+		return null;
+	}
+}

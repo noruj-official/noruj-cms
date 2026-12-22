@@ -1,0 +1,199 @@
+<script lang="ts">
+	import {
+		FilePlus2,
+		Globe,
+		Image as ImageIcon,
+		Inbox,
+		KanbanSquare,
+		Tag
+	} from '@lucide/svelte';
+	import PageIcon from '#lib/components/page/PageIcon.svelte';
+	import { createGettingStarted } from '#lib/components/shell/getting-started.js';
+	import { describeError } from '#lib/components/tree/errors.js';
+	import { relativeTime } from '#lib/relative-time.js';
+	import type { PageSummary } from '#lib/schemas.js';
+	import { workspace } from '#lib/workspace.svelte.js';
+	import type { PageProps } from './$types';
+
+	let { data }: PageProps = $props();
+
+	/** Cards list this many pages. */
+	const SHOWN = 6;
+
+	const empty = $derived(workspace.loaded && workspace.pages.length === 0);
+	const opened = $derived(workspace.recentPages.slice(0, SHOWN));
+	const edited = $derived(
+		[...workspace.pages].sort((a, b) => b.updated_at - a.updated_at).slice(0, SHOWN)
+	);
+	const recent = $derived(opened.length > 0 ? opened : edited);
+	const favorites = $derived(workspace.favorites.slice(0, SHOWN));
+	const hour = new Date().getHours();
+	const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+
+	let busy = $state<'doc' | 'database' | 'tour' | null>(null);
+	let failure = $state<string | null>(null);
+
+	const labStats = $derived(data.labStats);
+
+	async function start(what: 'doc' | 'database' | 'tour') {
+		if (busy) return;
+		busy = what;
+		failure = null;
+		try {
+			if (what === 'tour') await createGettingStarted();
+			else await workspace.create(what);
+		} catch (e) {
+			failure = describeError(e);
+		} finally {
+			busy = null;
+		}
+	}
+
+	const tile =
+		'group cursor-pointer rounded-xl border border-border bg-surface p-4 text-left shadow-sm transition-all hover:border-accent/50 hover:bg-surface-alt/60 focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60';
+	const link =
+		'flex items-center gap-2.5 px-4 py-2.5 text-sm transition-colors hover:bg-surface-alt focus-visible:bg-surface-alt focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2';
+	const statCard =
+		'flex items-center gap-3 rounded-xl border border-border bg-surface p-3.5 transition-colors hover:border-accent/50 hover:bg-surface-alt/60';
+</script>
+
+{#snippet card(testid: string, title: string, items: PageSummary[], linkId: string, hint: string)}
+	<section class="min-w-0" aria-labelledby="{testid}-h" data-testid={testid}>
+		<h2 id="{testid}-h" class="mb-2 text-xs font-semibold tracking-wider text-muted uppercase">
+			{title}
+		</h2>
+		{#if items.length}
+			<ul class="m-0 list-none divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface p-0 shadow-sm">
+				{#each items as p (p.id)}
+					<li>
+						<a href="/p/{p.id}" class={link} data-testid={linkId}>
+							<PageIcon icon={p.icon} kind={p.kind} class="shrink-0" />
+							<span class="min-w-0 flex-1 truncate font-medium">{p.title || 'Untitled'}</span>
+							<span class="hidden shrink-0 text-xs text-muted tabular-nums sm:inline">
+								{relativeTime(p.updated_at)}
+							</span>
+						</a>
+					</li>
+				{/each}
+			</ul>
+		{:else}
+			<p class="rounded-xl border border-dashed border-border bg-surface px-4 py-6 text-center text-sm text-muted">
+				{hint}
+			</p>
+		{/if}
+	</section>
+{/snippet}
+
+<div class="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12">
+	<p class="font-mono text-xs uppercase tracking-wider text-accent">Noruj Flow</p>
+	<h1 class="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl" data-testid="greeting">
+		{greeting}, {data.user?.name?.split(' ')[0] ?? 'there'}
+	</h1>
+	<p class="mt-1 text-sm text-muted">
+		Docs, projects, issues, and Noruj Lab publishing — all in one place.
+	</p>
+
+	{#if labStats}
+		<div class="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Noruj Lab overview">
+			<a href="/lab" class={statCard}>
+				<span class="grid size-8 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent">
+					<Globe size={16} aria-hidden="true" />
+				</span>
+				<div class="min-w-0">
+					<p class="text-lg font-bold leading-tight tabular-nums">{labStats.published}</p>
+					<p class="truncate text-xs text-muted">Live · {labStats.drafts} draft</p>
+				</div>
+			</a>
+			<a href="/categories" class={statCard}>
+				<span class="grid size-8 shrink-0 place-items-center rounded-lg bg-surface-alt text-text">
+					<Tag size={16} aria-hidden="true" />
+				</span>
+				<div class="min-w-0">
+					<p class="text-lg font-bold leading-tight tabular-nums">{labStats.categories}</p>
+					<p class="truncate text-xs text-muted">Categories</p>
+				</div>
+			</a>
+			<a href="/media" class={statCard}>
+				<span class="grid size-8 shrink-0 place-items-center rounded-lg bg-surface-alt text-text">
+					<ImageIcon size={16} aria-hidden="true" />
+				</span>
+				<div class="min-w-0">
+					<p class="text-lg font-bold leading-tight tabular-nums">{labStats.media}</p>
+					<p class="truncate text-xs text-muted">Media files</p>
+				</div>
+			</a>
+			<a href="/inbox" class={statCard}>
+				<span class="grid size-8 shrink-0 place-items-center rounded-lg bg-surface-alt text-text">
+					<Inbox size={16} aria-hidden="true" />
+				</span>
+				<div class="min-w-0">
+					<p class="text-lg font-bold leading-tight tabular-nums">{labStats.inbox}</p>
+					<p class="truncate text-xs text-muted">Inbox</p>
+				</div>
+			</a>
+		</div>
+	{/if}
+
+	{#if failure}
+		<p role="alert" class="mt-4 rounded-lg bg-red-600/10 px-3 py-2 text-sm text-red-700 dark:text-red-400" data-testid="home-error">
+			{failure}
+		</p>
+	{/if}
+
+	{#if empty}
+		<section class="mt-8 rounded-2xl border border-dashed border-border bg-surface px-5 py-10 text-center sm:px-10" aria-labelledby="empty-h" data-testid="home-empty">
+			<span class="mx-auto grid size-14 place-items-center rounded-2xl bg-accent-soft text-accent">
+				<FilePlus2 size={26} aria-hidden="true" />
+			</span>
+			<h2 id="empty-h" class="mt-4 text-lg font-semibold">Your workspace is empty</h2>
+			<p class="mx-auto mt-1 max-w-md text-sm text-muted">
+				Start with a page for notes and Lab docs, or a database to track tasks and projects as a table or kanban board.
+			</p>
+			<div class="mt-6 flex flex-col justify-center gap-2 sm:flex-row">
+				<button type="button" class="cursor-pointer rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60" disabled={busy !== null} onclick={() => start('doc')} data-testid="home-new-page">
+					New page
+				</button>
+				<button type="button" class="cursor-pointer rounded-lg border border-border bg-surface px-4 py-2 text-sm font-medium hover:bg-surface-alt disabled:opacity-60" disabled={busy !== null} onclick={() => start('database')} data-testid="home-new-database">
+					New database
+				</button>
+			</div>
+			<div class="mx-auto mt-8 max-w-sm border-t border-border pt-5">
+				<p class="text-sm text-muted">
+					Want a guided start? This creates one ordinary page that explains the basics. You can delete it at any time.
+				</p>
+				<button type="button" class="mt-3 cursor-pointer rounded-lg border border-border px-3 py-1.5 text-sm hover:bg-surface-alt disabled:opacity-60" disabled={busy !== null} onclick={() => start('tour')} data-testid="home-getting-started">
+					Create a Getting started page
+				</button>
+			</div>
+		</section>
+	{:else}
+		<div class="mt-8 grid gap-3 sm:grid-cols-2">
+			<button type="button" class={tile} disabled={busy !== null} onclick={() => start('doc')} data-testid="home-new-page">
+				<span class="grid size-9 place-items-center rounded-lg bg-accent-soft text-accent">
+					<FilePlus2 size={18} aria-hidden="true" />
+				</span>
+				<div class="mt-3 font-semibold">New page</div>
+				<div class="mt-0.5 text-sm text-muted">Write notes, specs, and Lab docs with images and code blocks.</div>
+			</button>
+			<button type="button" class={tile} disabled={busy !== null} onclick={() => start('database')} data-testid="home-new-database">
+				<span class="grid size-9 place-items-center rounded-lg bg-surface-alt text-text">
+					<KanbanSquare size={18} aria-hidden="true" />
+				</span>
+				<div class="mt-3 font-semibold">New database</div>
+				<div class="mt-0.5 text-sm text-muted">Track issues, sprints, and builds as a table, board, or calendar.</div>
+			</button>
+		</div>
+
+		{#if workspace.loaded}
+			<div class="mt-8 grid gap-6 md:grid-cols-2">
+				{@render card('home-recent', opened.length > 0 ? 'Recent' : 'Recently edited', recent, 'home-recent-link', 'Pages you open show up here.')}
+				{@render card('home-favorites', 'Favorites', favorites, 'home-favorite-link', 'Star a page and it is kept here.')}
+			</div>
+		{:else}
+			<div class="mt-8 grid gap-6 md:grid-cols-2" aria-hidden="true">
+				<div class="h-40 animate-pulse rounded-xl bg-surface-alt"></div>
+				<div class="h-40 animate-pulse rounded-xl bg-surface-alt"></div>
+			</div>
+		{/if}
+	{/if}
+</div>

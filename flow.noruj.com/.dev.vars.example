@@ -1,0 +1,6 @@
+# Copy to .dev.vars (git-ignored) for LOCAL development only. These are throwaway values:
+# the local app never talks to Google (only the redirect is exercised), so any non-empty strings work.
+# Generate a fresh secret with:  node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
+BETTER_AUTH_SECRET=replace-with-a-random-32+-character-string
+GOOGLE_CLIENT_ID=local-test-client-id.apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=local-test-not-a-real-secret

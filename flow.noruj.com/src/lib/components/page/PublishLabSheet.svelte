@@ -1,0 +1,400 @@
+<script lang="ts">
+	import { ExternalLink, Globe, Plus, RotateCcw, Trash2, X } from '@lucide/svelte';
+	import { cubicOut } from 'svelte/easing';
+	import { slide } from 'svelte/transition';
+	import { api } from '#lib/api.js';
+	import Sheet from '#lib/components/ui/Sheet.svelte';
+	import Select from '#lib/components/ui/Select.svelte';
+	import Switch from '#lib/components/ui/Switch.svelte';
+	import {
+		slugifyLabTitle,
+		type LabCategory,
+		type LabComponentItem,
+		type LabEntryView
+	} from '#lib/noruj-lab.js';
+
+	let {
+		open = $bindable(false),
+		pageId,
+		pageTitle,
+		onnotify
+	}: {
+		open: boolean;
+		pageId: string;
+		pageTitle: string;
+		onnotify?: (msg: string) => void;
+	} = $props();
+
+	let loading = $state(false);
+	let saving = $state(false);
+	let errorMsg = $state('');
+	let categories = $state<LabCategory[]>([]);
+	let linkedEntry = $state<LabEntryView | null>(null);
+
+	let title = $state('');
+	let slug = $state('');
+	let slugTouched = $state(false);
+	let category = $state('ai');
+	let summary = $state('');
+	let problem = $state('');
+	let results = $state('');
+	let youtubeUrl = $state('');
+	let repoUrl = $state('');
+	let coverUrl = $state('');
+	let costInr = $state(0);
+	let featured = $state(false);
+	let status = $state<'draft' | 'published'>('draft');
+	let nextUid = 1;
+	let components = $state<(LabComponentItem & { uid: number })[]>([]);
+
+	const categoryOptions = $derived(categories.map((c) => ({ value: c.id, label: c.label })));
+	const liveUrl = $derived(
+		linkedEntry?.status === 'published' && linkedEntry.slug
+			? `https://www.noruj.com/lab/${linkedEntry.slug}`
+			: null
+	);
+
+	async function loadState() {
+		loading = true;
+		errorMsg = '';
+		try {
+			const [catRes, entryRes] = await Promise.all([
+				api<{ categories: LabCategory[] }>('/api/lab/categories'),
+				api<{ entry: LabEntryView | null }>(
+					`/api/lab?sourcePageId=${encodeURIComponent(pageId)}`
+				)
+			]);
+			categories = catRes.categories;
+			linkedEntry = entryRes.entry;
+			if (entryRes.entry) {
+				const e = entryRes.entry;
+				title = e.title;
+				slug = e.slug;
+				slugTouched = true;
+				category = e.category;
+				summary = e.summary;
+				problem = e.problem;
+				results = e.results;
+				youtubeUrl = e.youtubeUrl;
+				repoUrl = e.repoUrl;
+				coverUrl = e.coverUrl;
+				costInr = e.costInr;
+				featured = e.featured;
+				status = e.status;
+				components = e.components.map((c) => ({ ...c, uid: nextUid++ }));
+			} else {
+				title = pageTitle || 'Untitled Lab Post';
+				slug = slugifyLabTitle(title);
+				slugTouched = false;
+				category = categories[0]?.id ?? 'ai';
+				summary = '';
+				problem = '';
+				results = '';
+				youtubeUrl = '';
+				repoUrl = '';
+				coverUrl = '';
+				costInr = 0;
+				featured = false;
+				status = 'draft';
+				components = [];
+			}
+		} catch (e) {
+			errorMsg = e instanceof Error ? e.message : 'Could not load Lab publishing info';
+		} finally {
+			loading = false;
+		}
+	}
+
+	$effect(() => {
+		if (open) {
+			void loadState();
+		}
+	});
+
+	function addComponent() {
+		components = [...components, { uid: nextUid++, name: '', costInr: 0, note: '' }];
+	}
+
+	function removeComponent(uid: number) {
+		components = components.filter((c) => c.uid !== uid);
+	}
+
+	async function save(targetStatus: 'draft' | 'published') {
+		if (saving) return;
+		saving = true;
+		errorMsg = '';
+		try {
+			const cleanComponents = components
+				.filter((c) => c.name.trim())
+				.map((c) => ({
+					name: c.name.trim(),
+					costInr: Number(c.costInr) || 0,
+					note: c.note?.trim() || undefined
+				}));
+			const res = await api<{ entry: LabEntryView }>('/api/lab', {
+				method: 'POST',
+				json: {
+					sourcePageId: pageId,
+					id: linkedEntry?.id,
+					title: title.trim(),
+					slug: slug.trim() || slugifyLabTitle(title),
+					category,
+					summary,
+					problem,
+					results,
+					youtubeUrl,
+					repoUrl,
+					coverUrl,
+					costInr: Number(costInr) || 0,
+					components: cleanComponents,
+					featured,
+					status: targetStatus
+				}
+			});
+			linkedEntry = res.entry;
+			status = res.entry.status;
+			slug = res.entry.slug;
+			onnotify?.(
+				targetStatus === 'published'
+					? `Published to noruj.com/lab/${res.entry.slug}`
+					: 'Saved Lab draft'
+			);
+		} catch (e) {
+			errorMsg = e instanceof Error ? e.message : 'Publish failed';
+		} finally {
+			saving = false;
+		}
+	}
+</script>
+
+<Sheet bind:open side="right" widthClass="w-[min(94vw,460px)]" ariaLabel="Publish to Noruj Lab">
+	<div class="flex items-center justify-between border-b border-border px-5 py-4">
+		<div class="flex items-center gap-2">
+			<Globe size={18} class="text-accent" aria-hidden="true" />
+			<div>
+				<h2 class="text-base font-semibold leading-tight">Publish to Noruj Lab</h2>
+				<p class="text-xs text-muted">Sync this doc to noruj.com/lab</p>
+			</div>
+		</div>
+		<button
+			type="button"
+			class="cursor-pointer rounded-lg p-1.5 text-muted hover:bg-surface-alt hover:text-text"
+			aria-label="Close publish panel"
+			onclick={() => (open = false)}
+		>
+			<X size={18} />
+		</button>
+	</div>
+
+	<div class="flex-1 space-y-4 p-5">
+		{#if loading}
+			<p class="text-sm text-muted">Loading Lab metadata…</p>
+		{:else}
+			{#if liveUrl}
+				<div class="flex items-center justify-between gap-2 rounded-lg border border-border bg-accent-soft/60 px-3 py-2 text-xs">
+					<span class="truncate font-mono text-accent">Live: /lab/{linkedEntry?.slug}</span>
+					<a
+						href={liveUrl}
+						target="_blank"
+						rel="noopener noreferrer"
+						class="inline-flex shrink-0 items-center gap-1 font-semibold text-accent hover:underline"
+					>
+						Open <ExternalLink size={12} />
+					</a>
+				</div>
+			{/if}
+
+			<div class="space-y-1">
+				<label for="lab-title" class="text-xs font-medium text-muted">Title</label>
+				<input
+					id="lab-title"
+					type="text"
+					class="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text"
+					value={title}
+					oninput={(e) => {
+						title = e.currentTarget.value;
+						if (!slugTouched) slug = slugifyLabTitle(title);
+					}}
+				/>
+			</div>
+
+			<div class="grid gap-3 sm:grid-cols-2">
+				<div class="space-y-1">
+					<label for="lab-category" class="text-xs font-medium text-muted">Category</label>
+					<Select id="lab-category" bind:value={category} options={categoryOptions} ariaLabel="Category" />
+				</div>
+				<div class="space-y-1">
+					<label for="lab-slug" class="text-xs font-medium text-muted">Slug</label>
+					<div class="flex gap-1">
+						<input
+							id="lab-slug"
+							type="text"
+							class="min-w-0 flex-1 rounded-lg border border-border bg-surface px-2.5 py-1.5 font-mono text-xs text-text"
+							value={slug}
+							oninput={(e) => {
+								slugTouched = true;
+								slug = e.currentTarget.value;
+							}}
+						/>
+						<button
+							type="button"
+							class="cursor-pointer rounded-lg border border-border px-2 text-muted hover:bg-surface-alt hover:text-text"
+							title="Regenerate slug"
+							aria-label="Regenerate slug"
+							onclick={() => {
+								slugTouched = false;
+								slug = slugifyLabTitle(title);
+							}}
+						>
+							<RotateCcw size={13} />
+						</button>
+					</div>
+				</div>
+			</div>
+
+			<div class="space-y-1">
+				<label for="lab-summary" class="text-xs font-medium text-muted">Summary</label>
+				<textarea
+					id="lab-summary"
+					rows="2"
+					maxlength="500"
+					bind:value={summary}
+					placeholder="Short intro for the Lab feed…"
+					class="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text"
+				></textarea>
+			</div>
+
+			<div class="space-y-1">
+				<label for="lab-cover" class="text-xs font-medium text-muted">Cover Image URL</label>
+				<input
+					id="lab-cover"
+					type="text"
+					bind:value={coverUrl}
+					placeholder="https://ik.imagekit.io/..."
+					class="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text"
+				/>
+			</div>
+
+			<div class="grid gap-3 sm:grid-cols-2">
+				<div class="space-y-1">
+					<label for="lab-yt" class="text-xs font-medium text-muted">YouTube URL</label>
+					<input
+						id="lab-yt"
+						type="url"
+						bind:value={youtubeUrl}
+						placeholder="https://youtube.com/..."
+						class="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text"
+					/>
+				</div>
+				<div class="space-y-1">
+					<label for="lab-repo" class="text-xs font-medium text-muted">Repo URL</label>
+					<input
+						id="lab-repo"
+						type="url"
+						bind:value={repoUrl}
+						placeholder="https://github.com/..."
+						class="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text"
+					/>
+				</div>
+			</div>
+
+			<div class="space-y-2 rounded-xl border border-border bg-surface-alt/40 p-3">
+				<div class="flex items-center justify-between">
+					<span class="text-xs font-semibold uppercase tracking-wide text-muted">Components / BOM (₹)</span>
+					<button
+						type="button"
+						class="inline-flex cursor-pointer items-center gap-1 rounded-md border border-border bg-surface px-2 py-1 text-xs font-medium hover:bg-surface-alt"
+						onclick={addComponent}
+					>
+						<Plus size={12} /> Add
+					</button>
+				</div>
+				{#each components as item (item.uid)}
+					<div class="grid grid-cols-[1fr_84px_auto] gap-1.5" transition:slide={{ duration: 160, easing: cubicOut }}>
+						<input
+							type="text"
+							placeholder="Part name"
+							bind:value={item.name}
+							class="min-w-0 rounded-md border border-border bg-surface px-2 py-1 text-xs text-text"
+						/>
+						<input
+							type="number"
+							min="0"
+							placeholder="₹"
+							bind:value={item.costInr}
+							class="rounded-md border border-border bg-surface px-2 py-1 text-xs text-text tabular-nums"
+						/>
+						<button
+							type="button"
+							class="cursor-pointer rounded-md p-1.5 text-muted hover:bg-red-500/12 hover:text-red-600"
+							aria-label="Remove component"
+							onclick={() => removeComponent(item.uid)}
+						>
+							<Trash2 size={13} />
+						</button>
+					</div>
+				{/each}
+				<div class="space-y-1 pt-1">
+					<label for="lab-cost" class="text-[11px] text-muted">Total cost override (0 = sum parts)</label>
+					<input
+						id="lab-cost"
+						type="number"
+						min="0"
+						bind:value={costInr}
+						class="w-32 rounded-md border border-border bg-surface px-2 py-1 text-xs text-text tabular-nums"
+					/>
+				</div>
+			</div>
+
+			<div class="space-y-1">
+				<label for="lab-problem" class="text-xs font-medium text-muted">Problem explored (optional)</label>
+				<textarea
+					id="lab-problem"
+					rows="2"
+					bind:value={problem}
+					class="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text"
+				></textarea>
+			</div>
+
+			<div class="space-y-1">
+				<label for="lab-results" class="text-xs font-medium text-muted">Results / outcome (optional)</label>
+				<textarea
+					id="lab-results"
+					rows="2"
+					bind:value={results}
+					class="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text"
+				></textarea>
+			</div>
+
+			<div class="flex items-center justify-between rounded-xl border border-border bg-surface-alt/40 px-3 py-2.5">
+				<label for="lab-featured" class="cursor-pointer text-sm font-medium">Feature on noruj.com home</label>
+				<Switch id="lab-featured" bind:checked={featured} ariaLabel="Feature on home" />
+			</div>
+
+			{#if errorMsg}
+				<p role="alert" class="rounded-lg bg-red-600/10 px-3 py-2 text-xs text-red-700 dark:text-red-400">
+					{errorMsg}
+				</p>
+			{/if}
+		{/if}
+	</div>
+
+	<div class="sticky bottom-0 flex items-center justify-end gap-2 border-t border-border bg-surface px-5 py-3.5">
+		<button
+			type="button"
+			disabled={saving || loading}
+			class="cursor-pointer rounded-lg border border-border px-3 py-2 text-sm font-medium text-text hover:bg-surface-alt disabled:opacity-50"
+			onclick={() => void save('draft')}
+		>
+			{status === 'published' ? 'Move to Draft' : 'Save Draft'}
+		</button>
+		<button
+			type="button"
+			disabled={saving || loading}
+			class="cursor-pointer rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
+			onclick={() => void save('published')}
+		>
+			{saving ? 'Syncing…' : status === 'published' ? 'Update Live Post' : 'Publish'}
+		</button>
+	</div>
+</Sheet>

@@ -1,0 +1,124 @@
+import { z } from 'zod';
+
+export const labCategoryIdSchema = z
+	.string()
+	.trim()
+	.min(1, 'Category is required')
+	.max(50)
+	.regex(/^[a-z0-9-]+$/, 'Category ID must use lowercase letters, numbers, and hyphens');
+
+export const categoryInputSchema = z.object({
+	id: labCategoryIdSchema,
+	label: z.string().trim().min(1, 'Label is required').max(80),
+	short: z.string().trim().min(1, 'Short label is required').max(30),
+	icon: z.string().trim().max(30).default('tag'),
+	sortOrder: z.number().int().min(0).default(0)
+});
+
+export type CategoryInput = z.infer<typeof categoryInputSchema>;
+
+export const labStatusSchema = z.enum(['draft', 'published']);
+
+export const componentItemSchema = z.object({
+	name: z.string().trim().min(1).max(120),
+	costInr: z.number().int().min(0).default(0),
+	note: z.string().trim().max(200).optional()
+});
+
+const safeHttpUrlSchema = z
+	.string()
+	.trim()
+	.url('Enter a valid URL')
+	.refine((v) => /^https?:\/\//i.test(v), 'URL must start with http:// or https://')
+	.or(z.literal(''));
+
+const safeCoverUrlSchema = z
+	.string()
+	.trim()
+	.max(500)
+	.refine(
+		(v) => v === '' || v.startsWith('/') || /^https?:\/\//i.test(v),
+		'Cover URL must be a relative path or start with http:// or https://'
+	);
+
+export const labPublishInputSchema = z.object({
+	sourcePageId: z.string().trim().min(1).optional(),
+	id: z.string().trim().min(1).optional(),
+	slug: z
+		.string()
+		.trim()
+		.max(120)
+		.regex(/^[a-z0-9-]*$/, 'Slug must use lowercase letters, numbers, and hyphens')
+		.optional()
+		.default(''),
+	category: labCategoryIdSchema,
+	title: z.string().trim().min(3, 'Title must be at least 3 characters').max(160),
+	summary: z.string().trim().max(500).default(''),
+	problem: z.string().max(2000).default(''),
+	components: z.array(componentItemSchema).default([]),
+	costInr: z.number().int().min(0).default(0),
+	youtubeUrl: safeHttpUrlSchema.default(''),
+	repoUrl: safeHttpUrlSchema.default(''),
+	coverUrl: safeCoverUrlSchema.default(''),
+	bodyMd: z.string().max(50_000).default(''),
+	results: z.string().max(5_000).default(''),
+	status: labStatusSchema.default('draft'),
+	featured: z.boolean().default(false)
+});
+
+export type LabPublishInput = z.infer<typeof labPublishInputSchema>;
+export type LabComponentItem = z.infer<typeof componentItemSchema>;
+
+export interface LabCategory {
+	id: string;
+	label: string;
+	short: string;
+	icon: string;
+	sortOrder: number;
+	postCount?: number;
+}
+
+export interface LabEntryView {
+	id: string;
+	sourcePageId: string | null;
+	slug: string;
+	category: string;
+	title: string;
+	summary: string;
+	problem: string;
+	components: LabComponentItem[];
+	costInr: number;
+	youtubeUrl: string;
+	repoUrl: string;
+	coverUrl: string;
+	bodyMd: string;
+	results: string;
+	status: 'draft' | 'published';
+	featured: boolean;
+	createdAt: number;
+	updatedAt: number;
+	publishedAt: number | null;
+}
+
+export interface ContactMessageView {
+	id: string;
+	name: string;
+	email: string;
+	topic: string;
+	message: string;
+	createdAt: number;
+}
+
+export function slugifyLabTitle(value: string): string {
+	return value
+		.toLowerCase()
+		.trim()
+		.replace(/[^a-z0-9]+/g, '-')
+		.replace(/^-+|-+$/g, '')
+		.slice(0, 100);
+}
+
+export function resolveLabCostInr(costInr: number, components: LabComponentItem[]): number {
+	if (costInr > 0) return costInr;
+	return components.reduce((sum, item) => sum + Math.max(0, Number(item.costInr) || 0), 0);
+}

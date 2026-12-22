@@ -1,0 +1,51 @@
+import { error, json } from '@sveltejs/kit';
+import { env } from 'cloudflare:workers';
+import { z } from 'zod';
+import { labPublishInputSchema, labStatusSchema } from '#lib/noruj-lab.js';
+import { parseBody, requireUser } from '#lib/server/http.js';
+import {
+	deleteLabEntry,
+	getLabEntryBySourcePage,
+	listLabEntries,
+	publishLabEntry,
+	setLabEntryStatus
+} from '#lib/server/noruj-lab.js';
+import type { RequestHandler } from './$types';
+
+const statusPatchSchema = z.object({
+	id: z.string().trim().min(1),
+	status: labStatusSchema
+});
+
+export const GET: RequestHandler = async (event) => {
+	requireUser(event);
+	const sourcePageId = event.url.searchParams.get('sourcePageId');
+	if (sourcePageId) {
+		const entry = await getLabEntryBySourcePage(env.DB, sourcePageId);
+		return json({ entry });
+	}
+	const entries = await listLabEntries(env.DB);
+	return json({ entries });
+};
+
+export const POST: RequestHandler = async (event) => {
+	const user = requireUser(event);
+	const input = await parseBody(event, labPublishInputSchema);
+	const entry = await publishLabEntry(env.DB, user.id, input);
+	return json({ entry });
+};
+
+export const PATCH: RequestHandler = async (event) => {
+	requireUser(event);
+	const input = await parseBody(event, statusPatchSchema);
+	await setLabEntryStatus(env.DB, input.id, input.status);
+	return json({ ok: true });
+};
+
+export const DELETE: RequestHandler = async (event) => {
+	requireUser(event);
+	const id = event.url.searchParams.get('id');
+	if (!id) throw error(400, 'Missing id');
+	await deleteLabEntry(env.DB, id);
+	return json({ ok: true });
+};

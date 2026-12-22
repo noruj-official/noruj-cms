@@ -1,0 +1,1 @@
+ALTER TABLE `lab_entries` DROP COLUMN `kind`;

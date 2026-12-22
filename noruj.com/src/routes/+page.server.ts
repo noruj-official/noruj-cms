@@ -1,0 +1,22 @@
+import { env as cfEnv } from "cloudflare:workers";
+import { fetchFlowLabFeed } from "#lib/server/flow-api";
+import { getYouTubeCatalog } from "#lib/server/youtube";
+import type { PageServerLoad } from "./$types";
+
+export const load: PageServerLoad = async ({ setHeaders }) => {
+	const { entries: latest, categories } = await fetchFlowLabFeed({ limit: 6 });
+
+	const videos = getYouTubeCatalog(cfEnv as object)
+		.then((yt) => yt.videos.slice(0, 3))
+		.catch(() => []);
+
+	setHeaders({
+		"cache-control": "public, max-age=0, s-maxage=300, stale-while-revalidate=3600",
+	});
+
+	return {
+		latest,
+		categories,
+		videos,
+	};
+};
