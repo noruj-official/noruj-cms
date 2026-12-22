@@ -97,10 +97,10 @@ export async function createTemplateFromPage(userId: string, input: z.infer<type
 		payload = parsed.data as DocPayload;
 	} else {
 		const schema = page.schema;
-		if (!schema) error(409, 'this database has no schema');
+		if (!schema) error(409, 'this project has no schema');
 		const known = new Set(schema.properties.map((p) => p.id));
 		const rows = await listRowsFull(userId, page.id);
-		if (rows.length > MAX_TEMPLATE_ROWS) error(413, `This database has ${rows.length} rows; a template keeps at most ${MAX_TEMPLATE_ROWS}.`);
+		if (rows.length > MAX_TEMPLATE_ROWS) error(413, `This project has ${rows.length} rows; a template keeps at most ${MAX_TEMPLATE_ROWS}.`);
 		const parsed = databasePayloadSchema.safeParse({
 			title: page.title,
 			icon: page.icon,
@@ -113,7 +113,7 @@ export async function createTemplateFromPage(userId: string, input: z.infer<type
 				...(r.cover ? { cover: r.cover } : {})
 			}))
 		});
-		if (!parsed.success) error(422, 'this database cannot be saved as a template');
+		if (!parsed.success) error(422, 'this project cannot be saved as a template');
 		payload = parsed.data as DatabasePayload;
 	}
 	const json = JSON.stringify(payload);

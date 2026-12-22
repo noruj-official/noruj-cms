@@ -1,6 +1,6 @@
 // What an embedded database needs from the server, and how a failure is told to the reader. Pure apart from the two
 // fetches, which are passed in so unit tests can answer them. Every request goes through the user's own session, so an id
-// that belongs to somebody else answers 404 exactly like an id that never existed: both read "Database unavailable".
+// that belongs to somebody else answers 404 exactly like an id that never existed: both read "Project unavailable".
 
 import { ApiError, dbApi } from '#lib/api.js';
 import type { RowSummary } from '#lib/db/types.js';
@@ -14,12 +14,12 @@ export type EmbedResult = { ok: true; data: EmbedData } | { ok: false; failure: 
 
 type Api = Pick<typeof dbApi, 'getPage' | 'listRows'>;
 
-/** Sentence shown under "Database unavailable". */
+/** Sentence shown under "Project unavailable". */
 export const UNAVAILABLE_TEXT: Record<Unavailable, string> = {
 	invalid: 'This embed does not point at a valid database.',
 	missing: 'It was deleted, or it is not in your workspace.',
 	trashed: 'It is in the trash. Restore it to see it here again.',
-	'not-database': 'The page it points at is not a database.'
+	'not-database': 'The page it points at is not a project.'
 };
 
 /** A failed request, sorted into "this database cannot be shown" (404 / 400 / in the trash) and "try again" (network, server). */
@@ -39,7 +39,7 @@ export async function loadEmbedded(id: string, api: Api = dbApi): Promise<EmbedR
 	if (!validPageId(id)) return { ok: false, failure: { kind: 'unavailable', reason: 'invalid' } };
 	const [page, rows] = await Promise.allSettled([api.getPage(id), api.listRows(id)]);
 	if (page.status === 'rejected') return { ok: false, failure: classifyFailure(page.reason) };
-	if (page.value.kind !== 'database') return { ok: false, failure: { kind: 'unavailable', reason: 'not-database' } };
+	if (page.value.kind !== 'project') return { ok: false, failure: { kind: 'unavailable', reason: 'not-database' } };
 	if (page.value.trashed_at !== null) return { ok: false, failure: { kind: 'unavailable', reason: 'trashed' } };
 	if (rows.status === 'rejected') return { ok: false, failure: classifyFailure(rows.reason) };
 	return { ok: true, data: { page: page.value, rows: rows.value } };

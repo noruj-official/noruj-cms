@@ -52,10 +52,22 @@ function hydrateDates<T extends RawDates>(
 	return { ...entry, publishedAt, createdAt, updatedAt };
 }
 
+export type SiteThemeAccent = "terracotta" | "blue" | "emerald" | "violet" | "amber" | "rose";
+export type SiteThemeMode = "system" | "light" | "dark";
+
+export interface SiteThemeConfig {
+	accent: SiteThemeAccent;
+	defaultMode: SiteThemeMode;
+}
+
+const VALID_THEME_ACCENTS = new Set<string>(["terracotta", "blue", "emerald", "violet", "amber", "rose"]);
+const DEFAULT_SITE_THEME: SiteThemeConfig = { accent: "terracotta", defaultMode: "system" };
+
 export async function fetchFlowSite(): Promise<{
 	routes: SiteRouteItem[];
 	navLinks: NavLinkItem[];
 	categories: CategoryItem[];
+	theme: SiteThemeConfig;
 }> {
 	try {
 		const res = await fetch(`${getFlowBaseUrl()}/api/public/site`, {
@@ -66,6 +78,7 @@ export async function fetchFlowSite(): Promise<{
 			routes?: SiteRouteItem[];
 			navRoutes?: SiteRouteItem[];
 			categories?: CategoryItem[];
+			theme?: { accent?: string; defaultMode?: string };
 		};
 		const routes = data.routes ?? [];
 		const visible = data.navRoutes ?? routes.filter((r) => r.visibleInNav);
@@ -73,16 +86,26 @@ export async function fetchFlowSite(): Promise<{
 			{ href: "/", label: "Home" },
 			...visible.map((r) => ({ href: `/${r.slug}`, label: r.label })),
 		];
+		const accent: SiteThemeAccent =
+			data.theme?.accent && VALID_THEME_ACCENTS.has(data.theme.accent)
+				? (data.theme.accent as SiteThemeAccent)
+				: "terracotta";
+		const defaultMode: SiteThemeMode =
+			data.theme?.defaultMode === "light" || data.theme?.defaultMode === "dark" || data.theme?.defaultMode === "system"
+				? data.theme.defaultMode
+				: "system";
 		return {
 			routes,
 			navLinks: navLinks.length > 1 ? navLinks : [...NAV_LINKS],
 			categories: data.categories?.length ? data.categories : [...DEFAULT_CATEGORIES],
+			theme: { accent, defaultMode },
 		};
 	} catch {
 		return {
 			routes: [],
 			navLinks: [...NAV_LINKS],
 			categories: [...DEFAULT_CATEGORIES],
+			theme: { ...DEFAULT_SITE_THEME },
 		};
 	}
 }

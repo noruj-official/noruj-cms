@@ -9,6 +9,7 @@
 	import { isComputedType, valueToText } from '#lib/db/values.js';
 	import ConfirmDialog from '../page/ConfirmDialog.svelte';
 	import Checkbox from '#lib/components/ui/Checkbox.svelte';
+	import Select from '#lib/components/ui/Select.svelte';
 	import CalcFooter from './CalcFooter.svelte';
 	import Cell from './cells/Cell.svelte';
 	import PropertiesMenu from './PropertiesMenu.svelte';
@@ -384,21 +385,42 @@
 			Clear
 		</button>
 		<span class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Set a property on the selected rows">
-			<select class={bulkInput} bind:value={bulkProp} onchange={() => (bulkValue = '')} aria-label="Property to set" data-testid="db-bulk-prop">
-				<option value="">Set property...</option>
-				{#each bulkProperties as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
-			</select>
+			<div class="w-40 shrink-0">
+				<Select
+					value={bulkProp}
+					options={[{ value: '', label: 'Set property…' }, ...bulkProperties.map((p) => ({ value: p.id, label: p.name }))]}
+					ariaLabel="Property to set"
+					size="sm"
+					testId="db-bulk-prop"
+					onValueChange={(next) => {
+						bulkProp = next;
+						bulkValue = '';
+					}}
+				/>
+			</div>
 			{#if bulkProperty}
 				{#if bulkProperty.type === 'select' || bulkProperty.type === 'multi_select'}
-					<select class={bulkInput} bind:value={bulkValue} aria-label="Value" data-testid="db-bulk-value">
-						<option value="">(empty)</option>
-						{#each bulkProperty.options ?? [] as o (o.id)}<option value={o.id}>{o.name}</option>{/each}
-					</select>
+					<div class="w-36 shrink-0">
+						<Select
+							value={bulkValue}
+							options={[{ value: '', label: '(empty)' }, ...(bulkProperty.options ?? []).map((o) => ({ value: o.id, label: o.name }))]}
+							ariaLabel="Value"
+							size="sm"
+							testId="db-bulk-value"
+							onValueChange={(next) => (bulkValue = next)}
+						/>
+					</div>
 				{:else if bulkProperty.type === 'checkbox'}
-					<select class={bulkInput} bind:value={bulkValue} aria-label="Value" data-testid="db-bulk-value">
-						<option value="">Unchecked</option>
-						<option value="true">Checked</option>
-					</select>
+					<div class="w-32 shrink-0">
+						<Select
+							value={bulkValue}
+							options={[{ value: '', label: 'Unchecked' }, { value: 'true', label: 'Checked' }]}
+							ariaLabel="Value"
+							size="sm"
+							testId="db-bulk-value"
+							onValueChange={(next) => (bulkValue = next)}
+						/>
+					</div>
 				{:else}
 					<input
 						class={bulkInput}
@@ -551,7 +573,18 @@
 								? `sticky left-0 z-10 ${selected.has(row.id) ? 'bg-accent-soft/50' : 'bg-surface group-hover:bg-surface-alt/60'}`
 								: ''}"
 						>
-							<Cell {store} property={p} {row} variant="grid" wrap={wrapped} />
+							{#if p.type === 'title' && row.issue_key}
+								<div class="flex min-w-0 items-center gap-1 pl-1">
+									<span class="shrink-0 rounded bg-surface-alt px-1.5 py-0.5 font-mono text-[10px] font-medium text-muted" data-testid="row-issue-key">
+										{row.issue_key}
+									</span>
+									<div class="min-w-0 flex-1">
+										<Cell {store} property={p} {row} variant="grid" wrap={wrapped} />
+									</div>
+								</div>
+							{:else}
+								<Cell {store} property={p} {row} variant="grid" wrap={wrapped} />
+							{/if}
 						</td>
 					{/each}
 					<td class="px-1 text-center align-middle">
@@ -655,15 +688,17 @@
 				<tr><td colspan={columns.length + (readonly ? 1 : 2)} class="px-4 py-6 text-center text-muted">{store.rows.length === 0 ? 'No rows yet.' : 'No rows match this view.'}</td></tr>
 			{/each}
 		</tbody>
-		<tfoot>
-			<tr class="border-t border-border bg-surface-alt/70" data-testid="db-calc-row">
-				{#if !readonly}<td></td>{/if}
-				{#each columns as p (p.id)}
-					<td class="px-0.5 py-0.5 align-middle"><CalcFooter {store} {view} property={p} /></td>
-				{/each}
-				<td></td>
-			</tr>
-		</tfoot>
+		{#if store.showCalc || Object.keys(view.calc ?? {}).length > 0}
+			<tfoot>
+				<tr class="border-t border-border bg-surface-alt/70" data-testid="db-calc-row">
+					{#if !readonly}<td></td>{/if}
+					{#each columns as p (p.id)}
+						<td class="px-0.5 py-0.5 align-middle"><CalcFooter {store} {view} property={p} /></td>
+					{/each}
+					<td></td>
+				</tr>
+			</tfoot>
+		{/if}
 	</table>
 </div>
 
@@ -691,23 +726,39 @@
 {#if panel?.kind === 'add' && !readonly}
 	<form class="mt-3 flex flex-wrap items-end gap-2 rounded-lg border border-border bg-surface p-3" onsubmit={(e) => { e.preventDefault(); addProperty(); }} data-testid="add-property-form">
 		<label class="text-xs text-muted">Name<input class="mt-1 block rounded-md border border-border bg-surface px-2 py-1 text-sm text-text focus-visible:ring-1 focus-visible:ring-accent focus-visible:outline-none" bind:value={newName} placeholder="e.g. Priority" required maxlength="100" data-testid="new-property-name" /></label>
-		<label class="text-xs text-muted">Type
-			<select class="mt-1 block rounded-md border border-border bg-surface px-2 py-1 text-sm text-text focus-visible:ring-1 focus-visible:ring-accent focus-visible:outline-none" bind:value={newType} data-testid="new-property-type">
-				{#each newTypes as t (t)}<option value={t}>{PROPERTY_LABEL[t] ?? t.replace('_', ' ')}</option>{/each}
-			</select>
-		</label>
-		<button type="submit" class="rounded-md bg-text px-3 py-1.5 text-sm text-surface hover:opacity-90" data-testid="create-property">Add</button>
-		<button type="button" class="px-2 py-1.5 text-sm text-muted hover:text-text" onclick={() => (panel = null)}>Cancel</button>
+		<div class="text-xs text-muted">
+			<span class="block">Type</span>
+			<div class="mt-1 w-40">
+				<Select
+					value={newType}
+					options={newTypes.map((t) => ({ value: t, label: PROPERTY_LABEL[t] ?? t.replace('_', ' ') }))}
+					ariaLabel="New property type"
+					size="sm"
+					testId="new-property-type"
+					onValueChange={(next) => (newType = next as Exclude<PropertyType, 'title'>)}
+				/>
+			</div>
+		</div>
+		<button type="submit" class="cursor-pointer rounded-md bg-text px-3 py-1.5 text-sm text-surface hover:opacity-90" data-testid="create-property">Add</button>
+		<button type="button" class="cursor-pointer px-2 py-1.5 text-sm text-muted hover:text-text" onclick={() => (panel = null)}>Cancel</button>
 	</form>
 {:else if panel?.kind === 'options' && !readonly}
 	{#if optionsProp}
 		{const p = $derived(optionsProp)}
 		<div class="mt-3 rounded-lg border border-border bg-surface p-3" data-testid="options-editor">
-			<div class="mb-2 flex items-center justify-between text-sm font-medium text-text">Options for “{p.name}”<button type="button" class="text-muted hover:text-text" onclick={() => (panel = null)}>Done</button></div>
+			<div class="mb-2 flex items-center justify-between text-sm font-medium text-text">Options for “{p.name}”<button type="button" class="cursor-pointer text-muted hover:text-text" onclick={() => (panel = null)}>Done</button></div>
 			<ul class="space-y-1">
 				{#each p.options ?? [] as o (o.id)}
 					<li class="flex items-center gap-2">
-						<select class="rounded-md border border-border bg-surface py-1 text-xs text-text focus-visible:ring-1 focus-visible:ring-accent focus-visible:outline-none" value={o.color} onchange={(e) => store.updateOption(p.id, o.id, { color: COLORS.find((c) => c === e.currentTarget.value) })} aria-label="Color">{#each COLORS as c (c)}<option value={c}>{c}</option>{/each}</select>
+						<div class="w-24 shrink-0">
+							<Select
+								value={o.color}
+								options={COLORS.map((c) => ({ value: c, label: c }))}
+								ariaLabel="Color"
+								size="sm"
+								onValueChange={(next) => store.updateOption(p.id, o.id, { color: COLORS.find((c) => c === next) })}
+							/>
+						</div>
 						<input class="flex-1 rounded-md border border-border bg-surface px-2 py-1 text-sm text-text focus-visible:ring-1 focus-visible:ring-accent focus-visible:outline-none" value={o.name} onchange={(e) => { if (!store.updateOption(p.id, o.id, { name: e.currentTarget.value })) e.currentTarget.value = o.name; }} aria-label="Option name" maxlength="60" />
 						<button type="button" class="inline-flex h-7 w-7 items-center justify-center rounded text-muted hover:bg-surface-alt hover:text-red-600" aria-label="Remove option" onclick={() => store.removeOption(p.id, o.id)}><X size={13} aria-hidden="true" /></button>
 					</li>

@@ -428,6 +428,17 @@ export function defaultDatabaseSchema(): DatabaseSchema {
 		properties: [
 			{ id: 'title', name: 'Name', type: 'title' },
 			{
+				id: 'type',
+				name: 'Type',
+				type: 'select',
+				options: [
+					{ id: 'task', name: 'Task', color: 'blue' },
+					{ id: 'feature', name: 'Feature', color: 'purple' },
+					{ id: 'bug', name: 'Bug', color: 'red' },
+					{ id: 'idea', name: 'Idea', color: 'yellow' }
+				]
+			},
+			{
 				id: 'status',
 				name: 'Status',
 				type: 'select',
@@ -437,11 +448,25 @@ export function defaultDatabaseSchema(): DatabaseSchema {
 					{ id: 'done', name: 'Done', color: 'green' }
 				]
 			},
+			{
+				id: 'priority',
+				name: 'Priority',
+				type: 'select',
+				options: [
+					{ id: 'low', name: 'Low', color: 'gray' },
+					{ id: 'medium', name: 'Medium', color: 'blue' },
+					{ id: 'high', name: 'High', color: 'orange' },
+					{ id: 'urgent', name: 'Urgent', color: 'red' }
+				]
+			},
 			{ id: 'due', name: 'Due', type: 'date' }
 		],
 		views: [
 			{ id: 'table', type: 'table', name: 'Table' },
-			{ id: 'board', type: 'board', name: 'Board', groupBy: 'status' }
+			{ id: 'board', type: 'board', name: 'Board', groupBy: 'status' },
+			{ id: 'list', type: 'list', name: 'List' },
+			{ id: 'gallery', type: 'gallery', name: 'Gallery' },
+			{ id: 'calendar', type: 'calendar', name: 'Calendar', dateProp: 'due' }
 		]
 	};
 }
@@ -546,7 +571,7 @@ export const rowCoverSchema = z
 	);
 
 export const createPageSchema = z.object({
-	kind: z.enum(['doc', 'database']),
+	kind: z.enum(['doc', 'project']),
 	parent_id: z.string().uuid().nullable().optional(),
 	title: z.string().max(300).optional(),
 	icon: iconSchema.nullable().optional()
@@ -628,7 +653,8 @@ export const updateRowSchema = z
 		content: docContentSchema.nullable(),
 		position: z.number().finite(),
 		icon: iconSchema.nullable(),
-		cover: rowCoverSchema.nullable()
+		cover: rowCoverSchema.nullable(),
+		sprint_id: z.string().min(1).max(100).nullable()
 	})
 	.partial()
 	.strict();
@@ -648,7 +674,7 @@ export type BulkRowsInput = z.infer<typeof bulkRowsSchema>;
 export type PageSummary = {
 	id: string;
 	parent_id: string | null;
-	kind: 'doc' | 'database';
+	kind: 'doc' | 'project';
 	title: string;
 	icon: string | null;
 	position: number;
@@ -676,7 +702,7 @@ export type SearchHit = {
 	page_id: string;
 	/** Rows: the row's id (same as `id`). Pages: null (the server always sends it; optional so client-made hits need not). */
 	row_id?: string | null;
-	kind: 'doc' | 'database';
+	kind: 'doc' | 'project';
 	title: string;
 	icon: string | null;
 	/** For rows: the database's title. */

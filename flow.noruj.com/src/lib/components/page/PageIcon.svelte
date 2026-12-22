@@ -7,7 +7,7 @@
 	 * uploaded image (`file:<key>`, shown from our own /api/files, never from an outside address) or nothing, which
 	 * shows a crisp Lucide icon for the kind of page. A malformed value falls back to the default too.
 	 */
-	let { icon, kind = 'doc', class: className = '' }: { icon: string | null | undefined; kind?: 'doc' | 'database'; class?: string } = $props();
+	let { icon, kind = 'doc', class: className = '' }: { icon: string | null | undefined; kind?: 'doc' | 'project'; class?: string } = $props();
 	const parsed = $derived(parseIcon(icon));
 </script>
 
@@ -16,7 +16,7 @@
 		<img src="/api/files/{parsed.key}" alt="" class="inline-block h-[1.1em] w-[1.1em] rounded object-cover" draggable="false" data-testid="page-icon-image" />
 	{:else if parsed?.kind === 'emoji'}
 		<span class="text-[0.95em] leading-none">{parsed.text}</span>
-	{:else if kind === 'database'}
+	{:else if kind === 'project'}
 		<Database size={14} class="text-muted" />
 	{:else}
 		<FileText size={14} class="text-muted" />

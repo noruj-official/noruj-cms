@@ -34,17 +34,17 @@
 	const tone = $derived(
 		past
 			? range
-				? 'border-blue-200 bg-blue-50 text-blue-950 hover:bg-blue-100 dark:border-blue-900 dark:bg-neutral-900 dark:text-blue-100 dark:hover:bg-neutral-800'
-				: 'border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800'
+				? 'border-accent/25 bg-accent-soft/50 text-text hover:bg-accent-soft'
+				: 'border-border bg-surface-alt/70 text-muted hover:bg-surface-alt hover:text-text'
 			: range
-				? 'border-blue-300 bg-blue-100 text-blue-950 hover:bg-blue-200 dark:border-blue-700 dark:bg-blue-950 dark:text-blue-50 dark:hover:bg-blue-900'
-				: 'border-neutral-300 bg-neutral-100 text-neutral-900 hover:bg-neutral-200 dark:border-neutral-600 dark:bg-neutral-800 dark:text-neutral-100 dark:hover:bg-neutral-700'
+				? 'border-accent/40 bg-accent-soft text-accent hover:bg-accent-soft/80'
+				: 'border-border bg-surface text-text shadow-xs hover:border-accent/40 hover:bg-surface-alt'
 	);
 </script>
 
 <button
 	type="button"
-	class="relative z-10 flex h-6 items-center gap-1 border px-1.5 text-left text-xs select-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none {tone} {seg.fromPrev
+	class="relative z-10 flex h-6 cursor-pointer items-center gap-1 border px-1.5 text-left text-xs transition-colors select-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none {tone} {seg.fromPrev
 		? 'rounded-l-none border-l-0'
 		: 'rounded-l-md'} {seg.toNext ? 'rounded-r-none border-r-0' : 'rounded-r-md'} {movable ? 'cursor-grab' : ''} {dragging ? 'opacity-50' : ''}"
 	style="margin-left: {left}; width: calc({seg.span * 100}% + {seg.span - 1}px - {left} - {right});"

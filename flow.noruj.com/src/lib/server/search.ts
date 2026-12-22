@@ -8,7 +8,7 @@ const MAX_QUERY_CHARS = 200;
 /** Documents bigger than this get no excerpt (the title/body match itself still works). Bounds work per search. */
 const MAX_SNIPPET_SOURCE_BYTES = 200_000;
 
-type PageRow = { id: string; kind: 'doc' | 'database'; title: string; icon: string | null };
+type PageRow = { id: string; kind: 'doc' | 'project'; title: string; icon: string | null };
 type RowRow = { id: string; page_id: string; props: string; page_title: string; page_icon: string | null };
 
 /**
@@ -138,7 +138,7 @@ export async function searchWorkspace(userId: string, rawQuery: string, limit = 
 			id: r.id,
 			page_id: r.page_id,
 			row_id: r.id,
-			kind: 'database',
+			kind: 'project',
 			title: t.title,
 			icon: r.page_icon,
 			context: r.page_title,

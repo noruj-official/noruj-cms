@@ -27,7 +27,7 @@ export function notInCode({ state, range }: { state: EditorState; range: { from:
 
 function toItem(p: SuggestablePage): PageItem {
 	const parent = p.parent_id ? workspace.byId(p.parent_id) : undefined;
-	const hint = [p.kind === 'database' ? 'Database' : null, parent ? `in ${parent.title || UNTITLED}` : null].filter(Boolean).join(' · ');
+	const hint = [p.kind === 'project' ? 'Project' : null, parent ? `in ${parent.title || UNTITLED}` : null].filter(Boolean).join(' · ');
 	return { id: p.id, title: p.title || UNTITLED, hint: hint || undefined, lead: { type: 'page', icon: p.icon, kind: p.kind }, page: p };
 }
 

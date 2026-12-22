@@ -7,6 +7,7 @@ import type { BulkRowsInput, CreateRowInput, DatabaseSchema, UpdateRowInput } fr
 import { extractDocText, MAX_ROW_BODY_CHARS, rowIndexText } from '#lib/search-text.js';
 import { byteLength } from './http.js';
 import { place, type Placement, type Sibling, type Slot } from './placement.js';
+import { allocateIssueKey } from './projects.js';
 import { checkProps, isBlankDoc, remapProperties, remapRowProps, withoutNulls, type CheckedProps } from './rows-pure.js';
 import { assertIconFile, assertOwnsFile, lockedCol, lockedError, MAX_DOC_BYTES, notLockedSql } from './workspace.js';
 
@@ -37,11 +38,13 @@ type RowDb = {
 	updated_at: number;
 	icon: string | null;
 	cover: string | null;
+	issue_key: string | null;
+	sprint_id: string | null;
 };
 type SummaryDb = Omit<RowDb, 'content'> & { has_content: number };
 
-const SUMMARY_COLUMNS = 'id, page_id, props, position, created_at, updated_at, icon, cover, (content IS NOT NULL) AS has_content';
-const FULL_COLUMNS = 'id, page_id, props, content, position, created_at, updated_at, icon, cover';
+const SUMMARY_COLUMNS = 'id, page_id, props, position, created_at, updated_at, icon, cover, issue_key, sprint_id, (content IS NOT NULL) AS has_content';
+const FULL_COLUMNS = 'id, page_id, props, content, position, created_at, updated_at, icon, cover, issue_key, sprint_id';
 
 const toSummary = (r: SummaryDb): RowSummary => ({
 	id: r.id,
@@ -52,7 +55,9 @@ const toSummary = (r: SummaryDb): RowSummary => ({
 	updated_at: r.updated_at,
 	icon: r.icon,
 	cover: r.cover,
-	has_content: r.has_content === 1
+	has_content: r.has_content === 1,
+	issue_key: r.issue_key ?? null,
+	sprint_id: r.sprint_id ?? null
 });
 const toFull = (r: RowDb, doc: unknown = r.content ? JSON.parse(r.content) : null): RowFull => ({
 	...toSummary({ ...r, has_content: r.content === null ? 0 : 1 }),
@@ -60,7 +65,7 @@ const toFull = (r: RowDb, doc: unknown = r.content ? JSON.parse(r.content) : nul
 });
 
 // -------------------------------------------------------------------------------------------------------- loading
-type DbHead = { id: string; kind: 'doc' | 'database'; trashed_at: number | null; schema: string | null; locked: number };
+type DbHead = { id: string; kind: 'doc' | 'project'; trashed_at: number | null; schema: string | null; locked: number };
 
 /** The properties of a stored schema ([] when it is missing or damaged: a row write then refuses every property). */
 export function propertiesOf(schemaJson: string | null): Property[] {
@@ -72,7 +77,7 @@ export function propertiesOf(schemaJson: string | null): Property[] {
 	}
 }
 
-/** A database page of the user, live (404 / 400 not a database / 409 trashed). The schema is only read when asked for. */
+/** A database page of the user, live (404 / 400 not a project / 409 trashed). The schema is only read when asked for. */
 async function loadDatabase(userId: string, pageId: string, withSchema: boolean): Promise<{ page: DbHead; properties: Property[] }> {
 	const page = await db()
 		.prepare(
@@ -83,7 +88,7 @@ async function loadDatabase(userId: string, pageId: string, withSchema: boolean)
 		.bind(pageId, userId)
 		.first<DbHead>();
 	if (!page) error(404, 'page not found');
-	if (page.kind !== 'database') error(400, 'not a database');
+	if (page.kind !== 'project') error(400, 'not a project');
 	if (page.trashed_at !== null) error(409, 'database is in the trash');
 	return { page, properties: withSchema ? propertiesOf(page.schema) : [] };
 }
@@ -136,7 +141,7 @@ export async function listRowsFull(userId: string, pageId: string): Promise<RowF
 export async function getRow(userId: string, id: string): Promise<RowFull> {
 	const r = await db()
 		.prepare(
-			`SELECT r.id, r.page_id, r.props, r.content, r.position, r.created_at, r.updated_at, r.icon, r.cover, p.trashed_at AS page_trashed
+			`SELECT r.id, r.page_id, r.props, r.content, r.position, r.created_at, r.updated_at, r.icon, r.cover, r.issue_key, r.sprint_id, p.trashed_at AS page_trashed
 			   FROM db_rows r JOIN pages p ON p.id = r.page_id AND p.user_id = ?2 WHERE r.id = ?1 AND r.user_id = ?2`
 		)
 		.bind(id, userId)
@@ -245,7 +250,7 @@ const slotOf = (input: { before_id?: string; after_id?: string }): Slot | null =
 
 /** The page must still be a live, unlocked database of the user (repeated inside every write statement). */
 const writableSql = (pageExpr: string, userExpr: string): string =>
-	`EXISTS (SELECT 1 FROM pages wp WHERE wp.id = ${pageExpr} AND wp.user_id = ${userExpr} AND wp.kind = 'database' AND wp.trashed_at IS NULL) AND ${notLockedSql(pageExpr, userExpr)}`;
+	`EXISTS (SELECT 1 FROM pages wp WHERE wp.id = ${pageExpr} AND wp.user_id = ${userExpr} AND wp.kind = 'project' AND wp.trashed_at IS NULL) AND ${notLockedSql(pageExpr, userExpr)}`;
 
 // ------------------------------------------------------------------------------------------------------- create
 export type CreatedRow = { row: RowFull; created: boolean };
@@ -281,18 +286,19 @@ export async function createRow(userId: string, pageId: string, input: CreateRow
 
 	const id = input.id ?? crypto.randomUUID();
 	const t = now();
+	const issueKey = await allocateIssueKey(db(), userId, pageId);
 	const results = await db().batch([
 		...(placement ? renumberStatements(userId, pageId, placement.renumber) : []),
 		db()
 			.prepare(
-				`INSERT INTO db_rows (id, user_id, page_id, props, content, search_text, icon, cover, position, created_at, updated_at)
-				 SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8,
-				        COALESCE(?9, (SELECT COALESCE(MAX(position), 0) + 1 FROM db_rows WHERE page_id = ?3 AND user_id = ?2)), ?10, ?10
-				  WHERE (SELECT COUNT(*) FROM db_rows WHERE page_id = ?3 AND user_id = ?2) < ?11
+				`INSERT INTO db_rows (id, user_id, page_id, props, content, search_text, icon, cover, issue_key, position, created_at, updated_at)
+				 SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9,
+				        COALESCE(?10, (SELECT COALESCE(MAX(position), 0) + 1 FROM db_rows WHERE page_id = ?3 AND user_id = ?2)), ?11, ?11
+				  WHERE (SELECT COUNT(*) FROM db_rows WHERE page_id = ?3 AND user_id = ?2) < ?12
 				    AND NOT EXISTS (SELECT 1 FROM db_rows WHERE id = ?1)
 				    AND ${writableSql('?3', '?2')}`
 			)
-			.bind(id, userId, pageId, propsJson, body.json, rowIndexText(properties, props, body.text), look.icon ?? null, look.cover ?? null, placement?.position ?? null, t, LIMITS.rows)
+			.bind(id, userId, pageId, propsJson, body.json, rowIndexText(properties, props, body.text), look.icon ?? null, look.cover ?? null, issueKey, placement?.position ?? null, t, LIMITS.rows)
 	]);
 	if ((results[results.length - 1]?.meta.changes ?? 0) !== 1) return explainRefusedInsert(userId, pageId, input.id);
 	return { row: await getRow(userId, id), created: true };
@@ -361,6 +367,18 @@ export async function updateRow(userId: string, id: string, patch: UpdateRowInpu
 	if (patch.position !== undefined) {
 		sets.push('position = ?');
 		vals.push(patch.position);
+	}
+	if (patch.sprint_id !== undefined) {
+		if (patch.sprint_id !== null) {
+			const sp = await db()
+				.prepare('SELECT id FROM sprints WHERE id = ? AND page_id = ? AND user_id = ?')
+				.bind(patch.sprint_id, head.page_id, userId)
+				.first<{ id: string }>();
+			if (!sp) error(400, 'sprint not found in this project');
+		}
+		sets.push('sprint_id = ?');
+		vals.push(patch.sprint_id);
+		touches = true;
 	}
 	if (sets.length === 0) return getRow(userId, id);
 	if (touches) {
@@ -636,7 +654,7 @@ export async function planSchemaWrite(userId: string, pageId: string, currentJso
 	}
 	if (targets.size > 0) {
 		const { results } = await db()
-			.prepare(`SELECT id FROM pages WHERE user_id = ?1 AND kind = 'database' AND trashed_at IS NULL AND id IN (SELECT value FROM json_each(?2))`)
+			.prepare(`SELECT id FROM pages WHERE user_id = ?1 AND kind = 'project' AND trashed_at IS NULL AND id IN (SELECT value FROM json_each(?2))`)
 			.bind(userId, JSON.stringify([...targets]))
 			.all<{ id: string }>();
 		const found = new Set(results.map((r) => r.id));
@@ -699,7 +717,7 @@ export async function refreshAfterSchemaWrite(userId: string, pageId: string, ne
  * Relations to databases that are NOT part of the copy keep pointing at the original rows. Everything is user-scoped.
  */
 export async function planRowCopyWithRemap(userId: string, tree: { id: string; kind: string }[], newId: ReadonlyMap<string, string>): Promise<D1PreparedStatement[] | null> {
-	const databaseIds = tree.filter((p) => p.kind === 'database').map((p) => p.id);
+	const databaseIds = tree.filter((p) => p.kind === 'project').map((p) => p.id);
 	if (databaseIds.length === 0) return null;
 	const idsJson = JSON.stringify(databaseIds);
 	const databaseMap = new Map(databaseIds.map((id) => [id, newId.get(id)!]));

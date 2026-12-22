@@ -19,7 +19,7 @@ const KEYS_PER_LOOKUP = 100;
 // Markdown and CSV can be a little longer than the JSON they come from; this much slack is allowed while writing.
 const WRITE_SLACK = 1.25;
 
-type PagePlan = { id: string; kind: 'doc' | 'database'; title: string };
+type PagePlan = { id: string; kind: 'doc' | 'project'; title: string };
 type ImagePlan = { key: string; name: string; size: number };
 export type ZipPlan = { pages: PagePlan[]; images: ImagePlan[]; files: number; bytes: number };
 
@@ -130,7 +130,7 @@ async function* zipBytes(userId: string, plan: ZipPlan): AsyncGenerator<Uint8Arr
 			}
 			yield* emit(uniqueName(row.title, 'md', used), [encoder.encode(relinkImages(pageToMarkdown(row.title, content), names))]);
 		} else {
-			const row = await env.DB.prepare('SELECT title, schema FROM pages WHERE id = ? AND user_id = ? AND trashed_at IS NULL AND kind = ?').bind(page.id, userId, 'database').first<{ title: string; schema: string | null }>();
+			const row = await env.DB.prepare('SELECT title, schema FROM pages WHERE id = ? AND user_id = ? AND trashed_at IS NULL AND kind = ?').bind(page.id, userId, 'project').first<{ title: string; schema: string | null }>();
 			if (!row) continue;
 			let schema = defaultDatabaseSchema();
 			try {

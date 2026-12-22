@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Dialog } from 'bits-ui';
-	import { X } from '@lucide/svelte';
+	import { Eye, LayoutTemplate, Plus, Search, Trash2, X } from '@lucide/svelte';
 	import { cubicOut } from 'svelte/easing';
 	import { fade, fly } from 'svelte/transition';
 	import { goto } from '$app/navigation';
@@ -19,8 +19,19 @@
 	let { data }: PageProps = $props();
 
 	const builtin = BUILTIN_TEMPLATES.map((t) => ({
-		summary: { id: t.id, name: t.name, description: t.description, kind: t.kind, icon: t.icon, builtin: true, created_at: null, category: t.category } satisfies TemplateSummary,
-		payload: (t.kind === 'doc' ? { title: t.title, icon: t.icon, content: t.content } : { title: t.title, icon: t.icon, schema: t.schema, rows: t.rows }) as TemplatePayload
+		summary: {
+			id: t.id,
+			name: t.name,
+			description: t.description,
+			kind: t.kind,
+			icon: t.icon,
+			builtin: true,
+			created_at: null,
+			category: t.category
+		} satisfies TemplateSummary,
+		payload: (t.kind === 'doc'
+			? { title: t.title, icon: t.icon, content: t.content }
+			: { title: t.title, icon: t.icon, schema: t.schema, rows: t.rows }) as TemplatePayload
 	}));
 	let mine = $state<TemplateSummary[]>(untrack(() => data.mine));
 
@@ -30,23 +41,25 @@
 		const raw = page.url.searchParams.get('parent');
 		return raw && UUID.test(raw) ? raw : null;
 	});
-	const parentTitle = $derived(parentId ? (workspace.byId(parentId)?.title || 'Untitled') : null);
+	const parentTitle = $derived(parentId ? workspace.byId(parentId)?.title || 'Untitled' : null);
 
 	const message = (e: unknown, fallback: string) => (e instanceof Error && e.message ? e.message : fallback);
-	const focus = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:ring-accent focus-visible:outline-accent';
-	const primary = `rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:opacity-90 disabled:opacity-60 dark:text-bg ${focus}`;
-	const secondary = `rounded-md border border-border bg-surface px-3 py-1.5 text-sm text-text hover:bg-surface-alt disabled:opacity-60 ${focus}`;
+	const focus = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
+	const primary = `inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-accent px-3.5 py-1.5 text-sm font-medium text-white shadow-xs transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 ${focus}`;
+	const secondary = `inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 text-sm font-medium text-text shadow-xs transition-colors hover:bg-surface-alt disabled:cursor-not-allowed disabled:opacity-60 ${focus}`;
 
 	// ---------------------------------------------------------------------------------------------- filter
 	let query = $state('');
-	let kind = $state<'all' | 'doc' | 'database'>('all');
-	const matches = (t: TemplateSummary) => (kind === 'all' || t.kind === kind) && (query.trim() === '' || `${t.name} ${t.description}`.toLowerCase().includes(query.trim().toLowerCase()));
+	let kind = $state<'all' | 'doc' | 'project'>('all');
+	const matches = (t: TemplateSummary) =>
+		(kind === 'all' || t.kind === kind) &&
+		(query.trim() === '' || `${t.name} ${t.description}`.toLowerCase().includes(query.trim().toLowerCase()));
 	const shownBuiltin = $derived(builtin.filter((t) => matches(t.summary)));
 	const shownMine = $derived(mine.filter(matches));
 	const KINDS = [
 		['all', 'All'],
 		['doc', 'Documents'],
-		['database', 'Databases']
+		['project', 'Projects']
 	] as const;
 
 	// ---------------------------------------------------------------------------------------------- use
@@ -56,8 +69,11 @@
 		usingId = t.id;
 		useError = null;
 		try {
-			const r = await api<{ url: string }>(`/api/templates/${t.id}/use`, { method: 'POST', json: parentId ? { parent_id: parentId } : {} });
-			await workspace.refresh(); // the new page appears in the sidebar
+			const r = await api<{ url: string }>(`/api/templates/${t.id}/use`, {
+				method: 'POST',
+				json: parentId ? { parent_id: parentId } : {}
+			});
+			await workspace.refresh();
 			await goto(r.url);
 		} catch (e) {
 			useError = `Could not use “${t.name}”: ${message(e, 'something went wrong')}`;
@@ -76,7 +92,8 @@
 			const r = await api<TemplateSummary & { payload: TemplatePayload }>(`/api/templates/${t.id}`);
 			if (previewing?.summary.id === t.id) previewing = { summary: t, payload: r.payload };
 		} catch (e) {
-			if (previewing?.summary.id === t.id) previewing = { summary: t, payload: null, error: message(e, 'Could not load the preview.') };
+			if (previewing?.summary.id === t.id)
+				previewing = { summary: t, payload: null, error: message(e, 'Could not load the preview.') };
 		}
 	}
 
@@ -92,7 +109,9 @@
 
 	const candidates = $derived(
 		[...workspace.pages]
-			.filter((p) => pageQuery.trim() === '' || (p.title || 'Untitled').toLowerCase().includes(pageQuery.trim().toLowerCase()))
+			.filter(
+				(p) => pageQuery.trim() === '' || (p.title || 'Untitled').toLowerCase().includes(pageQuery.trim().toLowerCase())
+			)
 			.sort((a, b) => b.updated_at - a.updated_at)
 	);
 	const SHOWN_PAGES = 50;
@@ -110,7 +129,14 @@
 		saveBusy = true;
 		saveError = null;
 		try {
-			const t = await api<TemplateSummary>('/api/templates', { method: 'POST', json: { page_id: pickedId, name: name.trim() || undefined, description: description.trim() || undefined } });
+			const t = await api<TemplateSummary>('/api/templates', {
+				method: 'POST',
+				json: {
+					page_id: pickedId,
+					name: name.trim() || undefined,
+					description: description.trim() || undefined
+				}
+			});
 			mine = [t, ...mine];
 			saving = false;
 			note = `Saved “${t.name}” as a template.`;
@@ -145,46 +171,89 @@
 
 {#snippet badge(t: TemplateSummary)}
 	<span
-		class="inline-block rounded-full px-2 py-0.5 text-xs font-medium {t.kind === 'database' ? 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200' : 'bg-accent-soft text-accent'}"
-		data-testid="template-kind">{t.kind === 'database' ? 'Database' : 'Document'}</span
+		class="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium {t.kind === 'project'
+			? 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950/80 dark:text-emerald-200'
+			: 'bg-accent-soft text-accent'}"
+		data-testid="template-kind"
 	>
+		{t.kind === 'project' ? 'Project' : 'Document'}
+	</span>
 {/snippet}
 
 {#snippet card(t: TemplateSummary, payload: TemplatePayload | null)}
-	<article class="group flex flex-col overflow-hidden rounded-xl border border-border bg-surface transition-shadow hover:shadow-md" data-testid="template-card" data-template-id={t.id} data-kind={t.kind}>
+	<article
+		class="group flex flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/40 hover:shadow-md"
+		data-testid="template-card"
+		data-template-id={t.id}
+		data-kind={t.kind}
+	>
 		<button
 			type="button"
-			class="relative block h-44 w-full overflow-hidden border-b border-border bg-bg p-3 text-left {focus}"
+			class="relative block h-44 w-full cursor-pointer overflow-hidden border-b border-border bg-bg/70 p-3.5 text-left transition-colors group-hover:bg-bg {focus}"
 			aria-label="Preview {t.name}"
 			onclick={() => void preview(t, payload)}
 			data-testid="preview-template"
 		>
 			{#if payload}
-				<div class="pointer-events-none text-[11px] leading-snug select-none [mask-image:linear-gradient(to_bottom,black_65%,transparent)]" aria-hidden="true">
+				<div
+					class="pointer-events-none text-[11px] leading-snug select-none [mask-image:linear-gradient(to_bottom,black_62%,transparent)]"
+					aria-hidden="true"
+				>
 					<TemplatePreview {payload} compact />
 				</div>
 			{:else}
-				<div class="flex h-full flex-col items-center justify-center gap-1 text-muted">
+				<div class="flex h-full flex-col items-center justify-center gap-1.5 text-muted">
 					<PageIcon icon={t.icon} kind={t.kind} class="text-4xl" />
-					<span class="text-xs">Click to preview</span>
+					<span class="text-xs font-medium">Click to preview</span>
 				</div>
 			{/if}
+			<span
+				class="pointer-events-none absolute right-2.5 bottom-2.5 inline-flex items-center gap-1 rounded-full border border-border bg-surface/95 px-2.5 py-1 text-[11px] font-medium text-text opacity-0 shadow-xs backdrop-blur-xs transition-opacity duration-150 group-hover:opacity-100"
+				aria-hidden="true"
+			>
+				<Eye size={12} />
+				Preview
+			</span>
 		</button>
-		<div class="flex flex-1 flex-col gap-3 p-4">
+
+		<div class="flex flex-1 flex-col gap-3.5 p-4">
 			<div class="flex items-start gap-3">
-				<PageIcon icon={t.icon} kind={t.kind} class="text-2xl leading-none" />
+				<span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-surface-alt/80 ring-1 ring-border/70">
+					<PageIcon icon={t.icon} kind={t.kind} class="text-xl leading-none" />
+				</span>
 				<div class="min-w-0 flex-1">
-					<h3 class="font-semibold text-text [overflow-wrap:anywhere]" data-testid="template-name-text">{t.name}</h3>
-					<p class="mt-0.5 text-sm text-muted [overflow-wrap:anywhere]" data-testid="template-description-text">{t.description || 'No description'}</p>
+					<h3 class="text-sm font-semibold text-text [overflow-wrap:anywhere]" data-testid="template-name-text">{t.name}</h3>
+					<p class="mt-0.5 line-clamp-2 text-xs leading-relaxed text-muted [overflow-wrap:anywhere]" data-testid="template-description-text">
+						{t.description || 'No description'}
+					</p>
 				</div>
 			</div>
-			<div class="mt-auto flex flex-wrap items-center justify-between gap-2">
+
+			<div class="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3">
 				{@render badge(t)}
-				<div class="flex gap-2">
+				<div class="flex items-center gap-1.5">
 					{#if !t.builtin}
-						<button type="button" class="{secondary} text-red-700 dark:text-red-400" onclick={() => (deleting = t)} aria-label="Delete template {t.name}" data-testid="delete-template">Delete</button>
+						<button
+							type="button"
+							class="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs font-medium text-red-700 transition-colors hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/60 {focus}"
+							onclick={() => (deleting = t)}
+							aria-label="Delete template {t.name}"
+							data-testid="delete-template"
+						>
+							<Trash2 size={12} aria-hidden="true" />
+							Delete
+						</button>
 					{/if}
-					<button type="button" class={primary} disabled={usingId !== null} onclick={() => void use(t)} aria-label="Use template {t.name}" data-testid="use-template">{usingId === t.id ? 'Creating…' : 'Use template'}</button>
+					<button
+						type="button"
+						class="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-white shadow-xs transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 {focus}"
+						disabled={usingId !== null}
+						onclick={() => void use(t)}
+						aria-label="Use template {t.name}"
+						data-testid="use-template"
+					>
+						{usingId === t.id ? 'Creating…' : 'Use template'}
+					</button>
 				</div>
 			</div>
 		</div>
@@ -192,62 +261,121 @@
 {/snippet}
 
 <div class="mx-auto max-w-6xl px-4 py-8 text-text sm:px-6 sm:py-10" data-testid="templates-page">
-	<div class="flex flex-wrap items-start justify-between gap-3">
-		<div>
-			<h1 class="text-2xl font-semibold text-text">Templates</h1>
-			<p class="mt-1 text-sm text-muted">Start from a ready-made page, or save one of yours to use again. A template is only copied: it is never changed.</p>
+	<!-- Editorial header -->
+	<header class="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-6">
+		<div class="flex items-start gap-3.5">
+			<span class="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-accent-soft text-accent shadow-xs ring-1 ring-accent/15">
+				<LayoutTemplate size={20} aria-hidden="true" />
+			</span>
+			<div>
+				<p class="font-mono text-[11px] font-medium tracking-wider text-accent uppercase">Gallery</p>
+				<h1 class="mt-0.5 text-2xl font-semibold tracking-tight text-text sm:text-3xl">Templates</h1>
+				<p class="mt-1 text-sm text-muted">Start from a ready-made structure, or save any page to reuse. Templates are always copied, never modified.</p>
+			</div>
 		</div>
-		<button type="button" class={primary} onclick={openSave} data-testid="save-as-template">Save a page as template</button>
-	</div>
+		<button type="button" class={primary} onclick={openSave} data-testid="save-as-template">
+			<Plus size={15} aria-hidden="true" />
+			Save a page as template
+		</button>
+	</header>
 
 	{#if parentTitle}
-		<p class="mt-4 rounded-md bg-surface-alt px-3 py-2 text-sm text-text" data-testid="template-parent-note">The new page will be created inside “{parentTitle}”.</p>
+		<p class="mt-5 rounded-xl border border-accent/25 bg-accent-soft/50 px-3.5 py-2.5 text-sm text-text" data-testid="template-parent-note">
+			The new page will be created inside <strong class="font-semibold">“{parentTitle}”</strong>.
+		</p>
 	{/if}
-	{#if note}<p role="status" class="mt-4 text-sm text-green-800 dark:text-green-300" data-testid="template-note">{note}</p>{/if}
-	{#if useError}<p role="alert" class="mt-4 text-sm text-red-700 dark:text-red-400" data-testid="template-error">{useError}</p>{/if}
+	{#if note}
+		<p role="status" class="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-sm text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-emerald-200" data-testid="template-note">
+			{note}
+		</p>
+	{/if}
+	{#if useError}
+		<p role="alert" class="mt-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-sm text-red-800 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300" data-testid="template-error">
+			{useError}
+		</p>
+	{/if}
 
-	<div class="mt-6 flex flex-wrap items-center gap-3">
-		<div class="min-w-0 flex-1 basis-56">
+	<!-- Filter & Search toolbar -->
+	<div class="mt-6 flex flex-wrap items-center justify-between gap-3">
+		<div class="relative min-w-0 flex-1 basis-60 max-w-md">
 			<label for="template-search" class="sr-only">Search templates</label>
-			<input id="template-search" type="search" bind:value={query} placeholder="Search templates" autocomplete="off" class="block w-full rounded-md border-border bg-surface text-sm text-text placeholder:text-muted focus:border-accent focus:ring-accent" data-testid="template-search" />
+			<Search size={15} class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" aria-hidden="true" />
+			<input
+				id="template-search"
+				type="search"
+				bind:value={query}
+				placeholder="Search templates…"
+				autocomplete="off"
+				class="block w-full rounded-xl border border-border bg-surface py-2 pr-3 pl-9 text-sm text-text shadow-xs placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/20"
+				data-testid="template-search"
+			/>
 		</div>
-		<div class="flex gap-1" role="group" aria-label="Show">
+		<div class="inline-flex rounded-xl border border-border bg-surface-alt/60 p-1" role="group" aria-label="Show">
 			{#each KINDS as [value, label] (value)}
 				<button
 					type="button"
 					aria-pressed={kind === value}
-					class="rounded-full border px-3 py-1 text-sm {focus} {kind === value ? 'border-accent bg-accent text-white dark:text-bg' : 'border-border bg-surface text-text hover:bg-surface-alt'}"
+					class="cursor-pointer rounded-lg px-3.5 py-1.5 text-xs font-medium transition-all duration-150 {focus} {kind === value
+						? 'bg-surface text-text shadow-xs'
+						: 'text-muted hover:text-text'}"
 					onclick={() => (kind = value)}
-					data-testid="template-filter-{value}">{label}</button
+					data-testid="template-filter-{value}"
 				>
+					{label}
+				</button>
 			{/each}
 		</div>
 	</div>
 
+	<!-- Built-in templates -->
 	<section class="mt-8" aria-labelledby="builtin-title" data-testid="builtin-templates">
-		<h2 id="builtin-title" class="text-sm font-semibold tracking-wide text-muted uppercase">Built-in templates</h2>
-		<div class="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+		<div class="flex items-center justify-between">
+			<h2 id="builtin-title" class="text-xs font-semibold tracking-wider text-muted uppercase">Built-in templates</h2>
+			<span class="rounded-full bg-surface-alt px-2.5 py-0.5 font-mono text-[11px] font-medium text-muted">{shownBuiltin.length}</span>
+		</div>
+		<div class="mt-3.5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
 			{#each shownBuiltin as t (t.summary.id)}
 				{@render card(t.summary, t.payload)}
 			{/each}
 		</div>
-		{#if shownBuiltin.length === 0}<p class="mt-3 text-sm text-muted" data-testid="no-builtin-match">No built-in template matches.</p>{/if}
+		{#if shownBuiltin.length === 0}
+			<p class="mt-4 rounded-xl border border-dashed border-border bg-surface-alt/30 px-4 py-8 text-center text-sm text-muted" data-testid="no-builtin-match">
+				No built-in template matches your filter.
+			</p>
+		{/if}
 	</section>
 
-	<section class="mt-10" aria-labelledby="mine-title" data-testid="my-templates">
-		<h2 id="mine-title" class="text-sm font-semibold tracking-wide text-muted uppercase">My templates</h2>
+	<!-- My templates -->
+	<section class="mt-12" aria-labelledby="mine-title" data-testid="my-templates">
+		<div class="flex items-center justify-between">
+			<h2 id="mine-title" class="text-xs font-semibold tracking-wider text-muted uppercase">My templates</h2>
+			<span class="rounded-full bg-surface-alt px-2.5 py-0.5 font-mono text-[11px] font-medium text-muted">{shownMine.length}</span>
+		</div>
 		{#if mine.length === 0}
-			<div class="mt-3 rounded-xl border border-dashed border-border bg-surface-alt/50 px-4 py-8 text-center" data-testid="no-my-templates">
-				<p class="font-medium text-text">No templates of your own yet</p>
-				<p class="mt-1 text-sm text-muted">Open a page you like, then use “Save a page as template” to keep its structure for later.</p>
+			<div class="mt-3.5 rounded-2xl border border-dashed border-border bg-surface-alt/30 px-6 py-12 text-center" data-testid="no-my-templates">
+				<div class="mx-auto grid h-11 w-11 place-items-center rounded-2xl bg-surface text-muted shadow-xs ring-1 ring-border">
+					<LayoutTemplate size={20} aria-hidden="true" />
+				</div>
+				<p class="mt-3.5 text-sm font-semibold text-text">No custom templates yet</p>
+				<p class="mx-auto mt-1 max-w-md text-xs leading-relaxed text-muted">
+					Save any document or project you reuse often to keep its exact layout, properties, and rows ready to copy.
+				</p>
+				<button type="button" class="mt-4 {secondary}" onclick={openSave}>
+					<Plus size={14} aria-hidden="true" />
+					Save your first template
+				</button>
 			</div>
 		{:else}
-			<div class="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+			<div class="mt-3.5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
 				{#each shownMine as t (t.id)}
 					{@render card(t, null)}
 				{/each}
 			</div>
-			{#if shownMine.length === 0}<p class="mt-3 text-sm text-muted">None of your templates match.</p>{/if}
+			{#if shownMine.length === 0}
+				<p class="mt-4 rounded-xl border border-dashed border-border bg-surface-alt/30 px-4 py-8 text-center text-sm text-muted">
+					None of your templates match your filter.
+				</p>
+			{/if}
 		{/if}
 	</section>
 </div>
@@ -262,11 +390,7 @@
 		<Dialog.Overlay forceMount>
 			{#snippet child({ props, open })}
 				{#if open}
-					<div
-						{...props}
-						transition:fade={{ duration: 150 }}
-						class="fixed inset-0 z-80 bg-black/45 backdrop-blur-[4px]"
-					></div>
+					<div {...props} transition:fade={{ duration: 150 }} class="fixed inset-0 z-80 bg-black/45 backdrop-blur-[4px]"></div>
 				{/if}
 			{/snippet}
 		</Dialog.Overlay>
@@ -276,21 +400,29 @@
 					<div
 						{...props}
 						transition:fly={{ y: 12, duration: 200, easing: cubicOut }}
-						class="fixed top-1/2 left-1/2 z-85 flex max-h-[88vh] w-[min(42rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col rounded-xl border border-border bg-surface text-text shadow-2xl outline-none"
+						class="fixed top-1/2 left-1/2 z-85 flex max-h-[88vh] w-[min(44rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border border-border bg-surface text-text shadow-2xl outline-none"
 						data-testid="template-preview-dialog"
 					>
-						<div class="flex items-start gap-3 border-b border-border p-4">
-							<PageIcon icon={previewing.summary.icon} kind={previewing.summary.kind} class="text-2xl leading-none" />
+						<div class="flex items-start gap-3 border-b border-border bg-surface-alt/35 p-5">
+							<span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-surface shadow-xs ring-1 ring-border">
+								<PageIcon icon={previewing.summary.icon} kind={previewing.summary.kind} class="text-xl leading-none" />
+							</span>
 							<div class="min-w-0 flex-1">
 								<Dialog.Title class="text-base font-semibold [overflow-wrap:anywhere]">{previewing.summary.name}</Dialog.Title>
 								<p class="mt-0.5 text-sm text-muted [overflow-wrap:anywhere]">{previewing.summary.description || 'No description'}</p>
 								<div class="mt-2">{@render badge(previewing.summary)}</div>
 							</div>
-							<Dialog.Close type="button" class="cursor-pointer rounded-md p-1.5 text-muted hover:bg-surface-alt hover:text-text {focus}" aria-label="Close preview" onclick={() => (previewing = null)} data-testid="preview-close">
+							<Dialog.Close
+								type="button"
+								class="cursor-pointer rounded-lg p-1.5 text-muted hover:bg-surface-alt hover:text-text {focus}"
+								aria-label="Close preview"
+								onclick={() => (previewing = null)}
+								data-testid="preview-close"
+							>
 								<X size={18} />
 							</Dialog.Close>
 						</div>
-						<div class="min-h-0 flex-1 overflow-y-auto p-5 text-sm" data-testid="template-preview-body">
+						<div class="min-h-0 flex-1 overflow-y-auto p-6 text-sm" data-testid="template-preview-body">
 							{#if previewing.payload}
 								<TemplatePreview payload={previewing.payload} />
 							{:else if previewing.error}
@@ -299,9 +431,19 @@
 								<p class="text-muted" role="status">Loading…</p>
 							{/if}
 						</div>
-						<div class="flex justify-end gap-2 border-t border-border p-3">
-							<Dialog.Close type="button" class={secondary} onclick={() => (previewing = null)} data-testid="preview-cancel">Close</Dialog.Close>
-							<button type="button" class={primary} disabled={usingId !== null || (!previewing.payload)} onclick={() => previewing && void use(previewing.summary)} data-testid="preview-use">{usingId === previewing.summary.id ? 'Creating…' : 'Use template'}</button>
+						<div class="flex justify-end gap-2 border-t border-border bg-surface-alt/25 px-5 py-3.5">
+							<Dialog.Close type="button" class={secondary} onclick={() => (previewing = null)} data-testid="preview-cancel">
+								Close
+							</Dialog.Close>
+							<button
+								type="button"
+								class={primary}
+								disabled={usingId !== null || !previewing.payload}
+								onclick={() => previewing && void use(previewing.summary)}
+								data-testid="preview-use"
+							>
+								{usingId === previewing.summary.id ? 'Creating…' : 'Use template'}
+							</button>
 						</div>
 					</div>
 				{/if}
@@ -320,11 +462,7 @@
 		<Dialog.Overlay forceMount>
 			{#snippet child({ props, open })}
 				{#if open}
-					<div
-						{...props}
-						transition:fade={{ duration: 150 }}
-						class="fixed inset-0 z-80 bg-black/45 backdrop-blur-[4px]"
-					></div>
+					<div {...props} transition:fade={{ duration: 150 }} class="fixed inset-0 z-80 bg-black/45 backdrop-blur-[4px]"></div>
 				{/if}
 			{/snippet}
 		</Dialog.Overlay>
@@ -334,53 +472,99 @@
 					<div
 						{...props}
 						transition:fly={{ y: 12, duration: 200, easing: cubicOut }}
-						class="fixed top-1/2 left-1/2 z-85 flex max-h-[88vh] w-[min(32rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col rounded-xl border border-border bg-surface text-text shadow-2xl outline-none"
+						class="fixed top-1/2 left-1/2 z-85 flex max-h-[88vh] w-[min(34rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border border-border bg-surface text-text shadow-2xl outline-none"
 						data-testid="save-template-dialog"
 					>
-						<div class="border-b border-border p-4">
+						<div class="border-b border-border bg-surface-alt/35 p-5">
 							<Dialog.Title class="text-base font-semibold">Save a page as template</Dialog.Title>
-							<p class="mt-1 text-sm text-muted">Pick one of your pages. A copy of its content (a database also keeps its properties and up to 500 rows) is stored; the page itself is not changed.</p>
+							<p class="mt-1 text-xs leading-relaxed text-muted">
+								Pick one of your pages. A snapshot of its content (projects keep properties and up to 500 rows) is saved; the original page stays untouched.
+							</p>
 						</div>
-						<div class="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
-							<div>
+						<div class="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
+							<div class="relative">
 								<label for="template-page-search" class="sr-only">Search your pages</label>
-								<input id="template-page-search" type="search" bind:value={pageQuery} placeholder="Search your pages" autocomplete="off" class="block w-full rounded-lg border-border text-sm" data-testid="template-page-search" />
+								<Search size={14} class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" aria-hidden="true" />
+								<input
+									id="template-page-search"
+									type="search"
+									bind:value={pageQuery}
+									placeholder="Search your pages…"
+									autocomplete="off"
+									class="block w-full rounded-xl border border-border py-2 pr-3 pl-9 text-sm"
+									data-testid="template-page-search"
+								/>
 							</div>
 							<fieldset>
 								<legend class="sr-only">Page to save</legend>
-								<ul class="max-h-56 divide-y divide-border overflow-y-auto rounded-lg border border-border" data-testid="template-page-list">
+								<ul class="max-h-56 divide-y divide-border overflow-y-auto rounded-xl border border-border" data-testid="template-page-list">
 									{#each candidates.slice(0, SHOWN_PAGES) as p (p.id)}
 										<li>
-											<label class="flex cursor-pointer items-center gap-2 px-3 py-2 text-sm hover:bg-surface-alt has-[:checked]:bg-surface-alt">
-												<input type="radio" name="template-page" value={p.id} bind:group={pickedId} onchange={() => (name = (p.title || '').slice(0, MAX_TEMPLATE_NAME))} data-testid="template-page-option" data-page-id={p.id} />
+											<label class="flex cursor-pointer items-center gap-2.5 px-3 py-2.5 text-sm transition-colors hover:bg-surface-alt has-[:checked]:bg-accent-soft/50">
+												<input
+													type="radio"
+													name="template-page"
+													value={p.id}
+													bind:group={pickedId}
+													onchange={() => (name = (p.title || '').slice(0, MAX_TEMPLATE_NAME))}
+													class="accent-accent"
+													data-testid="template-page-option"
+													data-page-id={p.id}
+												/>
 												<PageIcon icon={p.icon} kind={p.kind} />
-												<span class="min-w-0 flex-1 truncate">{p.title || 'Untitled'}</span>
-												<span class="shrink-0 text-xs text-muted">{p.kind === 'database' ? 'Database' : 'Document'}</span>
+												<span class="min-w-0 flex-1 truncate font-medium">{p.title || 'Untitled'}</span>
+												<span class="shrink-0 rounded-full bg-surface-alt px-2 py-0.5 text-[11px] text-muted">
+													{p.kind === 'project' ? 'Project' : 'Document'}
+												</span>
 											</label>
 										</li>
 									{:else}
-										<li class="px-3 py-4 text-center text-sm text-muted" data-testid="template-page-none">{workspace.pages.length === 0 ? 'You have no pages yet.' : 'No page matches.'}</li>
+										<li class="px-3 py-6 text-center text-sm text-muted" data-testid="template-page-none">
+											{workspace.pages.length === 0 ? 'You have no pages yet.' : 'No page matches.'}
+										</li>
 									{/each}
 								</ul>
-								{#if candidates.length > SHOWN_PAGES}<p class="mt-1 text-xs text-muted">Showing the {SHOWN_PAGES} most recent of {candidates.length}. Search to narrow the list.</p>{/if}
+								{#if candidates.length > SHOWN_PAGES}
+									<p class="mt-1.5 text-xs text-muted">Showing the {SHOWN_PAGES} most recent of {candidates.length}. Search to narrow the list.</p>
+								{/if}
 							</fieldset>
 							{#if pickedId}
-								<div class="space-y-3">
+								<div class="space-y-3 border-t border-border pt-3">
 									<div>
 										<label for="template-name" class="text-sm font-medium">Template name</label>
-										<input id="template-name" type="text" bind:value={name} maxlength={MAX_TEMPLATE_NAME} placeholder="Name" class="mt-1 block w-full rounded-lg border-border text-sm" data-testid="template-name" />
+										<input
+											id="template-name"
+											type="text"
+											bind:value={name}
+											maxlength={MAX_TEMPLATE_NAME}
+											placeholder="Name"
+											class="mt-1 block w-full rounded-xl border border-border text-sm"
+											data-testid="template-name"
+										/>
 									</div>
 									<div>
 										<label for="template-description" class="text-sm font-medium">Description <span class="font-normal text-muted">(optional)</span></label>
-										<textarea id="template-description" bind:value={description} maxlength={MAX_TEMPLATE_DESCRIPTION} rows="2" placeholder="What is it for?" class="mt-1 block w-full rounded-lg border-border text-sm" data-testid="template-description"></textarea>
+										<textarea
+											id="template-description"
+											bind:value={description}
+											maxlength={MAX_TEMPLATE_DESCRIPTION}
+											rows="2"
+											placeholder="What is it for?"
+											class="mt-1 block w-full rounded-xl border border-border text-sm"
+											data-testid="template-description"
+										></textarea>
 									</div>
 								</div>
 							{/if}
 							{#if saveError}<p role="alert" class="text-sm text-red-700 dark:text-red-400" data-testid="save-template-error">{saveError}</p>{/if}
 						</div>
-						<div class="flex justify-end gap-2 border-t border-border p-3">
-							<Dialog.Close type="button" class={secondary} onclick={() => (saving = false)} data-testid="save-template-cancel">Cancel</Dialog.Close>
-							<button type="button" class={primary} disabled={!pickedId || saveBusy} onclick={() => void save()} data-testid="save-template-confirm">{saveBusy ? 'Saving…' : 'Save template'}</button>
+						<div class="flex justify-end gap-2 border-t border-border bg-surface-alt/25 px-5 py-3.5">
+							<Dialog.Close type="button" class={secondary} onclick={() => (saving = false)} data-testid="save-template-cancel">
+								Cancel
+							</Dialog.Close>
+							<button type="button" class={primary} disabled={!pickedId || saveBusy} onclick={() => void save()} data-testid="save-template-confirm">
+								{saveBusy ? 'Saving…' : 'Save template'}
+							</button>
 						</div>
 					</div>
 				{/if}

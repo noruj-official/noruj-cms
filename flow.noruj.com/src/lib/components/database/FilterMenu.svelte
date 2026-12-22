@@ -1,6 +1,11 @@
 <script lang="ts">
 	import { ListFilter, Plus, X } from '@lucide/svelte';
 	import { Popover } from 'bits-ui';
+	import { cubicOut } from 'svelte/easing';
+	import { fly } from 'svelte/transition';
+	import Combobox from '#lib/components/ui/Combobox.svelte';
+	import Select from '#lib/components/ui/Select.svelte';
+	import ToggleGroup from '#lib/components/ui/ToggleGroup.svelte';
 	import { countFilters, defaultFilter, isFilterGroup, newFilterGroup, opsFor, updateFilterNode, valueKind, hasSecondValue, withOp } from '#lib/db/index.js';
 	import { isDateFilterText } from '#lib/db/ops.js';
 	import { LIMITS, type Filter, type FilterGroup, type FilterOp, type Property, type View } from '#lib/db/types.js';
@@ -17,6 +22,12 @@
 	const activeCount = $derived(countFilters(view.filter));
 	const totalCount = $derived(countFilters(root));
 	const readonly = $derived(store.readOnly);
+	const propOptions = $derived(store.properties.map((p) => ({ value: p.id, label: p.name, hint: p.type.replace('_', ' ') })));
+
+	const MATCH_OPTIONS = [
+		{ value: 'and', label: 'All (AND)' },
+		{ value: 'or', label: 'Any (OR)' }
+	] as const;
 
 	function saveFilter(next: FilterGroup | undefined) {
 		if (!next || next.items.length === 0) {
@@ -66,7 +77,6 @@
 	function removeNode(id: string) {
 		if (readonly) return;
 		const next = updateFilterNode(root, id, () => null);
-		// Prune any sub-groups that became empty.
 		const clean = (g: FilterGroup, isRoot: boolean): FilterGroup | null => {
 			const items = g.items
 				.map((item) => (isFilterGroup(item) ? clean(item, false) : item))
@@ -145,30 +155,27 @@
 		saveFilter(undefined);
 	}
 
-	const fieldClass =
-		'rounded-md border border-border bg-surface px-1.5 py-1 text-xs text-text placeholder:text-muted focus-visible:border-accent focus-visible:ring-1 focus-visible:ring-accent focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50';
+	const inputClass =
+		'h-7 rounded-md border border-border bg-surface px-2 text-xs text-text placeholder:text-muted focus-visible:border-accent focus-visible:ring-1 focus-visible:ring-accent focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50';
 </script>
 
 {#snippet groupNode(group: FilterGroup, depth: number, isRoot: boolean)}
 	<div
-		class={isRoot ? 'space-y-2' : 'space-y-2 rounded-lg border border-border bg-surface-alt/60 p-2'}
+		class={isRoot ? 'space-y-2.5' : 'space-y-2 rounded-lg border border-border bg-surface-alt/50 p-2.5'}
 		data-testid="db-filter-group"
 		data-depth={depth}
 	>
 		<div class="flex items-center justify-between gap-2">
-			<div class="flex items-center gap-1.5 text-xs text-muted">
-				<span>{isRoot ? 'Match' : 'Group'}</span>
-				<select
-					class="{fieldClass} py-0.5 font-medium"
-					aria-label="Combine filters with"
-					disabled={readonly}
+			<div class="flex items-center gap-2 text-xs text-muted">
+				<span class="font-medium">{isRoot ? 'Match' : 'Group'}</span>
+				<ToggleGroup
 					value={group.op}
-					onchange={(e) => toggleGroupOp(group.id, e.currentTarget.value === 'or' ? 'or' : 'and')}
-					data-testid="db-filter-group-op"
-				>
-					<option value="and">AND (all)</option>
-					<option value="or">OR (any)</option>
-				</select>
+					options={MATCH_OPTIONS}
+					ariaLabel="Combine filters with"
+					disabled={readonly}
+					testId="db-filter-group-op"
+					onValueChange={(next) => toggleGroupOp(group.id, next === 'or' ? 'or' : 'and')}
+				/>
 			</div>
 			{#if !isRoot && !readonly}
 				<button
@@ -184,7 +191,7 @@
 		</div>
 
 		{#if group.items.length === 0}
-			<p class="text-xs text-muted">No filters applied.</p>
+			<p class="py-1 text-xs text-muted">No filters applied. Add a condition to narrow rows in this view.</p>
 		{:else}
 			<div class="space-y-1.5">
 				{#each group.items as item (item.id)}
@@ -194,41 +201,41 @@
 						{const prop = $derived(store.propertyById(item.prop) ?? store.properties[0])}
 						{#if prop}
 							{const kind = $derived(valueKind(prop.type, item.op))}
+							{const opOptions = $derived(opsFor(prop.type).map((o) => ({ value: o.op, label: o.label })))}
 							<div
-								class="flex flex-wrap items-center gap-1.5 rounded-lg border border-border bg-surface-alt p-1.5"
+								class="flex flex-wrap items-center gap-1.5 rounded-lg border border-border bg-surface-alt/70 p-1.5"
 								data-testid="db-filter-row"
 							>
-								<select
-									class="max-w-[9rem] {fieldClass}"
-									aria-label="Property"
-									disabled={readonly}
-									value={prop.id}
-									onchange={(e) => changeProp(item, e.currentTarget.value)}
-									data-testid="db-filter-prop"
-								>
-									{#each store.properties as p (p.id)}
-										<option value={p.id}>{p.name}</option>
-									{/each}
-								</select>
+								<div class="w-36 shrink-0">
+									<Combobox
+										value={prop.id}
+										options={propOptions}
+										placeholder="Property…"
+										ariaLabel="Property"
+										disabled={readonly}
+										size="sm"
+										testId="db-filter-prop"
+										onValueChange={(next) => changeProp(item, next)}
+									/>
+								</div>
 
-								<select
-									class="max-w-[9rem] {fieldClass}"
-									aria-label="Operator"
-									disabled={readonly}
-									value={item.op}
-									onchange={(e) => changeOp(item, prop, e.currentTarget.value as FilterOp)}
-									data-testid="db-filter-op"
-								>
-									{#each opsFor(prop.type) as o (o.op)}
-										<option value={o.op}>{o.label}</option>
-									{/each}
-								</select>
+								<div class="w-32 shrink-0">
+									<Select
+										value={item.op}
+										options={opOptions}
+										ariaLabel="Operator"
+										disabled={readonly}
+										size="sm"
+										testId="db-filter-op"
+										onValueChange={(next) => changeOp(item, prop, next as FilterOp)}
+									/>
+								</div>
 
 								{#if kind === 'text'}
 									<input
 										type="text"
-										class="min-w-[7rem] flex-1 px-2 {fieldClass}"
-										placeholder="Value..."
+										class="min-w-[7rem] flex-1 {inputClass}"
+										placeholder="Value…"
 										aria-label="Filter value"
 										disabled={readonly}
 										value={typeof item.value === 'string' ? item.value : ''}
@@ -239,7 +246,7 @@
 									<input
 										type="number"
 										step="any"
-										class="w-24 px-2 {fieldClass}"
+										class="w-24 {inputClass}"
 										placeholder="0"
 										aria-label="Filter number"
 										disabled={readonly}
@@ -250,8 +257,8 @@
 								{:else if kind === 'date'}
 									<input
 										type="text"
-										class="w-32 px-2 {fieldClass}"
-										placeholder="YYYY-MM-DD or @today"
+										class="w-32 {inputClass}"
+										placeholder="YYYY-MM-DD / @today"
 										aria-label="Filter date"
 										disabled={readonly}
 										value={dateDrafts[`${item.id}:1`] ?? (typeof item.value === 'string' ? item.value : '')}
@@ -261,7 +268,7 @@
 									{#if hasSecondValue(item.op)}
 										<input
 											type="text"
-											class="w-32 px-2 {fieldClass}"
+											class="w-32 {inputClass}"
 											placeholder="End date"
 											aria-label="Filter end date"
 											disabled={readonly}
@@ -278,9 +285,12 @@
 												type="button"
 												disabled={readonly}
 												aria-pressed={selected.has(opt.id)}
-												class="rounded-md px-2 py-0.5 text-xs font-medium transition-colors {selected.has(opt.id)
-													? 'bg-accent text-white'
-													: 'border border-border bg-surface text-text hover:border-accent/60 hover:bg-accent-soft'}"
+												class={[
+													'cursor-pointer rounded-md px-2 py-0.5 text-xs font-medium transition-colors',
+													selected.has(opt.id)
+														? 'bg-accent text-white'
+														: 'border border-border bg-surface text-text hover:border-accent/60 hover:bg-accent-soft'
+												]}
 												onclick={() => toggleOption(item, opt.id)}
 											>
 												{opt.name}
@@ -294,7 +304,7 @@
 								{#if !readonly}
 									<button
 										type="button"
-										class="ml-auto rounded-md p-1 text-muted transition-colors hover:bg-surface hover:text-red-600 dark:hover:text-red-400"
+										class="ml-auto cursor-pointer rounded-md p-1 text-muted transition-colors hover:bg-surface hover:text-red-600 dark:hover:text-red-400"
 										aria-label="Remove filter"
 										onclick={() => removeNode(item.id)}
 										data-testid="db-filter-remove"
@@ -310,10 +320,10 @@
 		{/if}
 
 		{#if !readonly}
-			<div class="flex flex-wrap items-center gap-1.5 pt-1">
+			<div class="flex flex-wrap items-center gap-1.5 pt-0.5">
 				<button
 					type="button"
-					class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-text transition-colors hover:bg-surface-alt disabled:opacity-45"
+					class="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-text transition-colors hover:bg-surface-alt disabled:opacity-45"
 					disabled={totalCount >= LIMITS.filters}
 					onclick={() => addCondition(group.id)}
 					data-testid="db-filter-add"
@@ -324,7 +334,7 @@
 				{#if depth < LIMITS.filterDepth}
 					<button
 						type="button"
-						class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-muted transition-colors hover:bg-surface-alt hover:text-text disabled:opacity-45"
+						class="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-muted transition-colors hover:bg-surface-alt hover:text-text disabled:opacity-45"
 						disabled={totalCount >= LIMITS.filters}
 						onclick={() => addSubGroup(group.id, depth)}
 						data-testid="db-filter-add-group"
@@ -344,9 +354,12 @@
 			<button
 				type="button"
 				{...props}
-				class="inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45 max-sm:min-h-10 max-sm:px-3 {activeCount > 0
-					? 'border-accent/25 bg-accent-soft text-accent'
-					: 'border-transparent text-muted hover:bg-surface-alt hover:text-text aria-expanded:bg-surface-alt aria-expanded:text-text'}"
+				class={[
+					'inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45 max-sm:min-h-10 max-sm:px-3',
+					activeCount > 0
+						? 'border-accent/25 bg-accent-soft text-accent'
+						: 'border-transparent text-muted hover:bg-surface-alt hover:text-text aria-expanded:bg-surface-alt aria-expanded:text-text'
+				]}
 				data-testid="db-filter"
 			>
 				<ListFilter size={14} aria-hidden="true" />
@@ -360,27 +373,34 @@
 		{/snippet}
 	</Popover.Trigger>
 	<Popover.Portal>
-		<Popover.Content
-			sideOffset={6}
-			align="start"
-			collisionPadding={12}
-			class="z-30 max-h-[calc(100dvh-8rem)] w-[min(32rem,calc(100vw-1.5rem))] overflow-y-auto overscroll-contain rounded-xl border border-border bg-surface p-3 text-text shadow-lg focus:outline-none"
-			aria-label="Filter rows"
-			data-testid="db-filter-popover"
-		>
-			{@render groupNode(root, 1, true)}
-			{#if activeCount > 0 && !readonly}
-				<div class="mt-2 flex justify-end border-t border-border pt-2">
-					<button
-						type="button"
-						class="rounded-md px-2 py-1 text-xs text-muted transition-colors hover:bg-surface-alt hover:text-text"
-						onclick={clearAll}
-						data-testid="db-filter-clear"
-					>
-						Clear all
-					</button>
-				</div>
-			{/if}
+		<Popover.Content sideOffset={6} align="start" collisionPadding={12} forceMount>
+			{#snippet child({ wrapperProps, props, open: isOpen })}
+				{#if isOpen}
+					<div {...wrapperProps}>
+						<div
+							{...props}
+							transition:fly={{ y: -6, duration: 150, easing: cubicOut }}
+							class="z-30 max-h-[calc(100dvh-8rem)] w-[min(36rem,calc(100vw-1.5rem))] overflow-y-auto overscroll-contain rounded-xl border border-border bg-surface p-3.5 text-text shadow-lg focus:outline-none"
+							aria-label="Filter rows"
+							data-testid="db-filter-popover"
+						>
+							{@render groupNode(root, 1, true)}
+							{#if activeCount > 0 && !readonly}
+								<div class="mt-2.5 flex justify-end border-t border-border pt-2">
+									<button
+										type="button"
+										class="cursor-pointer rounded-md px-2 py-1 text-xs text-muted transition-colors hover:bg-surface-alt hover:text-text"
+										onclick={clearAll}
+										data-testid="db-filter-clear"
+									>
+										Clear all
+									</button>
+								</div>
+							{/if}
+						</div>
+					</div>
+				{/if}
+			{/snippet}
 		</Popover.Content>
 	</Popover.Portal>
 </Popover.Root>

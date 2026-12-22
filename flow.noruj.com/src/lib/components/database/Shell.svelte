@@ -3,7 +3,6 @@
 	// layout, and the row peek. It also wires the store to the browser: keyboard undo / redo, committing typed text when
 	// the tab is hidden or closed (audit defect 10), re-reading the data when the tab comes back (defect 8), and flushing
 	// before the page is left or the page tree is refreshed.
-	import { api } from '#lib/api.js';
 	import { KanbanSquare, X } from '@lucide/svelte';
 	import { beforeNavigate } from '$app/navigation';
 	import { onMount } from 'svelte';
@@ -12,6 +11,7 @@
 	import CalendarView from './CalendarView.svelte';
 	import GalleryView from './GalleryView.svelte';
 	import ListView from './ListView.svelte';
+	import ProjectOverview from './ProjectOverview.svelte';
 	import ProjectPanel from './ProjectPanel.svelte';
 	import RowPeek from './RowPeek.svelte';
 	import TableView from './TableView.svelte';
@@ -30,7 +30,6 @@
 	const view = $derived(store.view);
 	let showAll = $state(false);
 	let projectOpen = $state(false);
-	let projectKey = $state<string | null>(null);
 	const capped = $derived(embedded && !showAll && view.type !== 'calendar');
 	const manyRows = $derived(embedded && view.type !== 'calendar' && store.visibleRows.length > EMBED_ROWS);
 	// [/embedded]
@@ -39,9 +38,7 @@
 		store.root = root ?? null;
 		store.restoreActiveView(); // after hydration: the server (and the first paint) show the first view
 		if (!embedded && !store.trashed) {
-			void api<{ projectKey: string | null }>(`/api/projects/key?pageId=${encodeURIComponent(store.pageId)}`)
-				.then((r) => (projectKey = r.projectKey))
-				.catch(() => {});
+			void store.loadProjectMeta();
 		}
 		const flush = () => store.flush();
 		workspace.flushers.add(flush); // a refresh of the page tree (duplicate, ...) must not race our pending edits
@@ -86,12 +83,12 @@
 
 	{#if store.trashed}
 		<p class="rounded-lg border border-dashed border-neutral-300 p-6 text-center text-sm text-neutral-700 dark:border-neutral-700 dark:text-neutral-300" role="status" data-testid="db-trashed">
-			This database is in the trash, so its rows are not shown. Restore it (the bar at the top of the page) to see and edit them.
+			This project is in the trash, so its rows are not shown. Restore it (the bar at the top of the page) to see and edit them.
 		</p>
 	{:else}
 		{#if store.locked && !embedded}
 			<p class="mb-3 rounded-md bg-sky-50 px-3 py-2 text-sm text-sky-900 dark:bg-sky-950 dark:text-sky-100" role="status" data-testid="db-readonly">
-				<span class="font-semibold">Read-only.</span> This database is locked. Unlock the page to change rows, properties or views.
+				<span class="font-semibold">Read-only.</span> This project is locked. Unlock the page to change rows, properties or views.
 			</p>
 		{/if}
 
@@ -107,14 +104,12 @@
 					data-testid="db-project-trigger"
 				>
 					<KanbanSquare size={14} aria-hidden="true" />
-					<span>{projectKey ? `Project · ${projectKey}` : 'Project'}</span>
+					<span>{store.projectKey ? `Project · ${store.projectKey}` : 'Project'}</span>
 				</button>
 			{/if}
 		</div>
 		{#if !embedded}
-			<p class="mt-1 mb-2 text-xs text-muted">
-				Each row is a full page with properties and a rich-text body — click any row to write notes or publish it to <span class="font-mono text-text">noruj.com</span>.
-			</p>
+			<ProjectOverview {store} onopenproject={() => (projectOpen = true)} />
 		{/if}
 		<Toolbar {store} {view} />
 
@@ -155,7 +150,12 @@
 		{/if}
 
 		{#if !store.readOnly}
-			<ProjectPanel pageId={store.pageId} bind:open={projectOpen} onkeychange={(k) => (projectKey = k)} />
+			<ProjectPanel
+				pageId={store.pageId}
+				bind:open={projectOpen}
+				onkeychange={(k) => (store.projectKey = k)}
+				onsprintschange={(list) => (store.sprints = list)}
+			/>
 		{/if}
 	{/if}
 </div>

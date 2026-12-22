@@ -53,7 +53,7 @@ export type CreateRowBody = {
 	before_id?: string;
 	after_id?: string;
 };
-export type PatchRowBody = { props?: Record<string, CellValue>; content?: unknown | null; position?: number; icon?: string | null; cover?: string | null };
+export type PatchRowBody = { props?: Record<string, CellValue>; content?: unknown | null; position?: number; icon?: string | null; cover?: string | null; sprint_id?: string | null };
 export type BulkBody = { delete?: string[]; update?: { id: string; props: Record<string, CellValue> }[] };
 export type BulkResult = { deleted: number; updated: RowSummary[] };
 

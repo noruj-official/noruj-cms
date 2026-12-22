@@ -14,6 +14,7 @@
 	import { flip } from 'svelte/animate';
 	import { cubicOut } from 'svelte/easing';
 	import { api } from '#lib/api.js';
+	import SiteTabs from '#lib/components/shell/SiteTabs.svelte';
 	import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
 	import Select from '#lib/components/ui/Select.svelte';
 	import Sheet from '#lib/components/ui/Sheet.svelte';
@@ -166,7 +167,8 @@
 
 <svelte:head><title>Site &amp; Routes — Noruj Flow</title></svelte:head>
 
-<div class="mx-auto max-w-4xl px-6 py-8">
+<div class="mx-auto max-w-5xl px-6 py-8">
+	<SiteTabs />
 	<div class="mb-6 flex flex-wrap items-start justify-between gap-4">
 		<div>
 			<p class="font-mono text-xs uppercase tracking-wider text-accent">noruj.com CMS</p>

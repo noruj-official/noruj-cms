@@ -83,10 +83,10 @@ export const SLASH_ITEMS: SlashItem[] = [
 	},
 	{
 		id: 'database-new',
-		title: 'Database (new)',
-		hint: 'A new database inside this page',
+		title: 'Project (new)',
+		hint: 'A new project inside this page',
 		icon: '🗂',
-		keywords: ['db', 'embed', 'inline', 'create', 'new'],
+		keywords: ['project', 'database', 'db', 'embed', 'inline', 'create', 'new'],
 		run: (c) => {
 			base(c).run();
 			c.createDatabase();
@@ -94,10 +94,10 @@ export const SLASH_ITEMS: SlashItem[] = [
 	},
 	{
 		id: 'database-linked',
-		title: 'Database (linked)',
-		hint: 'Show an existing database here',
+		title: 'Project (linked)',
+		hint: 'Show an existing project here',
 		icon: '🔗',
-		keywords: ['db', 'embed', 'existing', 'choose', 'linked'],
+		keywords: ['project', 'database', 'db', 'embed', 'existing', 'choose', 'linked'],
 		run: (c) => {
 			base(c).run();
 			c.pickDatabase();

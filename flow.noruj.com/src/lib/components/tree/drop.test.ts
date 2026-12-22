@@ -2,14 +2,14 @@ import { describe, expect, it } from 'vitest';
 import type { PageSummary } from '#lib/schemas.js';
 import { isInSubtree, resolveDrop, subtreeIds, visibleIds, zoneFor, type TreeLookup } from './drop.js';
 
-const mk = (id: string, parent_id: string | null, position: number, kind: 'doc' | 'database' = 'doc'): PageSummary => ({
+const mk = (id: string, parent_id: string | null, position: number, kind: 'doc' | 'project' = 'doc'): PageSummary => ({
 	id, parent_id, kind, title: id, icon: null, position, favorite: false, updated_at: 0
 });
 // a ─ a1 ─ a11
 //   └ a2
 // b
 // db (database)
-const pages = [mk('a', null, 1), mk('a1', 'a', 1), mk('a11', 'a1', 1), mk('a2', 'a', 2), mk('b', null, 2), mk('db', null, 3, 'database')];
+const pages = [mk('a', null, 1), mk('a1', 'a', 1), mk('a11', 'a1', 1), mk('a2', 'a', 2), mk('b', null, 2), mk('db', null, 3, 'project')];
 const tree: TreeLookup = {
 	byId: (id) => pages.find((p) => p.id === id),
 	childrenOf: (parent) => pages.filter((p) => p.parent_id === parent).sort((x, y) => x.position - y.position)

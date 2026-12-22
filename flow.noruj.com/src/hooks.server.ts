@@ -5,6 +5,7 @@ import { svelteKitHandler } from 'better-auth/svelte-kit';
 import { env } from 'cloudflare:workers';
 import { isAllowedEmail } from '#lib/server/allowlist.js';
 import { createAuth } from '#lib/server/auth.js';
+import { isThemeAccent } from '#lib/theme.js';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
@@ -73,10 +74,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 	const themeModeRaw = event.cookies.get('flow_theme_mode');
 	const themeMode = themeModeRaw === 'light' || themeModeRaw === 'dark' ? themeModeRaw : null;
 	const themeAccentRaw = event.cookies.get('flow_theme_accent');
-	const themeAccent =
-		themeAccentRaw && ['blue', 'emerald', 'violet', 'amber', 'rose'].includes(themeAccentRaw)
-			? themeAccentRaw
-			: null;
+	const themeAccent = isThemeAccent(themeAccentRaw) ? themeAccentRaw : null;
 
 	const res = await svelteKitHandler({
 		auth,

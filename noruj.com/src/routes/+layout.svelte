@@ -21,6 +21,26 @@
 	let { data, children } = $props();
 	let open = $state(false);
 	const navLinks = $derived(data.navLinks);
+	const siteTheme = $derived(data.theme);
+
+	$effect(() => {
+		const root = document.documentElement;
+		root.dataset.accent = siteTheme.accent;
+		try {
+			const saved = localStorage.getItem("noruj-theme");
+			if (!saved) {
+				if (siteTheme.defaultMode === "dark") {
+					root.dataset.theme = "dark";
+				} else if (siteTheme.defaultMode === "light") {
+					root.dataset.theme = "light";
+				} else if (window.matchMedia("(prefers-color-scheme: dark)").matches) {
+					root.dataset.theme = "dark";
+				} else {
+					delete root.dataset.theme;
+				}
+			}
+		} catch {}
+	});
 
 	afterNavigate(() => {
 		open = false;
@@ -62,7 +82,10 @@
 	<header class="site-header">
 		<div class="container header-inner">
 			<a href="/" class="brand">
-				<img src="/favicon.svg" alt="" width="38" height="38" />Noruj
+				<svg viewBox="0 0 48 48" width="38" height="38" aria-hidden="true" class="shrink-0">
+					<rect width="48" height="48" rx="12" fill="var(--accent-bright)" />
+					<path fill="#181916" d="M7 36 13 12h7l9 13 3-13h9l-6 24h-7L19 23l-3 13z" />
+				</svg>Noruj
 			</a>
 
 			<nav id="navigation" class="nav-links" aria-label="Main navigation">
@@ -119,7 +142,10 @@
 									>
 										<div class="flex items-center justify-between border-b border-border pb-3">
 											<a href="/" class="brand text-[1.35rem]" onclick={() => (open = false)}>
-												<img src="/favicon.svg" alt="" width="30" height="30" />Noruj
+												<svg viewBox="0 0 48 48" width="30" height="30" aria-hidden="true" class="shrink-0">
+													<rect width="48" height="48" rx="12" fill="var(--accent-bright)" />
+													<path fill="#181916" d="M7 36 13 12h7l9 13 3-13h9l-6 24h-7L19 23l-3 13z" />
+												</svg>Noruj
 											</a>
 											<Dialog.Close class="icon" aria-label="Close navigation">
 												<X size={20} />

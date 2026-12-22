@@ -33,12 +33,12 @@
 	const hour = new Date().getHours();
 	const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
 
-	let busy = $state<'doc' | 'lab' | 'database' | 'tour' | null>(null);
+	let busy = $state<'doc' | 'lab' | 'project' | 'tour' | null>(null);
 	let failure = $state<string | null>(null);
 
 	const labStats = $derived(data.labStats);
 
-	async function start(what: 'doc' | 'lab' | 'database' | 'tour') {
+	async function start(what: 'doc' | 'lab' | 'project' | 'tour') {
 		if (busy) return;
 		busy = what;
 		failure = null;
@@ -174,14 +174,14 @@
 			</span>
 			<h2 id="empty-h" class="mt-4 text-lg font-semibold">Your workspace is empty</h2>
 			<p class="mx-auto mt-1 max-w-md text-sm text-muted">
-				Start with a page for notes and Lab docs, or a database to track tasks and projects as a table or kanban board.
+				Start with a page for notes and Lab docs, or a project to track tasks and issues as a table or kanban board.
 			</p>
 			<div class="mt-6 flex flex-col justify-center gap-2 sm:flex-row">
 				<button type="button" class="cursor-pointer rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60" disabled={busy !== null} onclick={() => start('doc')} data-testid="home-new-page">
 					New page
 				</button>
-				<button type="button" class="cursor-pointer rounded-lg border border-border bg-surface px-4 py-2 text-sm font-medium hover:bg-surface-alt disabled:opacity-60" disabled={busy !== null} onclick={() => start('database')} data-testid="home-new-database">
-					New database
+				<button type="button" class="cursor-pointer rounded-lg border border-border bg-surface px-4 py-2 text-sm font-medium hover:bg-surface-alt disabled:opacity-60" disabled={busy !== null} onclick={() => start('project')} data-testid="home-new-database">
+					New project
 				</button>
 			</div>
 			<div class="mx-auto mt-8 max-w-sm border-t border-border pt-5">
@@ -202,7 +202,7 @@
 				<div class="mt-3 font-semibold">New page</div>
 				<div class="mt-0.5 text-sm text-muted">Write notes, docs, or articles. Publish directly to any section on <span class="font-mono text-text">noruj.com</span> when ready.</div>
 			</button>
-			<button type="button" class={labTile} disabled={busy !== null} onclick={() => start('database')} data-testid="home-new-database">
+			<button type="button" class={labTile} disabled={busy !== null} onclick={() => start('project')} data-testid="home-new-database">
 				<span class="grid size-9 place-items-center rounded-lg bg-accent-soft text-accent">
 					<KanbanSquare size={18} aria-hidden="true" />
 				</span>

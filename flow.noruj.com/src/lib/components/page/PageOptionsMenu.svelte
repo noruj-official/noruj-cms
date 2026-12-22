@@ -25,7 +25,7 @@
 		ontrash
 	}: {
 		pageId: string;
-		kind: 'doc' | 'database';
+		kind: 'doc' | 'project';
 		settings: PageSettings;
 		favorite: boolean;
 		info: PageInfo;
@@ -107,20 +107,6 @@
 							class="z-50 max-h-[calc(100dvh-7rem)] w-64 max-w-[calc(100vw-1.5rem)] overflow-y-auto overscroll-contain rounded-xl border border-border bg-surface p-1 text-text shadow-lg"
 							data-testid="page-options"
 						>
-							<DropdownMenu.CheckboxItem
-								checked={settings.fullWidth}
-								disabled={locked}
-								closeOnSelect={false}
-								title={locked ? 'Unlock the page to change this' : undefined}
-								class={row}
-								onSelect={style({ fullWidth: !settings.fullWidth })}
-								data-testid="menu-full-width"
-							>
-								<span class="grid w-4 place-items-center" aria-hidden="true">
-									{#if settings.fullWidth}<Check size={14} />{/if}
-								</span>
-								Full width
-							</DropdownMenu.CheckboxItem>
 							<DropdownMenu.CheckboxItem
 								checked={settings.smallText}
 								disabled={locked}

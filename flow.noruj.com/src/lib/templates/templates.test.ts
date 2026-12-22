@@ -46,7 +46,7 @@ describe('built-in templates', () => {
 			expect(names).toContain(n);
 		}
 		const kinds = Object.fromEntries(BUILTIN_TEMPLATES.map((t) => [t.name, t.kind]));
-		for (const n of ['Reading list', 'Task tracker', 'Habit tracker', 'Personal CRM', 'Project / Issue Board']) expect(kinds[n], n).toBe('database');
+		for (const n of ['Reading list', 'Task tracker', 'Habit tracker', 'Personal CRM', 'Project / Issue Board']) expect(kinds[n], n).toBe('project');
 		for (const n of ['Meeting notes', 'Weekly plan', 'Daily journal', 'Project brief', 'Decision log', 'Travel plan', 'Study notes', 'Getting started', 'Lab Build Log', 'Architecture Spec (ADR)']) expect(kinds[n], n).toBe('doc');
 	});
 
@@ -102,10 +102,10 @@ describe('built-in templates', () => {
 	});
 
 	it('databases: types, option ids, groupings and row values are consistent', () => {
-		const dbs = BUILTIN_TEMPLATES.filter((t) => t.kind === 'database');
+		const dbs = BUILTIN_TEMPLATES.filter((t) => t.kind === 'project');
 		expect(dbs.length).toBeGreaterThanOrEqual(4);
 		for (const t of dbs) {
-			if (t.kind !== 'database') continue;
+			if (t.kind !== 'project') continue;
 			const props = new Map(t.schema.properties.map((p) => [p.id, p]));
 			expect(t.rows.length, t.id).toBeGreaterThanOrEqual(3);
 			expect(t.schema.properties.filter((p) => p.type === 'title').length).toBe(1);
@@ -134,8 +134,8 @@ describe('built-in templates', () => {
 
 	it('the task tracker is board-friendly: To do / In progress / Done, a due date and a priority', () => {
 		const t = builtinById('builtin-task-tracker')!;
-		expect(t.kind).toBe('database');
-		if (t.kind !== 'database') return;
+		expect(t.kind).toBe('project');
+		if (t.kind !== 'project') return;
 		const status = t.schema.properties.find((p) => p.name === 'Status')!;
 		expect(status.type).toBe('select');
 		expect(status.options!.map((o) => o.name)).toEqual(['To do', 'In progress', 'Done']);
@@ -147,7 +147,7 @@ describe('built-in templates', () => {
 
 	it('the habit tracker has checkbox columns', () => {
 		const t = builtinById('builtin-habit-tracker')!;
-		if (t.kind !== 'database') throw new Error('a database');
+		if (t.kind !== 'project') throw new Error('a project');
 		expect(t.schema.properties.filter((p) => p.type === 'checkbox').length).toBeGreaterThanOrEqual(3);
 	});
 });
@@ -181,7 +181,7 @@ describe('relative dates', () => {
 
 	it('every date token of a built-in template resolves to a real date', () => {
 		for (const t of BUILTIN_TEMPLATES) {
-			if (t.kind !== 'database') continue;
+			if (t.kind !== 'project') continue;
 			for (const r of resolveRelativeDates(t, today)) for (const [k, v] of Object.entries(r.props)) if (t.schema.properties.find((p) => p.id === k)?.type === 'date') expect(String(v)).toMatch(/^\d{4}-\d{2}-\d{2}$/);
 		}
 	});
@@ -192,21 +192,21 @@ describe('payload validation', () => {
 		expect(parsePayload('doc', 'not json')).toBeNull();
 		expect(parsePayload('doc', '{"title":"x","icon":null}')).toBeNull();
 		expect(parsePayload('doc', '{"title":"x","icon":null,"content":{"type":"doc"},"extra":1}')).toBeNull();
-		expect(parsePayload('database', '{"title":"x","icon":null,"content":{"type":"doc"}}')).toBeNull();
+		expect(parsePayload('project', '{"title":"x","icon":null,"content":{"type":"doc"}}')).toBeNull();
 		const ok = { title: 'x', icon: null, content: { type: 'doc', content: [] } };
 		expect(parsePayload('doc', JSON.stringify(ok))).toEqual(ok);
 	});
 
 	it('database rows may only use properties of the schema', () => {
 		const schema = { properties: [{ id: 'title', name: 'Name', type: 'title' }], views: [{ id: 'table', type: 'table', name: 'Table' }] };
-		expect(parsePayload('database', JSON.stringify({ title: 'x', icon: null, schema, rows: [{ props: { title: 'a' } }] }))).not.toBeNull();
-		expect(parsePayload('database', JSON.stringify({ title: 'x', icon: null, schema, rows: [{ props: { nope: 'a' } }] }))).toBeNull();
+		expect(parsePayload('project', JSON.stringify({ title: 'x', icon: null, schema, rows: [{ props: { title: 'a' } }] }))).not.toBeNull();
+		expect(parsePayload('project', JSON.stringify({ title: 'x', icon: null, schema, rows: [{ props: { nope: 'a' } }] }))).toBeNull();
 	});
 
 	it('at most 500 rows', () => {
 		const schema = { properties: [{ id: 'title', name: 'Name', type: 'title' }], views: [{ id: 'table', type: 'table', name: 'Table' }] };
 		const rows = (n: number) => Array.from({ length: n }, () => ({ props: { title: 'a' } }));
-		expect(parsePayload('database', JSON.stringify({ title: 'x', icon: null, schema, rows: rows(500) }))).not.toBeNull();
-		expect(parsePayload('database', JSON.stringify({ title: 'x', icon: null, schema, rows: rows(501) }))).toBeNull();
+		expect(parsePayload('project', JSON.stringify({ title: 'x', icon: null, schema, rows: rows(500) }))).not.toBeNull();
+		expect(parsePayload('project', JSON.stringify({ title: 'x', icon: null, schema, rows: rows(501) }))).toBeNull();
 	});
 });

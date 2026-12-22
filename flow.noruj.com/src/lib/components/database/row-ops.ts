@@ -59,6 +59,8 @@ export type RowLike = {
 	icon?: string | null;
 	cover?: string | null;
 	has_content?: boolean;
+	issue_key?: string | null;
+	sprint_id?: string | null;
 };
 
 /** A row as the store keeps it: no body, `has_content` always set. Accepts light rows, full rows and the old row shape. */
@@ -72,7 +74,9 @@ export function toSummary(r: RowLike): RowSummary {
 		updated_at: r.updated_at,
 		icon: r.icon ?? null,
 		cover: r.cover ?? null,
-		has_content: r.has_content ?? (r.content !== undefined && r.content !== null)
+		has_content: r.has_content ?? (r.content !== undefined && r.content !== null),
+		issue_key: r.issue_key ?? null,
+		sprint_id: r.sprint_id ?? null
 	};
 }
 
@@ -84,6 +88,8 @@ export function sameRow(a: RowSummary, b: RowSummary): boolean {
 		a.icon === b.icon &&
 		a.cover === b.cover &&
 		a.has_content === b.has_content &&
+		(a.issue_key ?? null) === (b.issue_key ?? null) &&
+		(a.sprint_id ?? null) === (b.sprint_id ?? null) &&
 		JSON.stringify(a.props) === JSON.stringify(b.props)
 	);
 }

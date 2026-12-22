@@ -12,7 +12,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 	const page = await getPage(locals.user.id, params.id);
 	// Light rows (no bodies, `has_content` only): a database page never ships every row body to the browser.
 	const [rows, settings, backlinks] = await Promise.all([
-		page.kind === 'database' && page.trashed_at === null ? listRows(locals.user.id, page.id) : [],
+		page.kind === 'project' && page.trashed_at === null ? listRows(locals.user.id, page.id) : [],
 		getPageSettings(locals.user.id, page.id),
 		page.trashed_at === null ? listBacklinks(locals.user.id, page.id) : []
 	]);

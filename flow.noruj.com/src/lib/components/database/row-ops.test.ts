@@ -60,7 +60,7 @@ describe('positions', () => {
 describe('toSummary / sameRow', () => {
 	it('strips the body and derives has_content for the old row shape', () => {
 		const s = toSummary({ id: 'r', page_id: 'p', position: 1, created_at: 1, updated_at: 2, props: { a: 'x' }, content: { type: 'doc' } });
-		expect(s).toEqual({ id: 'r', page_id: 'p', position: 1, created_at: 1, updated_at: 2, props: { a: 'x' }, icon: null, cover: null, has_content: true });
+		expect(s).toEqual({ id: 'r', page_id: 'p', position: 1, created_at: 1, updated_at: 2, props: { a: 'x' }, icon: null, cover: null, has_content: true, issue_key: null, sprint_id: null });
 		expect('content' in s).toBe(false);
 		expect(toSummary({ id: 'r', page_id: 'p', position: 1, created_at: 1, updated_at: 2, content: null }).has_content).toBe(false);
 		expect(toSummary({ id: 'r', page_id: 'p', position: 1, created_at: 1, updated_at: 2, has_content: true }).has_content).toBe(true);

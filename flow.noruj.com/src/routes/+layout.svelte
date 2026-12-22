@@ -5,7 +5,7 @@
 	import '@fontsource/jetbrains-mono/400.css';
 	import '@fontsource/jetbrains-mono/500.css';
 	import './layout.css';
-	import { Home, Menu, PanelLeftOpen, Plus, Search } from '@lucide/svelte';
+	import { Menu, PanelLeftOpen, Search } from '@lucide/svelte';
 	import { Tooltip } from 'bits-ui';
 	import BrandMark from '#lib/components/BrandMark.svelte';
 	import SearchDialog from '#lib/components/SearchDialog.svelte';
@@ -17,7 +17,8 @@
 	import ShortcutsDialog from '#lib/components/shell/ShortcutsDialog.svelte';
 	import SidebarResizer from '#lib/components/shell/SidebarResizer.svelte';
 	import { isMacPlatform, isTypingTarget, keyLabel, matchShortcut } from '#lib/components/shell/shortcuts.js';
-	import { focusRing, iconButton, rowHover } from '#lib/components/shell/styles.js';
+	import { focusRing } from '#lib/components/shell/styles.js';
+	import { isThemeAccent } from '#lib/theme.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
@@ -44,7 +45,7 @@
 				if (meta) meta.setAttribute('content', mode === 'dark' ? '#0e0f11' : '#faf9f5');
 			}
 			const accent = localStorage.getItem('flow.theme.accent');
-			if (accent && ['blue', 'emerald', 'violet', 'amber', 'rose'].includes(accent)) {
+			if (isThemeAccent(accent)) {
 				document.documentElement.dataset.accent = accent;
 				document.cookie = `flow_theme_accent=${accent}; Path=/; Max-Age=31536000; SameSite=Lax`;
 			}
@@ -69,7 +70,7 @@
 	/** Below the `md` breakpoint the sidebar is the phone drawer (the same switch as the `md:` classes below). */
 	const isDesktop = () => window.matchMedia('(min-width: 768px)').matches;
 	let creating = false;
-	async function createPage(kind: 'doc' | 'database') {
+	async function createPage(kind: 'doc' | 'project') {
 		if (creating) return; // a held-down key must not create a pile of pages
 		creating = true;
 		try {
@@ -97,7 +98,7 @@
 			case 'new-page':
 			case 'new-database':
 				e.preventDefault();
-				if (!e.repeat) void createPage(action === 'new-page' ? 'doc' : 'database');
+				if (!e.repeat) void createPage(action === 'new-page' ? 'doc' : 'project');
 				break;
 			case 'toggle-sidebar':
 				e.preventDefault();
@@ -163,38 +164,49 @@
 {#if data.user}
 	<Tooltip.Provider delayDuration={250}>
 		<div class={['flex h-screen bg-bg text-text', { 'cursor-col-resize select-none': layout.dragging }]}>
-			{#if layout.collapsed}
-				<!-- Collapsed desktop sidebar: a slim rail with crisp Lucide icons and tooltips. -->
-				<div class="hidden w-11 shrink-0 flex-col items-center gap-1.5 border-r border-border bg-surface-alt/45 py-3 md:flex" data-testid="sidebar-rail">
-					<TooltipTip text="Expand sidebar ({mod}+\)" side="right">
-						<button type="button" class={iconButton} aria-label="Expand sidebar" title="Expand sidebar ({mod}+\)" aria-keyshortcuts="Control+\ Meta+\" data-testid="sidebar-expand" onclick={() => layout.setCollapsed(false)}>
-							<PanelLeftOpen size={15} aria-hidden="true" />
-						</button>
-					</TooltipTip>
-					<TooltipTip text="Search ({mod}+K)" side="right">
-						<button type="button" class={iconButton} aria-label="Search" title="Search ({mod}+K)" data-testid="rail-search" onclick={() => (workspace.searchOpen = true)}>
-							<Search size={15} aria-hidden="true" />
-						</button>
-					</TooltipTip>
-					<TooltipTip text="New page" side="right">
-						<button type="button" class={iconButton} aria-label="New page" title="New page" data-testid="rail-new-page" onclick={() => void createPage('doc')}>
-							<Plus size={16} aria-hidden="true" />
-						</button>
-					</TooltipTip>
-					<div class="mt-auto">
-						<TooltipTip text="Home" side="right">
-							<a href="/" class="grid h-6 w-6 place-items-center rounded-md text-muted {rowHover} {focusRing}" aria-label="Home" title="Home" data-testid="rail-home">
-								<Home size={15} aria-hidden="true" />
-							</a>
-						</TooltipTip>
-					</div>
-				</div>
-			{:else}
-				<div class="relative hidden shrink-0 md:block" style="width: {layout.width}px; max-width: 50vw" data-testid="sidebar-pane">
+			<!-- Single persistent desktop sidebar container: smoothly opens and collapses between 0px and target width -->
+			<div
+				class={[
+					'relative hidden shrink-0 overflow-hidden md:block',
+					!layout.dragging && 'transition-[width,opacity] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]',
+					layout.collapsed ? 'pointer-events-none opacity-0' : 'opacity-100'
+				]}
+				style="width: {layout.collapsed ? 0 : layout.width}px; max-width: 50vw"
+				aria-hidden={layout.collapsed}
+				data-testid="sidebar-pane"
+			>
+				<div class="h-full" style="width: {layout.width}px">
 					<Sidebar user={data.user} appName={data.appName} />
-					<SidebarResizer />
 				</div>
-			{/if}
+				{#if !layout.collapsed}
+					<SidebarResizer />
+				{/if}
+			</div>
+
+			<!-- Subtle floating expand button when the desktop sidebar is collapsed -->
+			<div
+				class={[
+					'fixed top-2.5 left-2.5 z-20 hidden transition-all duration-200 ease-out md:block',
+					layout.collapsed ? 'pointer-events-auto scale-100 opacity-100' : 'pointer-events-none scale-90 opacity-0'
+				]}
+				data-testid="sidebar-rail"
+				aria-hidden={!layout.collapsed}
+			>
+				<TooltipTip text="Expand sidebar ({mod}+\)" side="right">
+					<button
+						type="button"
+						class="grid h-8 w-8 cursor-pointer place-items-center rounded-lg border border-border bg-surface/90 text-muted shadow-xs backdrop-blur transition-colors hover:border-accent/40 hover:bg-surface-alt hover:text-text active:scale-95 {focusRing}"
+						aria-label="Expand sidebar"
+						title="Expand sidebar ({mod}+\)"
+						aria-keyshortcuts="Control+\ Meta+\"
+						tabindex={layout.collapsed ? 0 : -1}
+						data-testid="sidebar-expand"
+						onclick={() => layout.setCollapsed(false)}
+					>
+						<PanelLeftOpen size={15} aria-hidden="true" />
+					</button>
+				</TooltipTip>
+			</div>
 			<Sheet bind:open={menuOpen} side="left" widthClass="w-72 max-w-[85vw]" ariaLabel="Navigation">
 				<Sidebar user={data.user} appName={data.appName} variant="drawer" />
 			</Sheet>

@@ -3,9 +3,11 @@
 	import { ArrowLeft, ArrowUpRight, ChevronDown, ChevronUp, Globe, X } from '@lucide/svelte';
 	import { untrack } from 'svelte';
 	import { dbApi, uploadImage } from '#lib/api.js';
+	import Select from '#lib/components/ui/Select.svelte';
 	import type { RowFull } from '#lib/db/types.js';
 	import { iconFileKey } from '#lib/page-icon.js';
 	import { COVER_PRESETS, type CoverPreset } from '#lib/page-settings.js';
+	import { workspace } from '#lib/workspace.svelte.js';
 	import CoverMenu from '../page/CoverMenu.svelte';
 	import { COVER_CLASS } from '../page/covers.js';
 	import { loadEditor, loadedEditor, type EditorComponent } from '../page/editor-loader.js';
@@ -31,7 +33,15 @@
 
 	const row = $derived(store.rowById(rowId));
 	const readonly = $derived(store.readOnly);
+	const pageTitle = $derived(workspace.pages.find((p) => p.id === store.pageId)?.title || 'project');
 	const titleProp = $derived(store.titleProperty);
+	const sprintOptions = $derived([
+		{ value: '', label: 'Backlog (no sprint)' },
+		...store.sprints.map((s) => ({
+			value: s.id,
+			label: s.status === 'active' ? `● ${s.name}` : s.name
+		}))
+	]);
 	const extraProps = $derived(store.properties.filter((p) => p.id !== titleProp?.id));
 	// Previous / next row in the order the active view shows them.
 	const order = $derived(store.visibleRows);
@@ -185,7 +195,7 @@
 					data-testid="db-row-back"
 				>
 					<ArrowLeft size={14} aria-hidden="true" />
-					Back to {store.titleProperty ? 'database' : 'page'}
+					Back to {pageTitle}
 				</a>
 			{:else}
 				<a
@@ -343,7 +353,14 @@
 				<p class="mb-2 text-xs text-red-600 dark:text-red-400" role="alert">{uploadError}</p>
 			{/if}
 
-			<!-- Icon + Title -->
+			<!-- Icon + Issue key + Title -->
+			{#if row.issue_key}
+				<div class="mb-1">
+					<span class="inline-flex items-center rounded-md border border-border bg-surface-alt px-2 py-0.5 font-mono text-xs font-medium text-muted" data-testid="db-row-issue-key">
+						{row.issue_key}
+					</span>
+				</div>
+			{/if}
 			<div class="mb-4 flex items-center gap-2.5">
 				{#if row.icon}
 					<span data-testid="db-row-icon"><PageIcon icon={row.icon} class="text-2xl" /></span>
@@ -363,8 +380,22 @@
 			</div>
 
 			<!-- Properties form -->
-			{#if extraProps.length > 0}
+			{#if extraProps.length > 0 || store.sprints.length > 0}
 				<div class="mb-6 grid grid-cols-[8rem_1fr] items-center gap-x-3 gap-y-2 border-y border-border py-3 max-sm:grid-cols-1" data-testid="db-row-properties">
+					{#if store.sprints.length > 0}
+						<div class="truncate text-xs font-medium text-muted">Sprint</div>
+						<div class="min-w-0 max-w-xs">
+							<Select
+								value={row.sprint_id ?? ''}
+								options={sprintOptions}
+								ariaLabel="Sprint"
+								disabled={readonly}
+								size="sm"
+								testId="db-row-sprint"
+								onValueChange={(next) => store.setRowSprint(row.id, next || null)}
+							/>
+						</div>
+					{/if}
 					{#each extraProps as p (p.id)}
 						<div class="truncate text-xs font-medium text-muted">{p.name}</div>
 						<div class="min-w-0"><Cell {store} property={p} {row} variant="form" /></div>

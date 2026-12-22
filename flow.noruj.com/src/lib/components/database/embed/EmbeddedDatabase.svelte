@@ -1,7 +1,7 @@
 <script lang="ts">
 	// A database shown inside a document: a title bar (icon, name, rows, "Open as page", Remove) above the SAME shell the
 	// database's own page uses (view tabs, toolbar, the layouts), in its compact `embedded` mode. It fetches the database
-	// through the signed-in user's session, so another user's database id answers 404 and reads "Database unavailable".
+	// through the signed-in user's session, so another user's database id answers 404 and reads "Project unavailable".
 	import { GripVertical, Lock, X } from '@lucide/svelte';
 	import { untrack } from 'svelte';
 	import PageIcon from '#lib/components/page/PageIcon.svelte';
@@ -69,7 +69,7 @@
 			{#if editable}
 				<span class="inline-flex cursor-grab items-center justify-center rounded p-1 text-neutral-600 select-none hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800" data-drag-handle draggable="true" title="Drag to move this block" aria-hidden="true" data-testid="db-embed-handle"><GripVertical size={14} aria-hidden="true" /></span>
 			{/if}
-			<PageIcon {icon} kind="database" class="shrink-0" />
+			<PageIcon {icon} kind="project" class="shrink-0" />
 			<button type="button" id="{uid}-title" class="min-w-0 flex-1 truncate rounded px-1 text-left font-medium hover:bg-neutral-100 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none dark:hover:bg-neutral-800" title="Select this block" onclick={onselect} data-testid="db-embed-title">{title}</button>
 			<span class="shrink-0 text-xs text-neutral-600 max-sm:sr-only dark:text-neutral-400" data-testid="db-embed-rows">{shown.store.rows.length} {shown.store.rows.length === 1 ? 'row' : 'rows'}</span>
 			<span class="flex shrink-0 items-center gap-0.5">
@@ -92,7 +92,7 @@
 	<div class="{frame} flex flex-wrap items-center gap-3 px-3 py-2.5" role="group" aria-labelledby="{uid}-title" data-testid="db-embed" data-state="unavailable" data-reason={shown.reason} data-database-id={id}>
 		<PageIcon icon="🚫" class="shrink-0 text-xl leading-none opacity-70" />
 		<span class="min-w-0 flex-1">
-			<span id="{uid}-title" class="block font-medium" data-testid="db-embed-title">Database unavailable</span>
+			<span id="{uid}-title" class="block font-medium" data-testid="db-embed-title">Project unavailable</span>
 			<span class="block text-xs text-neutral-600 dark:text-neutral-400" data-testid="db-embed-reason">{UNAVAILABLE_TEXT[shown.reason]}</span>
 		</span>
 		{#if editable}

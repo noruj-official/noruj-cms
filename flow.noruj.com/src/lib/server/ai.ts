@@ -247,6 +247,33 @@ export function buildMessages(
 	];
 }
 
+async function extractProviderErrorMessage(res: Response): Promise<string> {
+	try {
+		const contentType = res.headers.get('content-type') ?? '';
+		if (contentType.includes('application/json')) {
+			const body = (await res.json()) as {
+				error?: { message?: unknown; metadata?: { raw?: unknown } } | string;
+				message?: unknown;
+			};
+			const raw =
+				typeof body.error === 'string'
+					? body.error
+					: typeof body.error?.metadata?.raw === 'string' && body.error.metadata.raw.trim()
+						? body.error.metadata.raw
+						: typeof body.error?.message === 'string'
+							? body.error.message
+							: typeof body.message === 'string'
+								? body.message
+								: '';
+			return raw.trim().replace(/\s+/g, ' ').slice(0, 240);
+		}
+		const text = (await res.text()).trim().replace(/\s+/g, ' ');
+		return text.slice(0, 240);
+	} catch {
+		return '';
+	}
+}
+
 export async function callOpenRouter(
 	apiKey: string,
 	model: string,
@@ -272,7 +299,20 @@ export async function callOpenRouter(
 		error(502, 'Could not reach AI provider endpoint.');
 	}
 	if (!res.ok) {
-		error(502, `AI provider request failed (HTTP ${res.status}).`);
+		const detail = await extractProviderErrorMessage(res);
+		if (res.status === 429) {
+			const retryAfter = res.headers.get('retry-after')?.trim();
+			const hint = retryAfter
+				? `Please retry after ${retryAfter}s or switch models in Settings → AI.`
+				: 'Please wait a moment or switch to a less rate-limited model in Settings → AI.';
+			error(
+				502,
+				detail
+					? `AI provider rate limit (HTTP 429): ${detail} ${hint}`
+					: `AI provider rate limit (HTTP 429). ${hint}`
+			);
+		}
+		error(502, detail ? `AI provider request failed (HTTP ${res.status}): ${detail}` : `AI provider request failed (HTTP ${res.status}).`);
 	}
 	const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
 	const reply = data.choices?.[0]?.message?.content?.trim();

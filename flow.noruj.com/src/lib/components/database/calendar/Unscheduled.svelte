@@ -36,7 +36,7 @@
 		return typeof t === 'string' && t.trim() ? t : 'Untitled';
 	};
 	const button =
-		'rounded-md border border-neutral-300 bg-white px-2 py-1 text-xs text-neutral-900 hover:bg-neutral-100 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none max-sm:min-h-10 max-sm:px-3 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-100 dark:hover:bg-neutral-800';
+		'cursor-pointer rounded-md border border-border bg-surface px-2 py-1 text-xs text-text transition-colors hover:bg-surface-alt focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none max-sm:min-h-10 max-sm:px-3';
 
 	function pick(id: string, value: string) {
 		if (!value) return;
@@ -45,36 +45,36 @@
 	}
 </script>
 
-<section class="min-w-0 rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-950 lg:sticky lg:top-2 lg:w-64 lg:shrink-0" aria-labelledby="{uid}-title" data-testid="cal-unscheduled">
-	<h3 id="{uid}-title" class="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
+<section class="min-w-0 rounded-xl border border-border bg-surface lg:sticky lg:top-2 lg:w-64 lg:shrink-0" aria-labelledby="{uid}-title" data-testid="cal-unscheduled">
+	<h3 id="{uid}-title" class="text-sm font-semibold text-text">
 		<button
 			type="button"
-			class="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none max-sm:min-h-10 lg:pointer-events-none"
+			class="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none max-sm:min-h-10 lg:pointer-events-none"
 			aria-expanded={open}
 			aria-controls="{uid}-list"
 			onclick={() => (open = !open)}
 			data-testid="cal-unscheduled-toggle"
 		>
-			<span>Unscheduled <span class="ml-1 rounded-full bg-neutral-200 px-1.5 text-xs font-medium text-neutral-800 dark:bg-neutral-700 dark:text-neutral-100" data-testid="cal-unscheduled-count">{rows.length}</span></span>
-			{#if open}<ChevronUp size={14} class="text-neutral-600 lg:hidden dark:text-neutral-400" aria-hidden="true" />{:else}<ChevronDown size={14} class="text-neutral-600 lg:hidden dark:text-neutral-400" aria-hidden="true" />{/if}
+			<span>Unscheduled <span class="ml-1 rounded-full bg-surface-alt px-1.5 text-xs font-medium text-muted" data-testid="cal-unscheduled-count">{rows.length}</span></span>
+			{#if open}<ChevronUp size={14} class="text-muted lg:hidden" aria-hidden="true" />{:else}<ChevronDown size={14} class="text-muted lg:hidden" aria-hidden="true" />{/if}
 		</button>
 	</h3>
 	<div id="{uid}-list" class="px-2 pb-2 {open ? '' : 'max-lg:hidden'}">
 		{#if rows.length === 0}
-			<p class="px-1 py-2 text-xs text-neutral-600 dark:text-neutral-400" data-testid="cal-unscheduled-empty">Every row has a date.</p>
+			<p class="px-1 py-2 text-xs text-muted" data-testid="cal-unscheduled-empty">Every item has a date.</p>
 		{:else}
 			<ul class="max-h-96 space-y-1 overflow-y-auto overscroll-contain">
 				{#each rows as row (row.id)}
 					{const name = $derived(nameOf(row))}
 					<li
-						class="rounded-md border border-neutral-200 p-1 dark:border-neutral-800 {draggingId === row.id ? 'opacity-50' : ''}"
+						class="rounded-lg border border-border bg-surface-alt/40 p-1 transition-colors hover:border-accent/30 {draggingId === row.id ? 'opacity-50' : ''}"
 						data-testid="cal-unscheduled-row"
 						data-row-id={row.id}
 					>
 						<div class="flex items-center gap-1">
 							<button
 								type="button"
-								class="min-w-0 flex-1 truncate rounded px-1.5 py-1 text-left text-sm text-neutral-900 select-none hover:underline focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none max-sm:min-h-10 dark:text-neutral-100 {readonly ? '' : 'cursor-grab'}"
+								class="min-w-0 flex-1 truncate rounded px-1.5 py-1 text-left text-sm text-text select-none hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none max-sm:min-h-10 {readonly ? '' : 'cursor-grab'}"
 								aria-describedby={readonly ? undefined : hintId}
 								onclick={() => onopenrow(row.id)}
 								onpointerdown={(e) => onpointerdown(e, row, name)}
@@ -86,7 +86,7 @@
 								<button
 									type="button"
 									class="{button} shrink-0"
-				aria-expanded={editing === row.id}
+									aria-expanded={editing === row.id}
 									aria-label="Set date for {name}"
 									onclick={() => (editing = editing === row.id ? null : row.id)}
 									data-testid="cal-set-date"
@@ -99,7 +99,7 @@
 							<div class="mt-1 flex flex-wrap items-center gap-1 px-1 pb-1" data-testid="cal-set-date-form">
 								<input
 									type="date"
-									class="min-w-0 flex-1 rounded border border-neutral-300 bg-white px-2 py-1 text-xs text-neutral-900 max-sm:min-h-10 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-100"
+									class="min-w-0 flex-1 rounded border border-border bg-surface px-2 py-1 text-xs text-text focus:border-accent focus:outline-none max-sm:min-h-10"
 									aria-label="Date for {name}"
 									onchange={(e) => pick(row.id, e.currentTarget.value)}
 									data-testid="cal-set-date-input"

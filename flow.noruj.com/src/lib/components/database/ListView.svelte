@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { X } from '@lucide/svelte';
+	import { Layers, X } from '@lucide/svelte';
 	import { flip } from 'svelte/animate';
 	import { cubicOut } from 'svelte/easing';
 	import type { View } from '#lib/db/types.js';
@@ -24,11 +24,11 @@
 
 <div data-testid="list-view" data-view={view.id}>
 	{#if renderedRows.length === 0}
-		<p class="rounded-lg border border-dashed border-neutral-300 p-6 text-center text-sm text-neutral-600 dark:border-neutral-700 dark:text-neutral-400">
-			{store.rows.length === 0 ? 'No rows yet.' : 'No rows match this view.'}
+		<p class="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted">
+			{store.rows.length === 0 ? 'No items yet. Click New to add one.' : 'No items match this view.'}
 		</p>
 	{:else}
-		<ul class="divide-y divide-border rounded-xl border border-border bg-surface shadow-sm">
+		<ul class="divide-y divide-border rounded-xl border border-border bg-surface shadow-xs">
 			{#each renderedRows as row (row.id)}
 				<li
 					animate:flip={{ duration: 220, easing: cubicOut }}
@@ -38,14 +38,26 @@
 				>
 					<button
 						type="button"
-						class="flex min-w-0 flex-1 items-center gap-2 text-left text-sm font-medium text-neutral-900 hover:underline dark:text-neutral-100"
+						class="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left text-sm font-medium text-text hover:text-accent hover:underline"
 						onclick={() => store.openRow(row.id)}
 						data-testid="open-row"
 					>
 						{#if row.icon}<PageIcon icon={row.icon} />{/if}
+						{#if row.issue_key}
+							<span class="shrink-0 rounded bg-surface-alt px-1.5 py-0.5 font-mono text-[10px] font-medium text-muted">
+								{row.issue_key}
+							</span>
+						{/if}
 						<span class="truncate">{(row.props[titleProp.id] as string) || 'Untitled'}</span>
 					</button>
 					<div class="flex flex-wrap items-center gap-2 text-xs">
+						{const sprint = $derived(row.sprint_id ? store.sprints.find((s) => s.id === row.sprint_id) ?? null : null)}
+						{#if sprint}
+							<span class="inline-flex items-center gap-1 rounded-full border border-accent/25 bg-accent-soft px-2 py-0.5 text-[10px] font-medium text-accent">
+								<Layers size={10} aria-hidden="true" />
+								<span class="truncate">{sprint.name}</span>
+							</span>
+						{/if}
 						{#each cardProps as cp (cp.id)}
 							<div class="max-w-[10rem] min-w-0">
 								<Cell {store} property={cp} {row} variant="card" />
@@ -54,7 +66,7 @@
 						{#if !readonly}
 							<button
 								type="button"
-								class="inline-flex items-center justify-center rounded p-1 text-neutral-600 hover:text-red-600 dark:text-neutral-400"
+								class="inline-flex cursor-pointer items-center justify-center rounded p-1 text-muted transition-colors hover:bg-surface-alt hover:text-red-600 dark:hover:text-red-400"
 								aria-label="Delete row"
 								onclick={() => store.deleteRows([row.id])}
 							>
@@ -68,11 +80,11 @@
 	{/if}
 
 	{#if visibleRows.length > renderedRows.length}
-		<div class="mt-3 flex items-center justify-between text-xs text-neutral-600 dark:text-neutral-400">
-			<span>Showing {renderedRows.length} of {visibleRows.length} rows</span>
+		<div class="mt-3 flex items-center justify-between text-xs text-muted">
+			<span>Showing {renderedRows.length} of {visibleRows.length} items</span>
 			<button
 				type="button"
-				class="rounded-md border border-neutral-300 px-2.5 py-1 text-neutral-900 hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-100 dark:hover:bg-neutral-800"
+				class="cursor-pointer rounded-md border border-border bg-surface px-2.5 py-1 text-text hover:bg-surface-alt"
 				onclick={() => (renderLimit += PAGE_SIZE)}
 				data-testid="db-show-more"
 			>

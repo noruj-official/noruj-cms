@@ -5,6 +5,7 @@
 	import { flip } from 'svelte/animate';
 	import { cubicOut } from 'svelte/easing';
 	import { api } from '#lib/api.js';
+	import SiteTabs from '#lib/components/shell/SiteTabs.svelte';
 	import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
 	import type { LabCategory, LabEntryView } from '#lib/noruj-lab.js';
 	import type { Page } from '#lib/schemas.js';
@@ -73,6 +74,7 @@
 </script>
 
 <div class="mx-auto max-w-5xl px-6 py-8">
+	<SiteTabs />
 	<div class="mb-6 flex flex-wrap items-center justify-between gap-4">
 		<div>
 			<p class="font-mono text-xs uppercase tracking-wider text-accent">noruj.com</p>

@@ -238,6 +238,10 @@ export type RowSummary = {
 	cover: string | null;
 	/** the row has a body document (not loaded in lists) */
 	has_content: boolean;
+	/** optional Jira-style issue key (e.g. NRJ-1) when project key is enabled on the database */
+	issue_key?: string | null;
+	/** optional sprint id this row belongs to (null/absent = backlog) */
+	sprint_id?: string | null;
 };
 export type RowFull = RowSummary & { content: unknown | null };
 

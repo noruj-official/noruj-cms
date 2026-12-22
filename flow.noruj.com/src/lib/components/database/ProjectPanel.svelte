@@ -1,17 +1,30 @@
 <script lang="ts">
-	import { CheckCircle2, KanbanSquare, Play, Plus, X } from '@lucide/svelte';
+	import { CheckCircle2, FileText, KanbanSquare, Play, Plus, X } from '@lucide/svelte';
 	import { api, ApiError } from '#lib/api.js';
+	import PageIcon from '#lib/components/page/PageIcon.svelte';
 	import Sheet from '#lib/components/ui/Sheet.svelte';
+	import ToggleGroup from '#lib/components/ui/ToggleGroup.svelte';
 	import { projectKeySchema, type SprintStatus, type SprintView } from '#lib/projects.js';
+
+	interface LinkedDocItem {
+		pageId: string;
+		title: string;
+		icon: string | null;
+		rowId: string;
+		issueKey: string | null;
+		createdAt: number;
+	}
 
 	let {
 		pageId,
 		open = $bindable(false),
-		onkeychange
+		onkeychange,
+		onsprintschange
 	}: {
 		pageId: string;
 		open?: boolean;
 		onkeychange?: (key: string | null) => void;
+		onsprintschange?: (sprints: SprintView[]) => void;
 	} = $props();
 
 	let keyInput = $state('');
@@ -22,9 +35,16 @@
 	let keySaved = $state<string | null>(null);
 
 	let sprints = $state.raw<SprintView[]>([]);
+	let linkedDocs = $state.raw<LinkedDocItem[]>([]);
+	let activeTab = $state<'settings' | 'docs'>('settings');
 	let sprintsLoading = $state(false);
 	let sprintsError = $state<string | null>(null);
 	let loadedPageId = '';
+
+	const PANEL_TABS = [
+		{ value: 'settings', label: 'Key & Sprints' },
+		{ value: 'docs', label: 'Docs' }
+	] as const;
 
 	let newName = $state('');
 	let newGoal = $state('');
@@ -51,14 +71,17 @@
 		sprintsLoading = true;
 		sprintsError = null;
 		try {
-			const [sprintsRes, keyRes] = await Promise.all([
+			const [sprintsRes, keyRes, docsRes] = await Promise.all([
 				api<{ sprints: SprintView[] }>(`/api/projects/sprints?pageId=${encodeURIComponent(id)}`),
 				api<{ projectKey: string | null; nextIssueNumber: number }>(
 					`/api/projects/key?pageId=${encodeURIComponent(id)}`
-				)
+				),
+				api<{ docs: LinkedDocItem[] }>(`/api/projects/links?databaseId=${encodeURIComponent(id)}`)
 			]);
 			if (isCurrent()) {
 				sprints = sprintsRes.sprints ?? [];
+				linkedDocs = docsRes.docs ?? [];
+				onsprintschange?.(sprints);
 				activeKey = keyRes.projectKey;
 				nextIssueNumber = keyRes.nextIssueNumber;
 				if (keyRes.projectKey) keyInput = keyRes.projectKey;
@@ -86,6 +109,7 @@
 			activeKey = null;
 			nextIssueNumber = null;
 			sprints = [];
+			linkedDocs = [];
 			sprintsError = null;
 		}
 		if (!isOpen || loadedPageId === id) return;
@@ -139,6 +163,7 @@
 				json: { pageId, name, goal, startsAt: null, endsAt: null }
 			});
 			sprints = [res.sprint, ...sprints];
+			onsprintschange?.(sprints);
 			newName = '';
 			newGoal = '';
 		} catch (err) {
@@ -157,6 +182,7 @@
 				json: { sprintId, status }
 			});
 			sprints = sprints.map((s) => (s.id === sprintId ? { ...s, status } : s));
+			onsprintschange?.(sprints);
 		} catch (err) {
 			sprintsError = errorMessage(err, 'Could not update sprint status.');
 		} finally {
@@ -188,7 +214,60 @@
 			</button>
 		</header>
 
+		<div class="border-b border-border px-5 py-2.5">
+			<ToggleGroup
+				value={activeTab}
+				options={PANEL_TABS}
+				ariaLabel="Project panel section"
+				onValueChange={(next) => (activeTab = next === 'docs' ? 'docs' : 'settings')}
+				testId="project-panel-tabs"
+			/>
+		</div>
+
 		<div class="flex-1 space-y-6 overflow-y-auto px-5 py-5">
+			{#if activeTab === 'docs'}
+				<section aria-labelledby="project-docs-heading" class="space-y-3">
+					<div class="flex items-center justify-between gap-2">
+						<h3 id="project-docs-heading" class="text-xs font-semibold tracking-wide text-muted uppercase">
+							Linked docs
+						</h3>
+						{#if linkedDocs.length > 0}
+							<span class="rounded-full bg-surface-alt px-2 py-0.5 text-xs font-medium text-muted">
+								{linkedDocs.length}
+							</span>
+						{/if}
+					</div>
+					{#if sprintsLoading && linkedDocs.length === 0}
+						<p class="py-6 text-center text-sm text-muted">Loading docs…</p>
+					{:else if linkedDocs.length === 0}
+						<div class="rounded-xl border border-dashed border-border px-4 py-6 text-center" data-testid="project-docs-empty">
+							<FileText size={20} class="mx-auto mb-2 text-muted" aria-hidden="true" />
+							<p class="text-sm font-medium text-text">No linked docs yet</p>
+							<p class="mt-1 text-xs text-muted">Link any page to an item in this project to see it here.</p>
+						</div>
+					{:else}
+						<ul class="space-y-1.5" data-testid="project-docs-list">
+							{#each linkedDocs as doc (`${doc.pageId}:${doc.rowId}`)}
+								<li>
+									<a
+										href="/p/{doc.pageId}"
+										onclick={() => (open = false)}
+										class="flex items-center gap-2 rounded-lg border border-border bg-surface-alt/40 px-3 py-2 text-sm text-text transition-colors hover:border-accent/40 hover:bg-surface-alt"
+									>
+										<PageIcon icon={doc.icon} kind="doc" class="shrink-0" />
+										<span class="min-w-0 flex-1 truncate font-medium">{doc.title || 'Untitled'}</span>
+										{#if doc.issueKey}
+											<span class="shrink-0 rounded bg-surface px-1.5 py-0.5 font-mono text-[10px] font-medium text-muted">
+												{doc.issueKey}
+											</span>
+										{/if}
+									</a>
+								</li>
+							{/each}
+						</ul>
+					{/if}
+				</section>
+			{:else}
 			<section aria-labelledby="project-key-heading" class="space-y-3">
 				<div>
 					<h3 id="project-key-heading" class="text-xs font-semibold tracking-wide text-muted uppercase">
@@ -366,6 +445,7 @@
 					</ul>
 				{/if}
 			</section>
+			{/if}
 		</div>
 	</div>
 </Sheet>

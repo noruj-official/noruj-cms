@@ -31,15 +31,15 @@
 				<li class="px-3 py-2" data-testid="cal-agenda-day-{g.date}">
 					<h4 class="mb-1 flex items-center gap-2 text-xs font-semibold text-neutral-700 dark:text-neutral-300">
 						{shortDayLabel(g.date)}
-						{#if g.date === today}<span class="rounded-full bg-blue-600 px-2 py-0.5 text-[11px] font-semibold text-white">Today</span>{/if}
+						{#if g.date === today}<span class="rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold text-white">Today</span>{/if}
 					</h4>
 					<ul class="space-y-1">
 						{#each g.events as e (e.id)}
 							<li>
 								<button
 									type="button"
-									class="flex min-h-10 w-full flex-col justify-center rounded-md border px-2.5 py-1 text-left text-sm focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none {e.range
-										? 'border-blue-300 bg-blue-100 text-blue-950 dark:border-blue-700 dark:bg-blue-950 dark:text-blue-50'
+									class="flex min-h-10 w-full flex-col justify-center rounded-md border px-2.5 py-1 text-left text-sm focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none {e.range
+										? 'border-accent/40 bg-accent-soft text-accent'
 										: 'border-neutral-300 bg-neutral-100 text-neutral-900 dark:border-neutral-600 dark:bg-neutral-800 dark:text-neutral-100'}"
 									onclick={() => onopenrow(e.id)}
 									data-testid="cal-agenda-event"

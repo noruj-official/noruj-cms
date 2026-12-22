@@ -227,7 +227,7 @@ function dropRefusedConditions(s: DatabaseSchema): void {
  */
 export function validateSchema(s: DatabaseSchema): string | null {
 	if (s.properties.length < 1) return 'A database needs at least one property.';
-	if (s.properties.length > LIMITS.properties) return `A database can have at most ${LIMITS.properties} properties.`;
+	if (s.properties.length > LIMITS.properties) return `A project can have at most ${LIMITS.properties} properties.`;
 	if (s.properties.filter((p) => p.type === 'title').length !== 1) return 'A database needs exactly one title property.';
 	const propIds = new Set<string>();
 	const propNames = new Set<string>();
@@ -258,8 +258,8 @@ export function validateSchema(s: DatabaseSchema): string | null {
 			return `“${name}” cannot have options.`;
 		}
 	}
-	if (s.views.length < 1) return 'A database needs at least one view.';
-	if (s.views.length > LIMITS.views) return `A database can have at most ${LIMITS.views} views.`;
+	if (s.views.length < 1) return 'A project needs at least one view.';
+	if (s.views.length > LIMITS.views) return `A project can have at most ${LIMITS.views} views.`;
 	const viewIds = new Set<string>();
 	for (const v of s.views) {
 		if (!ID_PATTERN.test(v.id) || viewIds.has(v.id)) return 'Two views have the same id.';

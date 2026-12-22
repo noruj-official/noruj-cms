@@ -1,11 +1,12 @@
 // Colour classes for select options and group headers (one set, used by every layout and cell).
+// Subtle tinted pills with matching borders for crisp contrast in both light and dark themes.
 export const CHIP: Record<string, string> = {
-	gray: 'bg-neutral-200 text-neutral-800 dark:bg-neutral-700 dark:text-neutral-100',
-	red: 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-100',
-	orange: 'bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-100',
-	yellow: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-100',
-	green: 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100',
-	blue: 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-100',
-	purple: 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-100',
-	pink: 'bg-pink-100 text-pink-800 dark:bg-pink-900 dark:text-pink-100'
+	gray: 'border border-stone-200/80 bg-stone-100 text-stone-700 dark:border-stone-700/80 dark:bg-stone-800/80 dark:text-stone-200',
+	red: 'border border-red-200/80 bg-red-50 text-red-700 dark:border-red-900/70 dark:bg-red-950/60 dark:text-red-300',
+	orange: 'border border-orange-200/80 bg-orange-50 text-orange-700 dark:border-orange-900/70 dark:bg-orange-950/60 dark:text-orange-300',
+	yellow: 'border border-amber-200/80 bg-amber-50 text-amber-800 dark:border-amber-900/70 dark:bg-amber-950/60 dark:text-amber-300',
+	green: 'border border-emerald-200/80 bg-emerald-50 text-emerald-700 dark:border-emerald-900/70 dark:bg-emerald-950/60 dark:text-emerald-300',
+	blue: 'border border-sky-200/80 bg-sky-50 text-sky-700 dark:border-sky-900/70 dark:bg-sky-950/60 dark:text-sky-300',
+	purple: 'border border-violet-200/80 bg-violet-50 text-violet-700 dark:border-violet-900/70 dark:bg-violet-950/60 dark:text-violet-300',
+	pink: 'border border-pink-200/80 bg-pink-50 text-pink-700 dark:border-pink-900/70 dark:bg-pink-950/60 dark:text-pink-300'
 };

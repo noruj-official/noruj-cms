@@ -295,14 +295,14 @@
 		try {
 			// A database can only live under a document: in the body of a database row it is created at the top level instead.
 			const host = workspace.byId(parent);
-			const created = await api<Page>('/api/pages', { method: 'POST', json: { kind: 'database', ...(host?.kind === 'database' ? {} : { parent_id: parent }) } });
+			const created = await api<Page>('/api/pages', { method: 'POST', json: { kind: 'project', ...(host?.kind === 'project' ? {} : { parent_id: parent }) } });
 			workspace.pages = [...workspace.pages, { id: created.id, parent_id: created.parent_id, kind: created.kind, title: created.title, icon: created.icon, position: created.position, favorite: created.favorite, updated_at: created.updated_at }];
 			void workspace.refresh().catch(() => {});
 			ed.off('transaction', follow);
 			if (!ed.isDestroyed) ed.chain().focus().insertDatabaseView(created.id, at).run();
 		} catch (e) {
 			ed.off('transaction', follow);
-			onerror?.(e instanceof Error ? e.message : 'Could not create the database');
+			onerror?.(e instanceof Error ? e.message : 'Could not create the project');
 		}
 	}
 	function pickDatabase() {

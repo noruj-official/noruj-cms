@@ -79,14 +79,16 @@ test.describe('database views (board, gallery, list, calendar, layout settings)'
 		await expect(app.getByTestId('column-t1').getByTestId('card')).toHaveCount(2);
 		await expect(app.getByTestId('column-t2').getByTestId('card')).toHaveCount(1);
 
-		// Move Card Two from t1 -> t2 via select
-		await app.getByTestId('column-t1').getByTestId('card').nth(1).getByLabel('Move card').selectOption('t2');
+		// Move Card Two from t1 -> t2 via Bits UI Select
+		await app.getByTestId('column-t1').getByTestId('card').nth(1).getByLabel('Move card').click();
+		await app.getByRole('option', { name: 'Tag Two' }).click();
 		await expect(app.getByTestId('column-t1').getByTestId('card')).toHaveCount(1);
 		await expect(app.getByTestId('column-t2').getByTestId('card')).toHaveCount(2);
 
 		// Switch groupBy to checkbox (done) + hideEmptyGroups
 		await app.getByTestId('db-layout').click();
-		await app.getByTestId('db-layout-group-by').selectOption('done');
+		await app.getByTestId('db-layout-group-by').click();
+		await app.getByRole('option', { name: 'Done' }).click();
 		await app.getByTestId('db-layout-hide-empty').check();
 		await app.keyboard.press('Escape');
 

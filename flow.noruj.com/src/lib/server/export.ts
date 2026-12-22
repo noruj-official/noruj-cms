@@ -190,7 +190,7 @@ export async function exportPage(userId: string, id: string, requested: ExportFo
 	if (page.trashed_at !== null) error(404, 'page not found');
 	const format: ExportFormat = requested ?? (page.kind === 'doc' ? 'md' : 'csv');
 	if (page.kind === 'doc' && format === 'csv') error(400, 'documents export as Markdown, HTML or plain text (format=md, html or txt)');
-	if (page.kind === 'database' && format !== 'csv') error(400, 'databases export as CSV (format=csv)');
+	if (page.kind === 'project' && format !== 'csv') error(400, 'projects export as CSV (format=csv)');
 
 	if (format === 'md') return new Response(pageToMarkdown(page.title, page.content), { headers: downloadHeaders('text/markdown; charset=utf-8', page.title, 'md') });
 	// An exported HTML file is a file, never a page of this app: attachment + `default-src 'none'; sandbox` (downloadHeaders).

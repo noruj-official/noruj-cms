@@ -194,7 +194,7 @@ const studyNotes: BuiltinTemplate = {
 const gettingStarted: BuiltinTemplate = {
 	id: 'builtin-getting-started',
 	name: 'Getting started',
-	description: 'A short tour of pages, blocks, databases, search and the trash.',
+	description: 'A short tour of pages, blocks, projects, search and the trash.',
 	category: 'Learning',
 	kind: 'doc',
 	title: 'Getting started',
@@ -208,8 +208,8 @@ const gettingStarted: BuiltinTemplate = {
 		callout('💡', p(bold('Tip. '), 'Callouts are good for things you do not want to miss. Click the icon to change it.')),
 		toggle('A toggle hides detail until you need it', p('Anything can go inside: text, lists, even another toggle.')),
 		h(2, 'Organise'),
-		numbered('Drag pages in the sidebar to reorder or nest them.', 'Mark the ones you use most as favorites.', 'Press Ctrl+K to search every page, document text and database row.'),
-		table(['You want to…', 'Do this'], ['Plan a project or track tasks', 'Create a database and switch to the board view'], ['Start from a ready-made page', 'Open Templates in the sidebar'], ['Get your data out', 'Settings → Export']),
+		numbered('Drag pages in the sidebar to reorder or nest them.', 'Mark the ones you use most as favorites.', 'Press Ctrl+K to search every page, document text and project row.'),
+		table(['You want to…', 'Do this'], ['Plan a project or track tasks', 'Create a project and switch to the board view'], ['Start from a ready-made page', 'Open Templates in the sidebar'], ['Get your data out', 'Settings → Export']),
 		h(2, 'Code and dividers'),
 		codeBlock('npm run dev', 'bash'),
 		hr(),
@@ -224,7 +224,7 @@ const readingList: BuiltinTemplate = {
 	name: 'Reading list',
 	description: 'Books and articles with status, rating and a link.',
 	category: 'Personal',
-	kind: 'database',
+	kind: 'project',
 	title: 'Reading list',
 	icon: '📚',
 	schema: {
@@ -256,7 +256,7 @@ const taskTracker: BuiltinTemplate = {
 	name: 'Task tracker',
 	description: 'A to-do board with status, due date and priority.',
 	category: 'Work',
-	kind: 'database',
+	kind: 'project',
 	title: 'Tasks',
 	icon: '✅',
 	schema: {
@@ -292,7 +292,7 @@ const habitTracker: BuiltinTemplate = {
 	name: 'Habit tracker',
 	description: 'One row per day and a checkbox per habit.',
 	category: 'Personal',
-	kind: 'database',
+	kind: 'project',
 	title: 'Habits this week',
 	icon: '🔁',
 	schema: {
@@ -322,7 +322,7 @@ const personalCrm: BuiltinTemplate = {
 	name: 'Personal CRM',
 	description: 'Keep in touch with people: relationship, last contact and next follow-up.',
 	category: 'Personal',
-	kind: 'database',
+	kind: 'project',
 	title: 'People',
 	icon: '🤝',
 	schema: {
@@ -409,7 +409,7 @@ const projectIssueBoard: BuiltinTemplate = {
 	name: 'Project / Issue Board',
 	description: 'Kanban board for tracking issues by status, priority, due date and link.',
 	category: 'Work',
-	kind: 'database',
+	kind: 'project',
 	title: 'Project Issues',
 	icon: '📋',
 	schema: {

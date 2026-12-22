@@ -20,7 +20,7 @@
 	import { fadeQuick } from './page/motion.js';
 	import Outline from './page/Outline.svelte';
 	import PageIcon from './page/PageIcon.svelte';
-	import { Globe, ImagePlus, Lock, Share2, Star, Trash2 } from '@lucide/svelte';
+	import { Globe, ImagePlus, Lock, Maximize2, Minimize2, Share2, Star, Trash2 } from '@lucide/svelte';
 	import PageOptionsMenu from './page/PageOptionsMenu.svelte';
 	import PublishLabSheet from './page/PublishLabSheet.svelte';
 	import VersionHistory from './page/VersionHistory.svelte';
@@ -497,7 +497,7 @@
 	};
 	const FONT_CLASS = { sans: 'font-sans', serif: 'font-serif', mono: 'font-mono' } as const;
 	const bodyClass = $derived(
-		`${settings.fullWidth ? 'max-w-none' : 'max-w-4xl'} ${FONT_CLASS[settings.font]} ${settings.smallText ? 'text-sm [&_.tiptap]:text-sm [&_.tiptap]:leading-6' : ''}`
+		`${FONT_CLASS[settings.font]} ${settings.smallText ? 'text-sm [&_.tiptap]:text-sm [&_.tiptap]:leading-6' : ''}`
 	);
 	const btn =
 		'inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-medium text-muted transition-colors hover:bg-surface-alt hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 max-sm:min-h-9 max-sm:px-2.5';
@@ -541,7 +541,15 @@
 	</div>
 {/if}
 
-<div class="mx-auto px-4 pt-8 pb-24 sm:px-6 {bodyClass}" data-testid="page-body" data-width={settings.fullWidth ? 'full' : 'normal'} data-font={settings.font} data-text={settings.smallText ? 'small' : 'normal'} data-locked={locked ? '' : undefined}>
+<div
+	class="mx-auto px-4 pt-8 pb-24 transition-[max-width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:px-6 {bodyClass}"
+	style:max-width={settings.fullWidth ? '100%' : '56rem'}
+	data-testid="page-body"
+	data-width={settings.fullWidth ? 'full' : 'normal'}
+	data-font={settings.font}
+	data-text={settings.smallText ? 'small' : 'normal'}
+	data-locked={locked ? '' : undefined}
+>
 	<Breadcrumbs pageId={page.id} parentId={page.parent_id} />
 
 	<!-- The menus below are positioned against this row (not against their buttons), so on a phone, where the row wraps, they can never hang off the screen. -->
@@ -593,6 +601,22 @@
 					<span>Share</span>
 				</button>
 			{/if}
+			<button
+				type="button"
+				class="{btn} {settings.fullWidth ? btnActive : ''}"
+				onclick={() => void changeSettings({ fullWidth: !settings.fullWidth })}
+				disabled={locked}
+				aria-pressed={settings.fullWidth}
+				title={locked ? 'Unlock the page to change this' : settings.fullWidth ? 'Switch to normal width' : 'Expand to full width'}
+				data-testid="menu-full-width"
+			>
+				{#if settings.fullWidth}
+					<Minimize2 size={13} class="shrink-0" aria-hidden="true" />
+				{:else}
+					<Maximize2 size={13} class="shrink-0" aria-hidden="true" />
+				{/if}
+				<span class="max-sm:sr-only">{settings.fullWidth ? 'Normal width' : 'Full width'}</span>
+			</button>
 			<button type="button" class="{btn} {favorite ? btnActive : ''}" onclick={toggleFavorite} aria-pressed={favorite} data-testid="favorite">
 				<Star size={13} class="shrink-0" fill={favorite ? 'currentColor' : 'none'} aria-hidden="true" />
 				<span class="max-sm:sr-only">{favorite ? 'Favorited' : 'Favorite'}</span>
@@ -724,7 +748,7 @@
 	</div>
 
 	<!-- Documents that embed a database list it too (a database page shows "Linked from" as well). -->
-	{#if !trashed}<Backlinks pageId={page.id} quiet={page.kind === 'database'} {initialBacklinks} />{/if}
+	{#if !trashed}<Backlinks pageId={page.id} quiet={page.kind === 'project'} {initialBacklinks} />{/if}
 
 	{#if mounted}
 		<p class="mt-10 flex flex-wrap gap-x-2 text-xs text-muted" data-testid="page-stats">

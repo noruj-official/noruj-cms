@@ -25,7 +25,7 @@ describe('database-embed helpers', () => {
 		expect(databaseNode('"><script>')).toBeNull();
 		expect(validViewId('a'.repeat(41))).toBeNull();
 		expect(validViewId('x_y-1')).toBe('x_y-1');
-		expect(isEmbeddable({ kind: 'database' })).toBe(true);
+		expect(isEmbeddable({ kind: 'project' })).toBe(true);
 		expect(isEmbeddable({ kind: 'doc' })).toBe(false);
 	});
 
@@ -95,7 +95,7 @@ describe('backlinks', () => {
 });
 
 describe('loading an embedded database', () => {
-	const page = (over: Record<string, unknown> = {}) => ({ id: A, kind: 'database', trashed_at: null, schema: { properties: [], views: [] }, ...over }) as never;
+	const page = (over: Record<string, unknown> = {}) => ({ id: A, kind: 'project', trashed_at: null, schema: { properties: [], views: [] }, ...over }) as never;
 	const api = (getPage: () => Promise<unknown>, listRows: () => Promise<unknown>) => ({ getPage, listRows }) as never;
 
 	it('returns the page and its rows', async () => {

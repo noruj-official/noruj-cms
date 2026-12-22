@@ -2,6 +2,8 @@
 	// One board card. Quiet by default: the title (editable), the properties the view shows (read-only), an optional cover,
 	// "Open", a visible "..." menu and a "Move card" list (the keyboard / touch way to change column). A mouse or pen drags the
 	// card from any quiet part of it, a finger from the grip. All keyboard shortcuts are handled once, by the board.
+	import { Layers } from '@lucide/svelte';
+	import Select from '#lib/components/ui/Select.svelte';
 	import type { Property, RowSummary } from '#lib/db/types.js';
 	import type { DatabaseStore } from '../store.svelte.js';
 	import { cellInput } from '../styles.js';
@@ -44,14 +46,18 @@
 	const readonly = $derived(store.readOnly);
 	const title = $derived(typeof row.props[store.titleProperty.id] === 'string' ? (row.props[store.titleProperty.id] as string) : '');
 	const cover = $derived(cardCover(row, { cover: coverProp }));
+	const sprint = $derived(row.sprint_id ? store.sprints.find((s) => s.id === row.sprint_id) ?? null : null);
 </script>
 
 <!-- A card is a keyboard stop of the board (arrows, ",", ".", Enter, Delete, "n" are handled on the board), and the pointer drags it from here. -->
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
 <article
-	class="relative overflow-hidden rounded-lg border border-neutral-200 bg-white shadow-sm focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none dark:border-neutral-700 dark:bg-neutral-800 {dragging
-		? 'opacity-40'
-		: ''}"
+	class={[
+		'relative overflow-hidden rounded-xl border bg-surface shadow-xs transition-all duration-150 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none',
+		dragging
+			? 'border-dashed border-accent/70 bg-accent-soft/20 opacity-45'
+			: 'border-border hover:border-accent/40'
+	]}
 	tabindex="0"
 	draggable="false"
 	aria-label={title || 'Untitled'}
@@ -70,12 +76,17 @@
 		<div class="flex items-center gap-0.5">
 			{#if !readonly}
 				<span
-					class="flex h-8 w-5 shrink-0 cursor-grab touch-none items-center justify-center text-neutral-600 select-none max-sm:h-10 max-sm:w-8 dark:text-neutral-400"
+					class="flex h-8 w-5 shrink-0 cursor-grab touch-none items-center justify-center text-muted select-none max-sm:h-10 max-sm:w-8"
 					data-drag-handle
 					data-testid="card-grip"
 					aria-hidden="true"
 				>
 					<svg viewBox="0 0 8 14" class="h-3.5 w-2" fill="currentColor"><circle cx="2" cy="2" r="1.1" /><circle cx="6" cy="2" r="1.1" /><circle cx="2" cy="7" r="1.1" /><circle cx="6" cy="7" r="1.1" /><circle cx="2" cy="12" r="1.1" /><circle cx="6" cy="12" r="1.1" /></svg>
+				</span>
+			{/if}
+			{#if row.issue_key}
+				<span class="shrink-0 rounded bg-surface-alt px-1.5 py-0.5 font-mono text-[10px] font-medium text-muted">
+					{row.issue_key}
 				</span>
 			{/if}
 			<input
@@ -88,7 +99,7 @@
 			/>
 			<button
 				type="button"
-				class="shrink-0 rounded-md px-1.5 py-1 text-xs text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none max-sm:min-h-10 max-sm:px-2.5 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-neutral-100"
+				class="shrink-0 cursor-pointer rounded-md px-1.5 py-1 text-xs text-muted hover:bg-surface-alt hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none max-sm:min-h-10 max-sm:px-2.5"
 				aria-label="Open row"
 				onclick={() => store.openRow(row.id)}
 				data-testid="open-row"
@@ -100,27 +111,32 @@
 			{/if}
 		</div>
 
-		{#if props.length > 0}
+		{#if props.length > 0 || sprint}
 			<div class="mt-1 space-y-1 px-2 pb-1">
+				{#if sprint}
+					<span class="inline-flex items-center gap-1 rounded-full border border-accent/25 bg-accent-soft px-2 py-0.5 text-[10px] font-medium text-accent">
+						<Layers size={10} aria-hidden="true" />
+						<span class="truncate">{sprint.name}</span>
+					</span>
+				{/if}
 				{#each props as p (p.id)}
 					<CardValue property={p} {row} />
 				{/each}
 			</div>
 		{/if}
 
-		{#if canMove}
-			<div class="mt-1 px-1">
-				<select
-					class="w-full min-w-0 rounded border-0 bg-transparent px-1 py-0.5 text-xs text-neutral-600 max-sm:min-h-10 dark:bg-neutral-800 dark:text-neutral-400"
-					aria-label="Move card"
-					disabled={readonly}
+		{#if canMove && !readonly}
+			<div class="mt-1 px-1 pb-0.5">
+				<Select
 					value={colKey}
-					onchange={(e) => onmove(row, colKey, e.currentTarget.value)}
-				>
-					{#each columns as target (target.key)}
-						<option value={target.key}>{target.label}</option>
-					{/each}
-				</select>
+					options={columns.map((target) => ({ value: target.key, label: target.label }))}
+					ariaLabel="Move card"
+					size="sm"
+					class="border-transparent bg-transparent text-muted hover:border-border hover:bg-surface-alt"
+					onValueChange={(next) => {
+						if (next && next !== colKey) onmove(row, colKey, next);
+					}}
+				/>
 			</div>
 		{/if}
 	</div>

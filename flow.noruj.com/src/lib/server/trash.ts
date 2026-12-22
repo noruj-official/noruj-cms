@@ -12,7 +12,7 @@ const MAX_LISTED = 1000;
 export type TrashItem = {
 	id: string;
 	parent_id: string | null;
-	kind: 'doc' | 'database';
+	kind: 'doc' | 'project';
 	title: string;
 	icon: string | null;
 	/** unix ms: when it was moved to the trash */
@@ -41,7 +41,7 @@ export async function listTrashDetailed(userId: string): Promise<{ items: TrashI
 			   sizes AS (SELECT root, COUNT(*) - 1 AS n FROM sub GROUP BY root)
 			 SELECT top.id, top.parent_id, top.kind, top.title, top.icon, top.trashed_at,
 			        COALESCE(sizes.n, 0) AS descendants,
-			        CASE WHEN top.kind = 'database' THEN (SELECT COUNT(*) FROM db_rows r WHERE r.page_id = top.id AND r.user_id = ?1) ELSE 0 END AS rows
+			        CASE WHEN top.kind = 'project' THEN (SELECT COUNT(*) FROM db_rows r WHERE r.page_id = top.id AND r.user_id = ?1) ELSE 0 END AS rows
 			   FROM top LEFT JOIN sizes ON sizes.root = top.id
 			  ORDER BY top.trashed_at DESC, top.id`
 		).bind(userId, MAX_LISTED),

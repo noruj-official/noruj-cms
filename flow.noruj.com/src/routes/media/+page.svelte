@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Check, Copy, FileIcon, Image as ImageIcon } from '@lucide/svelte';
+	import SiteTabs from '#lib/components/shell/SiteTabs.svelte';
 	import type { PageProps } from './$types';
 
 	interface MediaFile {
@@ -35,8 +36,9 @@
 </script>
 
 <div class="mx-auto max-w-5xl px-6 py-8">
+	<SiteTabs />
 	<div class="mb-6">
-		<p class="font-mono text-xs uppercase tracking-wider text-accent">noruj.com · R2</p>
+		<p class="font-mono text-xs uppercase tracking-wider text-accent">Publishing · Storage</p>
 		<h1 class="text-2xl font-bold tracking-tight">Media Library</h1>
 	</div>
 

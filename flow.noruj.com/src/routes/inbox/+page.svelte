@@ -4,6 +4,7 @@
 	import { cubicOut } from 'svelte/easing';
 	import { slide } from 'svelte/transition';
 	import { api } from '#lib/api.js';
+	import SiteTabs from '#lib/components/shell/SiteTabs.svelte';
 	import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
 	import type { ContactMessageView } from '#lib/noruj-lab.js';
 	import type { PageProps } from './$types';
@@ -27,9 +28,10 @@
 	}
 </script>
 
-<div class="mx-auto max-w-4xl px-6 py-8">
+<div class="mx-auto max-w-5xl px-6 py-8">
+	<SiteTabs />
 	<div class="mb-6">
-		<p class="font-mono text-xs uppercase tracking-wider text-accent">noruj.com</p>
+		<p class="font-mono text-xs uppercase tracking-wider text-accent">Publishing</p>
 		<h1 class="text-2xl font-bold tracking-tight">Contact Inbox</h1>
 	</div>
 

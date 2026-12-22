@@ -14,8 +14,9 @@
 
 import { goto } from '$app/navigation';
 import { page as route } from '$app/state';
-import { ApiError, dbApi } from '#lib/api.js';
+import { ApiError, api, dbApi } from '#lib/api.js';
 import { LIMITS, type CellValue, type DatabaseSchema, type Property, type PropertyConfig, type PropertyType, type RowSummary, type SelectOption, type View, type ViewType } from '#lib/db/types.js';
+import type { SprintView } from '#lib/projects.js';
 import type { Page } from '#lib/schemas.js';
 import { applyLayout } from './layout-deps.js';
 import { newRowDefaultsOf, visibleRowsOf } from './query-adapter.js';
@@ -84,6 +85,14 @@ export class DatabaseStore {
 	activeViewId = $state('');
 	/** The in-view search text (the SearchBox writes it; `visibleRows` applies it). */
 	search = $state('');
+	/** Whether Table view shows the column summary (Calculate) footer row. Opt-in so empty tables stay clean. */
+	showCalc = $state(false);
+	/** Project key enabled on this database (e.g. "NRJ"), or null. */
+	projectKey = $state<string | null>(null);
+	/** Sprints configured on this database. */
+	sprints = $state.raw<SprintView[]>([]);
+	/** Active sprint filter: 'all' | 'backlog' | <sprintId>. */
+	activeSprintFilter = $state('all');
 	/** Writes that have been accepted on screen but not confirmed by the server yet. */
 	pending = $state(0);
 	/** The server said the database is locked / in the trash (changed in another window). */
@@ -114,8 +123,13 @@ export class DatabaseStore {
 	/** The properties the active view shows as columns / fields: its order, minus what it hides. */
 	visibleProperties = $derived(visiblePropertiesOf(this.schema, this.view));
 	byId = $derived(new Map(this.rows.map((r) => [r.id, r])));
-	/** The rows the active view shows, in its order: filtered, searched and sorted (identity until the query engine is wired, see query-adapter.ts). */
-	visibleRows = $derived(visibleRowsOf(this.rows, this.schema, this.view, this.search));
+	/** The rows the active view shows, in its order: filtered, searched, sprint-filtered and sorted. */
+	visibleRows = $derived.by(() => {
+		const base = visibleRowsOf(this.rows, this.schema, this.view, this.search);
+		if (this.activeSprintFilter === 'all') return base;
+		if (this.activeSprintFilter === 'backlog') return base.filter((r) => !r.sprint_id);
+		return base.filter((r) => r.sprint_id === this.activeSprintFilter);
+	});
 	canUndo = $derived(this.undoStack.length > 0 && !this.readOnly);
 	canRedo = $derived(this.redoStack.length > 0 && !this.readOnly);
 	/** Something is still being saved. */
@@ -388,16 +402,60 @@ export class DatabaseStore {
 		});
 	}
 
-	/** Takes what the server decided (position, timestamps, and an id of its own on an old server) into the local row. */
+	/** Takes what the server decided (position, timestamps, issue_key, sprint_id, and an id of its own on an old server) into the local row. */
 	#adopt(id: string, saved: RowLike | undefined) {
 		if (!saved) return;
 		if (saved.id !== id) this.#alias.set(id, saved.id);
-		this.#updateRow(id, (r) => ({ ...r, id: saved.id, position: saved.position, created_at: saved.created_at, updated_at: saved.updated_at }));
+		this.#updateRow(id, (r) => ({
+			...r,
+			id: saved.id,
+			position: saved.position,
+			created_at: saved.created_at,
+			updated_at: saved.updated_at,
+			issue_key: saved.issue_key ?? r.issue_key ?? null,
+			sprint_id: saved.sprint_id !== undefined ? saved.sprint_id : (r.sprint_id ?? null)
+		}));
 		if (saved.id !== id) {
 			const tail = this.#tails.get(id);
 			if (tail) this.#tails.set(saved.id, tail);
 		}
 		if (saved.id === id) this.rows = [...this.rows].sort((a, b) => a.position - b.position || a.created_at - b.created_at);
+	}
+
+	/** Loads project key and sprints for this database (silently ignored when offline or trashed). */
+	async loadProjectMeta(): Promise<void> {
+		if (this.trashed) return;
+		try {
+			const [keyRes, sprintsRes] = await Promise.all([
+				api<{ projectKey: string | null }>(`/api/projects/key?pageId=${encodeURIComponent(this.pageId)}`),
+				api<{ sprints: SprintView[] }>(`/api/projects/sprints?pageId=${encodeURIComponent(this.pageId)}`)
+			]);
+			this.projectKey = keyRes.projectKey;
+			this.sprints = sprintsRes.sprints ?? [];
+		} catch {
+			/* ignore when unavailable */
+		}
+	}
+
+	/** Assigns a row to a sprint (or null for backlog). Optimistic with rollback on error. */
+	setRowSprint(rowId: string, sprintId: string | null): boolean {
+		if (this.readOnly) return false;
+		const id = this.#rid(rowId);
+		const row = this.byId.get(id);
+		if (!row || (row.sprint_id ?? null) === sprintId) return false;
+		const prev = row.sprint_id ?? null;
+		this.error = null;
+		this.#version++;
+		this.#updateRow(id, (r) => ({ ...r, sprint_id: sprintId }));
+		this.#enqueue(id, async () => {
+			if (this.#dead.has(id)) return;
+			const saved = await dbApi.patchRow(this.#rid(id), { sprint_id: sprintId });
+			if (saved) this.#adopt(id, saved);
+		}).catch((e) => {
+			this.#updateRow(id, (r) => ({ ...r, sprint_id: prev }));
+			this.#fail(e);
+		});
+		return true;
 	}
 
 	/** Duplicates a row (body, icon, cover and values) right below it. Waits for the server, which makes the copy. */
@@ -735,7 +793,7 @@ export class DatabaseStore {
 		const i = views.findIndex((v) => v.id === id);
 		if (i < 0) return false;
 		if (views.length <= 1) {
-			this.error = 'A database needs at least one view.';
+			this.error = 'A project needs at least one view.';
 			return false;
 		}
 		const neighbour = (views[i + 1] ?? views[i - 1])!.id;

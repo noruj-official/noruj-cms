@@ -8,7 +8,7 @@ export type ListItem = {
 	id: string;
 	title: string;
 	hint?: string;
-	lead: { type: 'page'; icon: string | null; kind: 'doc' | 'database' } | { type: 'emoji'; char: string };
+	lead: { type: 'page'; icon: string | null; kind: 'doc' | 'project' } | { type: 'emoji'; char: string };
 };
 
 export interface ListConfig {

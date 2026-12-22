@@ -25,7 +25,7 @@
 	let selected = $state(0);
 
 	// Databases only (the sidebar list holds every live page of the user); the newest five without a query, else title matches.
-	const databases = $derived(workspace.pages.filter((p) => p.kind === 'database'));
+	const databases = $derived(workspace.pages.filter((p) => p.kind === 'project'));
 	const items = $derived<ListItem[]>(
 		suggestPages(databases, query, null).map((p) => {
 			const parent = p.parent_id ? workspace.byId(p.parent_id) : undefined;
@@ -55,7 +55,7 @@
 	}
 
 	const emptyText = (q: string) =>
-		!workspace.loaded ? 'Loading your databases…' : q.trim() ? `No database matches "${q.trim()}"` : 'You have no databases yet. Use "Database (new)" to make one.';
+		!workspace.loaded ? 'Loading your projects…' : q.trim() ? `No project matches "${q.trim()}"` : 'You have no projects yet. Use "Project (new)" to make one.';
 </script>
 
 <!-- A click outside, or Tab away, closes the picker; focus then stays where the reader put it. -->

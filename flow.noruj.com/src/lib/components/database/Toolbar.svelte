@@ -2,6 +2,7 @@
 	// The row of tools above the rows: the menus that shape the view (each renders its own button and popover, so the
 	// agents that own them never touch this file), then Undo / Redo and "New".
 	import { Plus, Redo2, Undo2 } from '@lucide/svelte';
+	import Select from '#lib/components/ui/Select.svelte';
 	import type { View } from '#lib/db/types.js';
 	import FilterMenu from './FilterMenu.svelte';
 	import LayoutSettings from './LayoutSettings.svelte';
@@ -11,6 +12,15 @@
 	import type { DatabaseStore } from './store.svelte.js';
 
 	let { store, view }: { store: DatabaseStore; view: View } = $props();
+
+	const sprintOptions = $derived([
+		{ value: 'all', label: 'All items' },
+		{ value: 'backlog', label: 'Backlog' },
+		...store.sprints.map((s) => ({
+			value: s.id,
+			label: s.status === 'active' ? `● ${s.name}` : s.name
+		}))
+	]);
 
 	const toolBtn =
 		'inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-transparent px-2.5 py-1.5 text-sm font-medium text-muted transition-colors hover:bg-surface-alt hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45 max-sm:min-h-10 max-sm:px-3';
@@ -22,7 +32,7 @@
 <div
 	class="mb-3 flex flex-wrap items-center gap-1.5 rounded-xl border border-border bg-surface px-2 py-1.5"
 	role="group"
-	aria-label="Database tools"
+	aria-label="Project tools"
 	data-testid="db-toolbar"
 >
 	<div class="flex flex-wrap items-center gap-1">
@@ -35,6 +45,19 @@
 	<div class="mx-0.5 hidden h-5 w-px bg-border sm:block" aria-hidden="true"></div>
 
 	<SearchBox {store} />
+
+	{#if store.sprints.length > 0}
+		<div class="w-36 shrink-0">
+			<Select
+				value={store.activeSprintFilter}
+				options={sprintOptions}
+				ariaLabel="Filter by sprint"
+				size="sm"
+				testId="db-sprint-filter"
+				onValueChange={(next) => (store.activeSprintFilter = next || 'all')}
+			/>
+		</div>
+	{/if}
 
 	{#if !store.readOnly}
 		<span class="ml-auto flex items-center gap-1">

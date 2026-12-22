@@ -38,4 +38,4 @@ export function databaseNode(id: unknown, view?: unknown): { type: typeof DATABA
 }
 
 /** Only a database page is ever embedded: what the picker offers and what a fetched page must be. */
-export const isEmbeddable = (p: { kind: string }): boolean => p.kind === 'database';
+export const isEmbeddable = (p: { kind: string }): boolean => p.kind === 'project';

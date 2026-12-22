@@ -20,7 +20,7 @@
 	const ctl = getTree();
 	let rowEl = $state<HTMLElement | null>(null);
 
-	const kids = $derived(item.kind === 'doc' ? workspace.childrenOf(item.id) : []);
+	const kids = $derived(workspace.childrenOf(item.id));
 	const open = $derived(kids.length > 0 && ctl.isOpen(item.id));
 	const renaming = $derived(ctl.renamingId === item.id);
 	const label = $derived(item.title || 'Untitled');
@@ -31,8 +31,11 @@
 	const drop = $derived(ctl.drop?.id === item.id ? ctl.drop.zone : null);
 
 	const smallButton =
-		'h-5 w-5 shrink-0 cursor-pointer place-items-center rounded text-muted transition-colors duration-100 hover:bg-surface hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none';
-	const hoverOnly = (always = false) => (showActions || always ? 'grid' : 'hidden group-hover:grid');
+		'grid h-5 w-5 shrink-0 cursor-pointer place-items-center rounded-md text-muted transition-colors duration-100 hover:bg-surface hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none';
+	const hoverOnly = (always = false) =>
+		showActions || always
+			? 'opacity-100'
+			: 'opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto transition-opacity duration-150';
 
 	async function addChild() {
 		await ctl.addChild(item.id);
@@ -66,17 +69,16 @@
 	<div
 		bind:this={rowEl}
 		class={[
-			'group relative flex items-center gap-1 rounded-lg py-1 pr-1 text-[13px] transition-colors duration-150',
+			'group relative flex h-7 items-center gap-1 rounded-md pr-1 pl-1.5 text-[13px] transition-colors duration-150',
 			currentId === item.id
 				? 'bg-accent-soft font-medium text-accent'
 				: 'text-text hover:bg-surface-alt',
-			ring && 'ring-2 ring-accent ring-inset',
-			drop === 'inside' && 'bg-accent-soft ring-2 ring-accent ring-inset',
+			ring && 'ring-1 ring-accent ring-inset',
+			drop === 'inside' && 'bg-accent-soft ring-1 ring-accent ring-inset',
 			drop === 'before' && 'shadow-[inset_0_2px_0_0_var(--accent)]',
 			drop === 'after' && 'shadow-[inset_0_-2px_0_0_var(--accent)]',
 			ctl.dragId === item.id && 'opacity-50'
 		]}
-		style:padding-left="{6 + depth * 14}px"
 		role="presentation"
 		data-testid="tree-item"
 		data-row
@@ -88,16 +90,18 @@
 		ondrop={(e) => rowEl && ctl.dropOn(e, item, rowEl)}
 		ondragend={() => ctl.dragEnd()}
 	>
-		<button
-			type="button"
-			tabindex="-1"
-			class={['grid', smallButton, kids.length === 0 && 'invisible']}
-			aria-label={open ? 'Collapse' : 'Expand'}
-			data-testid="tree-toggle"
-			onclick={() => ctl.toggle(item.id)}
-		>
-			<ChevronRight size={13} class={['transition-transform duration-150', open && 'rotate-90']} aria-hidden="true" />
-		</button>
+		{#if kids.length > 0}
+			<button
+				type="button"
+				tabindex="-1"
+				class={['grid', smallButton]}
+				aria-label={open ? 'Collapse' : 'Expand'}
+				data-testid="tree-toggle"
+				onclick={() => ctl.toggle(item.id)}
+			>
+				<ChevronRight size={13} class={['transition-transform duration-150', open && 'rotate-90']} aria-hidden="true" />
+			</button>
+		{/if}
 		{#if renaming}
 			<PageIcon icon={item.icon} kind={item.kind} class="shrink-0" />
 			<RenameInput value={item.title} oncommit={(t) => ctl.commitRename(item.id, t)} oncancel={() => ctl.cancelRename()} />
@@ -122,7 +126,7 @@
 				<Lock size={11} aria-hidden="true" />
 			</span>
 		{/if}
-		{#if item.kind === 'doc' && !renaming}
+		{#if !renaming}
 			<button type="button" tabindex="-1" class={[hoverOnly(), smallButton]} aria-label="Add a page inside" title="Add a page inside" onclick={addChild}>
 				<Plus size={13} aria-hidden="true" />
 			</button>
@@ -147,7 +151,11 @@
 		{/if}
 	</div>
 	{#if open}
-		<div role="group" transition:slide={{ duration: 150, easing: cubicOut }} class="space-y-0.5">
+		<div
+			role="group"
+			transition:slide={{ duration: 150, easing: cubicOut }}
+			class="ml-3 space-y-px border-l border-border/75 pl-2"
+		>
 			{#each kids as child, i (child.id)}
 				<TreeItem item={child} depth={depth + 1} {currentId} setSize={kids.length} posInSet={i + 1} />
 			{/each}

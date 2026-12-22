@@ -51,11 +51,11 @@ export async function enableProjectKey(
 	}
 
 	const res = await db
-		.prepare(`UPDATE pages SET project_key = ? WHERE id = ? AND user_id = ? AND kind = 'database'`)
+		.prepare(`UPDATE pages SET project_key = ? WHERE id = ? AND user_id = ? AND kind = 'project'`)
 		.bind(key, pageId, userId)
 		.run();
 	if ((res.meta?.changes ?? 0) === 0) {
-		throw error(404, 'Database not found');
+		throw error(404, 'Project not found');
 	}
 
 	const row = await db
@@ -189,5 +189,40 @@ export async function listLinkedIssuesForDoc(
 		rowId: r.row_id,
 		databaseId: r.database_id,
 		issueKey: r.issue_key
+	}));
+}
+
+export interface ProjectLinkedDoc {
+	pageId: string;
+	title: string;
+	icon: string | null;
+	rowId: string;
+	issueKey: string | null;
+	createdAt: number;
+}
+
+export async function listLinkedDocsForProject(
+	db: D1Database,
+	userId: string,
+	databaseId: string
+): Promise<ProjectLinkedDoc[]> {
+	const { results } = await db
+		.prepare(
+			`SELECT p.id AS page_id, p.title, p.icon, r.id AS row_id, r.issue_key, l.created_at
+			   FROM doc_issue_links l
+			   JOIN db_rows r ON r.id = l.row_id AND r.user_id = l.user_id
+			   JOIN pages p ON p.id = l.page_id AND p.user_id = l.user_id
+			  WHERE l.user_id = ? AND r.page_id = ? AND p.trashed_at IS NULL
+			  ORDER BY l.created_at DESC`
+		)
+		.bind(userId, databaseId)
+		.all<{ page_id: string; title: string; icon: string | null; row_id: string; issue_key: string | null; created_at: number }>();
+	return results.map((r) => ({
+		pageId: r.page_id,
+		title: r.title,
+		icon: r.icon,
+		rowId: r.row_id,
+		issueKey: r.issue_key,
+		createdAt: r.created_at
 	}));
 }

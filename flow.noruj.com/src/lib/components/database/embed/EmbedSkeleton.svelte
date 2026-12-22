@@ -6,7 +6,7 @@
 <div
 	class="db-embed not-prose animate-pulse rounded-lg border border-neutral-200 bg-white p-3 whitespace-normal motion-reduce:animate-none dark:border-neutral-800 dark:bg-neutral-950"
 	aria-busy="true"
-	aria-label="Loading the database"
+	aria-label="Loading the project"
 	data-testid="db-embed"
 	data-state="loading"
 	data-database-id={id}

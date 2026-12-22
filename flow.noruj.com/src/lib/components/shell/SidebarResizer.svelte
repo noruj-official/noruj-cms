@@ -52,5 +52,5 @@
 	{onkeydown}
 	ondblclick={() => layout.resetWidth()}
 >
-	<span class="h-full w-0.5 transition-colors group-hover:bg-blue-500/60 group-focus-visible:bg-blue-500 {layout.dragging ? 'bg-blue-500' : ''}"></span>
+	<span class="h-full w-0.5 transition-colors group-hover:bg-accent/60 group-focus-visible:bg-accent {layout.dragging ? 'bg-accent' : ''}"></span>
 </div>

@@ -17,5 +17,5 @@
 	aria-hidden="true"
 >
 	<rect width="48" height="48" rx="12" fill="#181916" />
-	<path fill="#ff641c" d="M10 36 16 12h23l-1.75 7H22.25l-1 4h12.5l-1.5 6h-12.5L18 36z" />
+	<path fill="var(--accent)" d="M10 36 16 12h23l-1.75 7H22.25l-1 4h12.5l-1.5 6h-12.5L18 36z" />
 </svg>

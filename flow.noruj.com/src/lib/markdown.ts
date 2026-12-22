@@ -11,7 +11,7 @@
 //
 // An embedded database (`databaseView`) leaves as `[[database:<id>]]`, a paragraph of its own. Unlike a page link it comes
 // back as an embed when a paragraph is exactly that placeholder: an embed fetches through the signed-in user's own data, so
-// an id from another workspace shows "Database unavailable" and can never show anything that is not the reader's.
+// an id from another workspace shows "Project unavailable" and can never show anything that is not the reader's.
 //
 // Both directions are defensive: they accept arbitrary JSON/text, never throw on odd input, run in time linear in the
 // input size (bounded recursion, work budgets, no backtracking-prone regular expressions) and never emit anything the

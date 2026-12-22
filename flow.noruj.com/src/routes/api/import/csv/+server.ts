@@ -4,7 +4,7 @@ import { importCsvDatabase, previewCsvImport, readImportRequest } from '#lib/ser
 import type { RequestHandler } from './$types';
 
 // POST /api/import/csv  (multipart: file [+ parent_id]; or a raw text body with ?filename= [&parent_id=]; max 2 MB,
-// 5,000 rows, 30 columns) -> 201 { id, title, kind: 'database', url, rows, columns, warnings: string[] }
+// 5,000 rows, 30 columns) -> 201 { id, title, kind: 'project', url, rows, columns, warnings: string[] }
 // A new database page: the first row names the properties, the first column is the title property, and every other
 // column becomes number / checkbox / date (ISO) when ALL its values fit, otherwise text.
 // Optional `types` (multipart field or ?types=): a JSON array with one entry per column, null (keep the inferred type) or one of

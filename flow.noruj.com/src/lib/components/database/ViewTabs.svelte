@@ -28,6 +28,7 @@
 	const active = $derived(store.view);
 	const readOnly = $derived(store.readOnly);
 	const full = $derived(views.length >= LIMITS.views);
+	const missingLayouts = $derived(VIEW_TYPES.filter((t) => !views.some((v) => v.type === t)));
 
 	const tabButton =
 		'flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-1.5 text-sm whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none max-sm:min-h-10';
@@ -148,17 +149,42 @@
 					aria-selected={isActive}
 					aria-controls="{idPrefix}-panel"
 					tabindex={isActive ? 0 : -1}
-					class="{tabButton} {isActive ? 'border-accent font-medium text-text' : 'border-transparent text-muted hover:text-text'}"
+					class={[
+						tabButton,
+						'cursor-pointer',
+						isActive ? 'border-accent font-medium text-text' : 'border-transparent text-muted hover:text-text'
+					]}
 					onclick={() => select(v.id)}
 					ondblclick={() => startRename(v)}
 					onkeydown={(e) => onTabKeydown(e, i)}
 					data-testid="db-tab-{v.id}"
 				>
-					<LayoutIcon type={v.type} />
+					<span class={isActive ? 'text-accent' : 'text-muted'}>
+						<LayoutIcon type={v.type} />
+					</span>
 					<span data-testid="view-{v.type}">{v.name}</span>
 				</button>
 			{/if}
 		{/each}
+
+		{#if !readOnly && !full && missingLayouts.length > 0}
+			<span class="mx-1 mb-2 h-4 w-px shrink-0 bg-border/80" aria-hidden="true"></span>
+			{#each missingLayouts as t (t)}
+				<button
+					type="button"
+					class={[
+						tabButton,
+						'cursor-pointer border-transparent text-muted/80 hover:bg-surface-alt/70 hover:text-text'
+					]}
+					onclick={() => store.addView(t)}
+					title="Add {VIEW_LABEL[t]} view"
+					data-testid="db-quick-view-{t}"
+				>
+					<LayoutIcon type={t} />
+					<span>{VIEW_LABEL[t]}</span>
+				</button>
+			{/each}
+		{/if}
 	</div>
 
 	{#if !readOnly}
@@ -193,7 +219,7 @@
 										<DropdownMenu.Item
 											class={rowClass}
 											disabled={full}
-											title={full ? `A database can have at most ${LIMITS.views} views` : undefined}
+											title={full ? `A project can have at most ${LIMITS.views} views` : undefined}
 											onSelect={full ? undefined : act(() => store.duplicateView(active.id))}
 											data-testid="db-view-duplicate"
 										>
@@ -220,7 +246,7 @@
 										<DropdownMenu.Item
 											class={[rowClass, views.length > 1 && 'text-red-700 dark:text-red-300']}
 											disabled={views.length <= 1}
-											title={views.length <= 1 ? 'A database needs at least one view' : undefined}
+											title={views.length <= 1 ? 'A project needs at least one view' : undefined}
 											onSelect={views.length > 1 ? askDelete : undefined}
 											data-testid="db-view-delete"
 										>
@@ -263,7 +289,7 @@
 											<DropdownMenu.Item
 												class={rowClass}
 												disabled={full}
-												title={full ? `A database can have at most ${LIMITS.views} views` : undefined}
+												title={full ? `A project can have at most ${LIMITS.views} views` : undefined}
 												onSelect={full ? undefined : act(() => store.addView(t))}
 												data-testid="db-add-view-{t}"
 											>

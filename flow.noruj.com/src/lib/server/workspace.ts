@@ -24,7 +24,7 @@ export type PageDb = {
 	id: string;
 	user_id: string;
 	parent_id: string | null;
-	kind: 'doc' | 'database';
+	kind: 'doc' | 'project';
 	title: string;
 	icon: string | null;
 	cover_key: string | null;
@@ -113,14 +113,13 @@ export async function getPage(userId: string, id: string): Promise<Page> {
 	return toPage(await loadPage(userId, id));
 }
 
-/** The new parent of a page must be a live document the user owns, and must not be locked (a locked page takes no new sub-pages). */
+/** The new parent of a page must be a live page (document or project) the user owns, and must not be locked. */
 async function assertParent(userId: string, parentId: string): Promise<void> {
 	const p = await db()
 		.prepare(`SELECT p.kind, p.trashed_at, ${lockedCol('s.settings')} AS locked FROM pages p LEFT JOIN page_settings s ON s.page_id = p.id AND s.user_id = p.user_id WHERE p.id = ? AND p.user_id = ?`)
 		.bind(parentId, userId)
 		.first<{ kind: string; trashed_at: number | null; locked: number }>();
 	if (!p) error(400, 'parent page not found');
-	if (p.kind !== 'doc') error(400, 'pages can only be nested under documents');
 	if (p.trashed_at !== null) error(400, 'parent page is in the trash');
 	if (p.locked === 1) lockedError(LOCKED_PARENT_MESSAGE);
 }
@@ -146,7 +145,7 @@ export async function createPage(userId: string, input: z.infer<typeof createPag
 	const t = now();
 	const parent = input.parent_id ?? null;
 	const content = input.kind === 'doc' ? JSON.stringify({ type: 'doc', content: [{ type: 'paragraph' }] }) : null;
-	const schema = input.kind === 'database' ? JSON.stringify(defaultDatabaseSchema()) : null;
+	const schema = input.kind === 'project' ? JSON.stringify(defaultDatabaseSchema()) : null;
 	await db()
 		.prepare(
 			`INSERT INTO pages (id, user_id, parent_id, kind, title, search_title, icon, content, schema, position, created_at, updated_at)
@@ -194,7 +193,7 @@ export async function updatePage(userId: string, id: string, patch: z.infer<type
 	}
 	let schemaPlan: SchemaPlan | null = null;
 	if (patch.schema !== undefined) {
-		if (cur.kind !== 'database') error(400, 'only databases have a schema');
+		if (cur.kind !== 'project') error(400, 'only projects have a schema');
 		// The rules a schema cannot check itself (title kept, relation targets, values of removed properties) live in rows.ts.
 		schemaPlan = await planSchemaWrite(userId, id, cur.schema, patch.schema);
 		set('schema', JSON.stringify(patch.schema));
@@ -393,7 +392,7 @@ export async function duplicatePage(userId: string, id: string, input: Duplicate
 			 ) SELECT id, parent_id, kind FROM sub LIMIT ?4`
 		)
 		.bind(id, userId, input.include_children ? 1 : 0, MAX_DUPLICATE_PAGES + 1)
-		.all<{ id: string; parent_id: string | null; kind: 'doc' | 'database' }>();
+		.all<{ id: string; parent_id: string | null; kind: 'doc' | 'project' }>();
 	if (tree.length === 0) error(409, 'page is in the trash');
 	if (tree.length > MAX_DUPLICATE_PAGES) {
 		error(422, `too many pages to copy at once (more than ${MAX_DUPLICATE_PAGES}); duplicate it without its sub-pages instead`);
@@ -431,7 +430,7 @@ export async function duplicatePage(userId: string, id: string, input: Duplicate
 	const mapAll = JSON.stringify(tree.map((p) => [p.id, newId.get(p.id)!, null]));
 	// Rows are copied inside SQLite with fresh ids. Only when a copied database has a relation to a copied database (itself
 	// included) are the new row ids chosen here instead, so the relation values can be pointed at the copies (rows.ts).
-	const rowCopy = tree.some((p) => p.kind === 'database') ? await planRowCopyWithRemap(userId, tree, newId) : null;
+	const rowCopy = tree.some((p) => p.kind === 'project') ? await planRowCopyWithRemap(userId, tree, newId) : null;
 
 	await db().batch([
 		...renumberStatements(userId, src.parent_id, placement.renumber),
@@ -454,7 +453,7 @@ export async function duplicatePage(userId: string, id: string, input: Duplicate
 						.bind(JSON.stringify(descendants), userId, t)
 				]
 			: []),
-		...(tree.some((p) => p.kind === 'database')
+		...(tree.some((p) => p.kind === 'project')
 			? (rowCopy ?? [
 					db()
 						.prepare(

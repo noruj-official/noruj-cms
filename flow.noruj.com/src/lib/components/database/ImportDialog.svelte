@@ -5,6 +5,7 @@
 	import { Dialog } from 'bits-ui';
 	import { untrack } from 'svelte';
 	import { api } from '#lib/api.js';
+	import Select from '#lib/components/ui/Select.svelte';
 	import type { CsvImportResult as Result, CsvPreview } from './csv-import.js';
 	import { PROPERTY_LABEL } from './schema-ops.js';
 	import type { DatabaseStore } from './store.svelte.js';
@@ -51,8 +52,12 @@
 		}
 	}
 
-	const field =
-		'rounded border border-neutral-300 bg-white px-1.5 py-1 text-xs text-neutral-900 dark:border-neutral-600 dark:bg-neutral-900 dark:text-neutral-100 max-sm:min-h-10';
+	const targetOptions = $derived([
+		{ value: 'new', label: 'New property' },
+		{ value: 'skip', label: 'Skip this column' },
+		...importable.map((p) => ({ value: p.id, label: p.name }))
+	]);
+	const importTypeOptions = IMPORT_TYPES.map((t) => ({ value: t, label: PROPERTY_LABEL[t] ?? t }));
 </script>
 
 <Dialog.Root
@@ -70,7 +75,7 @@
 			<Dialog.Title class="text-base font-semibold">Import {file.name}</Dialog.Title>
 			<Dialog.Description class="text-sm text-neutral-600 dark:text-neutral-400" data-testid="db-import-summary">
 				{preview.rows.toLocaleString('en-US')}
-				{preview.rows === 1 ? 'row' : 'rows'} will be added to this database ({(preview.existing_rows ?? 0).toLocaleString('en-US')} now, at most {preview.row_limit.toLocaleString('en-US')}).
+				{preview.rows === 1 ? 'row' : 'rows'} will be added to this project ({(preview.existing_rows ?? 0).toLocaleString('en-US')} now, at most {preview.row_limit.toLocaleString('en-US')}).
 				Choose what each column of the file becomes.
 			</Dialog.Description>
 
@@ -95,21 +100,33 @@
 								<p class="mt-0.5 truncate text-xs text-neutral-600 dark:text-neutral-400">e.g. {col.samples.join(' · ')}</p>
 							{/if}
 							<div class="mt-2 flex flex-wrap items-center gap-2">
-								<label class="flex items-center gap-1.5 text-xs text-neutral-700 dark:text-neutral-300">
-									Goes to
-									<select class={field} bind:value={targets[i]} data-testid="db-import-target-{i}">
-										<option value="new">New property</option>
-										<option value="skip">Skip this column</option>
-										{#each importable as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
-									</select>
-								</label>
+								<div class="flex items-center gap-1.5 text-xs text-muted">
+									<span>Goes to</span>
+									<div class="w-40">
+										<Select
+											value={targets[i] ?? 'new'}
+											options={targetOptions}
+											ariaLabel="Target property"
+											size="sm"
+											testId="db-import-target-{i}"
+											onValueChange={(next) => (targets[i] = next)}
+										/>
+									</div>
+								</div>
 								{#if targets[i] === 'new'}
-									<label class="flex items-center gap-1.5 text-xs text-neutral-700 dark:text-neutral-300">
-										Type
-										<select class={field} bind:value={types[i]} data-testid="db-import-type-{i}">
-											{#each IMPORT_TYPES as t (t)}<option value={t}>{PROPERTY_LABEL[t] ?? t}</option>{/each}
-										</select>
-									</label>
+									<div class="flex items-center gap-1.5 text-xs text-muted">
+										<span>Type</span>
+										<div class="w-36">
+											<Select
+												value={types[i] ?? 'text'}
+												options={importTypeOptions}
+												ariaLabel="Property type"
+												size="sm"
+												testId="db-import-type-{i}"
+												onValueChange={(next) => (types[i] = next)}
+											/>
+										</div>
+									</div>
 								{/if}
 							</div>
 						</li>
@@ -120,7 +137,7 @@
 				{/if}
 				{#if over}
 					<p class="text-sm text-red-700 dark:text-red-300" role="alert" data-testid="db-import-over">
-						This would make {((preview.existing_rows ?? 0) + preview.rows).toLocaleString('en-US')} rows; a database holds at most {preview.row_limit.toLocaleString('en-US')}.
+						This would make {((preview.existing_rows ?? 0) + preview.rows).toLocaleString('en-US')} rows; a project holds at most {preview.row_limit.toLocaleString('en-US')}.
 					</p>
 				{/if}
 			{/if}

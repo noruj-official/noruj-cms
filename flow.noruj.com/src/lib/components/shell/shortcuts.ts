@@ -20,7 +20,7 @@ export const APP_SHORTCUTS: ShortcutGroup[] = [
 		shortcuts: [
 			{ id: 'search', label: 'Search pages and rows', keys: ['Mod', 'K'] },
 			{ id: 'new-page', label: 'New page', keys: ['Alt', 'N'] },
-			{ id: 'new-database', label: 'New database', keys: ['Alt', 'Shift', 'N'] },
+			{ id: 'new-database', label: 'New project', keys: ['Alt', 'Shift', 'N'] },
 			{ id: 'toggle-sidebar', label: 'Show or hide the sidebar', keys: ['Mod', '\\'] },
 			{ id: 'rename', label: 'Rename the open page (focus its title)', keys: ['F2'] },
 			{ id: 'shortcuts', label: 'Show this list (when not typing)', keys: ['?'] }

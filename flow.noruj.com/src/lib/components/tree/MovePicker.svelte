@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Dialog } from 'bits-ui';
+	import { Command, Dialog } from 'bits-ui';
 	import { untrack } from 'svelte';
 	import { cubicOut } from 'svelte/easing';
 	import { fade, fly } from 'svelte/transition';
@@ -11,12 +11,11 @@
 	import { describeError } from './errors.js';
 
 	const ctl = getTree();
-	const uid = $props.id();
 
 	type Option = { id: string | null; title: string; icon: string | null; depth: number; path: string; current: boolean };
 
 	let query = $state('');
-	let active = $state(0);
+	let selectedValue = $state('');
 	let error = $state<string | null>(null);
 	let busy = $state(false);
 	let input = $state<HTMLInputElement | null>(null);
@@ -35,7 +34,7 @@
 		const stack = workspace.childrenOf(null).map((p) => ({ p, depth: 0, path: '' })).reverse();
 		for (let guard = 0; stack.length && guard < 200_000; guard++) {
 			const { p, depth, path } = stack.pop()!;
-			if (p.kind !== 'doc' || excluded.has(p.id)) continue;
+			if (excluded.has(p.id)) continue;
 			const title = p.title || 'Untitled';
 			if (matches(`${path} ${title}`)) {
 				out.push({ id: p.id, title, icon: p.icon, depth: words.length ? 0 : depth, path, current: m.parent_id === p.id });
@@ -54,7 +53,8 @@
 				query = '';
 				error = null;
 				busy = false;
-				active = firstEnabled();
+				const first = options.find((o) => !o.current);
+				selectedValue = first ? (first.id ?? 'root') : '';
 			});
 		}
 		lastFor = id;
@@ -62,17 +62,6 @@
 
 	$effect(() => {
 		if (ctl.moving && workspace.loaded && !workspace.byId(ctl.moving)) ctl.moving = null;
-	});
-
-	function firstEnabled(from = 0): number {
-		const i = options.findIndex((o, k) => k >= from && !o.current);
-		return i === -1 ? 0 : i;
-	}
-
-	const activeIndex = $derived(Math.min(active, Math.max(0, options.length - 1)));
-
-	$effect(() => {
-		if (ctl.moving) document.getElementById(`${uid}-opt-${activeIndex}`)?.scrollIntoView({ block: 'nearest' });
 	});
 
 	async function choose(o: Option | undefined) {
@@ -87,18 +76,6 @@
 			error = describeError(e);
 		} finally {
 			busy = false;
-		}
-	}
-
-	function onkeydown(e: KeyboardEvent) {
-		if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-			e.preventDefault();
-			if (options.length) active = (activeIndex + (e.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length;
-		} else if (e.key === 'Enter') {
-			e.preventDefault();
-			void choose(options[activeIndex]);
-		} else if (e.key === 'Tab') {
-			e.preventDefault();
 		}
 	}
 </script>
@@ -138,55 +115,48 @@
 						data-testid="move-dialog"
 					>
 						<div class="px-4 pt-3 text-xs text-muted">Move “{moving.title || 'Untitled'}” to…</div>
-						<input
-							bind:this={input}
-							bind:value={query}
-							oninput={() => (active = firstEnabled())}
-							{onkeydown}
-							type="text"
-							role="combobox"
-							aria-expanded="true"
-							aria-controls="{uid}-list"
-							aria-activedescendant={options.length ? `${uid}-opt-${activeIndex}` : undefined}
-							aria-autocomplete="list"
-							aria-label="Search destinations"
-							autocomplete="off"
-							spellcheck="false"
-							maxlength="200"
-							placeholder="Search pages…"
-							class="w-full border-0 border-b border-border bg-transparent px-4 py-2 text-base text-text focus:ring-0"
-							data-testid="move-search"
-						/>
+						<Command.Root label="Move destination" shouldFilter={false} loop bind:value={selectedValue}>
+							<Command.Input
+								bind:ref={input}
+								bind:value={query}
+								aria-label="Search destinations"
+								autocomplete="off"
+								spellcheck="false"
+								maxlength={200}
+								placeholder="Search pages…"
+								class="w-full border-0 border-b border-border bg-transparent px-4 py-2 text-base text-text placeholder:text-muted focus:ring-0 focus:outline-none"
+								data-testid="move-search"
+							/>
 
-						<div id="{uid}-list" role="listbox" aria-label="Destinations" class="max-h-[50vh] overflow-y-auto p-1" data-testid="move-options">
-							{#each options as o, i (o.id ?? 'root')}
-								<button
-									type="button"
-									id="{uid}-opt-{i}"
-									role="option"
-									aria-selected={i === activeIndex}
-									aria-disabled={o.current}
-									tabindex="-1"
-									class={[
-										'flex w-full items-center gap-2 rounded-lg py-1.5 pr-3 text-left text-sm transition-colors',
-										{ 'bg-surface-alt': i === activeIndex, 'cursor-default opacity-60': o.current, 'cursor-pointer': !o.current }
-									]}
-									style="padding-left: {12 + o.depth * 14}px"
-									onmousemove={() => (active = i)}
-									onclick={() => choose(o)}
-									data-testid="move-option"
-									data-dest={o.id ?? 'root'}
-								>
-									<PageIcon icon={o.icon} class="shrink-0" />
-									<span class="min-w-0 flex-1 truncate">
-										{o.title}{#if o.path}<span class="ml-2 text-xs text-muted">{o.path}</span>{/if}
-									</span>
-									{#if o.current}<span class="shrink-0 text-xs text-muted">current</span>{/if}
-								</button>
-							{:else}
-								<p class="px-3 py-6 text-center text-sm text-muted" data-testid="move-empty">No matching pages</p>
-							{/each}
-						</div>
+							<Command.List aria-label="Destinations" class="max-h-[50vh] overflow-y-auto p-1" data-testid="move-options">
+								<Command.Viewport>
+									{#each options as o (o.id ?? 'root')}
+										<Command.Item
+											value={o.id ?? 'root'}
+											disabled={o.current}
+											onSelect={() => void choose(o)}
+											class={[
+												'flex w-full items-center gap-2 rounded-lg py-1.5 pr-3 text-left text-sm transition-colors outline-none',
+												o.current ? 'cursor-default opacity-60' : 'cursor-pointer data-[selected]:bg-surface-alt'
+											]}
+											style="padding-left: {12 + o.depth * 14}px"
+											data-testid="move-option"
+											data-dest={o.id ?? 'root'}
+										>
+											<PageIcon icon={o.icon} class="shrink-0" />
+											<span class="min-w-0 flex-1 truncate">
+												{o.title}{#if o.path}<span class="ml-2 text-xs text-muted">{o.path}</span>{/if}
+											</span>
+											{#if o.current}<span class="shrink-0 text-xs text-muted">current</span>{/if}
+										</Command.Item>
+									{:else}
+										<Command.Empty forceMount class="px-3 py-6 text-center text-sm text-muted" data-testid="move-empty">
+											No matching pages
+										</Command.Empty>
+									{/each}
+								</Command.Viewport>
+							</Command.List>
+						</Command.Root>
 
 						{#if error}
 							<p role="alert" class="border-t border-border px-4 py-2 text-sm text-red-600 dark:text-red-400" data-testid="move-error">{error}</p>

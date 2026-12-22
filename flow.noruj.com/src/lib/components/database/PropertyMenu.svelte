@@ -5,6 +5,7 @@
 	import { fly } from 'svelte/transition';
 	import { dbApi } from '#lib/api.js';
 	import Checkbox from '#lib/components/ui/Checkbox.svelte';
+	import Select from '#lib/components/ui/Select.svelte';
 	import { buildOptionsFromValues, convertValue } from '#lib/db/convert.js';
 	import { COLORS, LIMITS, type CellValue, type Property, type PropertyConfig, type PropertyType } from '#lib/db/types.js';
 	import { isComputedType, valueToText } from '#lib/db/values.js';
@@ -37,7 +38,7 @@
 	const isTitle = $derived(property.type === 'title');
 	const isWrapped = $derived((view.wrap ?? []).includes(property.id));
 	const isHidden = $derived((view.hidden ?? []).includes(property.id));
-	const databases = $derived(workspace.pages.filter((p) => p.kind === 'database'));
+	const databases = $derived(workspace.pages.filter((p) => p.kind === 'project'));
 
 	const NON_TITLE_TYPES: Exclude<PropertyType, 'title'>[] = [
 		'text',
@@ -53,6 +54,15 @@
 		'relation',
 		'media'
 	];
+	const TYPE_OPTIONS = NON_TITLE_TYPES.map((t) => ({ value: t, label: PROPERTY_LABEL[t] ?? t }));
+	const NUMBER_FORMAT_OPTIONS = [
+		{ value: 'plain', label: 'Plain' },
+		{ value: 'percent', label: 'Percent' },
+		{ value: 'currency', label: 'Currency' }
+	] as const;
+	const DATE_FORMAT_OPTIONS = DATE_FORMATS.map((fmt) => ({ value: fmt, label: fmt }));
+	const COLOR_OPTIONS = COLORS.map((c) => ({ value: c, label: c }));
+	const dbOptions = $derived([{ value: '', label: 'Choose project…' }, ...databases.map((db) => ({ value: db.id, label: db.title || 'Untitled' }))]);
 
 	function setConfig(patch: Partial<PropertyConfig>) {
 		if (readonly) return;
@@ -97,7 +107,7 @@
 	 * options are the distinct texts, a number column becomes text, "true" ticks a checkbox, and so on. Values that cannot be
 	 * represented in the new type are cleared. The rows are rewritten once the new type is saved.
 	 */
-	async function changeType(type: Exclude<PropertyType, 'title'>, select: HTMLSelectElement) {
+	async function changeType(type: Exclude<PropertyType, 'title'>) {
 		if (readonly || isTitle || type === property.type) return;
 		const from = clone(property);
 		const to: Property = { ...clone(from), type };
@@ -111,7 +121,6 @@
 			to.options = buildOptionsFromValues(names, to, { newId, existing: from.options });
 		}
 		if (!store.updateProperty(from.id, to.options ? { type, options: to.options } : { type })) {
-			select.value = property.type; // refused (the shell says why): the picker shows the real type again
 			return;
 		}
 		const updates = withValue.map((r) => ({ id: r.id, props: { [from.id]: convertValue(from, to, r.props[from.id], { newId }) } }));
@@ -199,7 +208,6 @@
 							{...props}
 							transition:fly={{ y: -6, duration: 150, easing: cubicOut }}
 							class="z-50 max-h-[calc(100dvh-8rem)] w-64 max-w-[calc(100vw-1.5rem)] space-y-2.5 overflow-y-auto overscroll-contain rounded-xl border border-border bg-surface p-3 text-xs text-text shadow-lg outline-none"
-							role="dialog"
 							aria-label="Property settings for {property.name}"
 							data-testid="db-prop-menu"
 						>
@@ -219,41 +227,37 @@
 							</label>
 
 							{#if !isTitle}
-								<label class="block text-muted">
-									Type
-									<select
-										class={inputClass}
-										disabled={readonly}
+								<div class="space-y-1">
+									<span class="block text-muted">Type</span>
+									<Select
 										value={property.type}
-										onchange={(e) => void changeType(e.currentTarget.value as Exclude<PropertyType, 'title'>, e.currentTarget)}
-										data-testid="db-prop-type"
-									>
-										{#each NON_TITLE_TYPES as t (t)}
-											<option value={t}>{PROPERTY_LABEL[t] ?? t}</option>
-										{/each}
-									</select>
-								</label>
+										options={TYPE_OPTIONS}
+										ariaLabel="Property type"
+										disabled={readonly}
+										size="sm"
+										testId="db-prop-type"
+										onValueChange={(next) => void changeType(next as Exclude<PropertyType, 'title'>)}
+									/>
+								</div>
 							{/if}
 
 							{#if property.type === 'number'}
 								<div class="space-y-2 border-t border-border pt-2.5">
-									<label class="block text-muted">
-										Format
-										<select
-											class={inputClass}
-											disabled={readonly}
+									<div class="space-y-1">
+										<span class="block text-muted">Format</span>
+										<Select
 											value={property.config?.format ?? 'plain'}
-											onchange={(e) => {
-												const format = e.currentTarget.value as 'plain' | 'percent' | 'currency';
+											options={NUMBER_FORMAT_OPTIONS}
+											ariaLabel="Number format"
+											disabled={readonly}
+											size="sm"
+											testId="db-prop-number-format"
+											onValueChange={(next) => {
+												const format = next as 'plain' | 'percent' | 'currency';
 												setConfig({ format, currency: format === 'currency' ? (property.config?.currency ?? 'USD') : undefined });
 											}}
-											data-testid="db-prop-number-format"
-										>
-											<option value="plain">Plain</option>
-											<option value="percent">Percent</option>
-											<option value="currency">Currency</option>
-										</select>
-									</label>
+										/>
+									</div>
 									{#if property.config?.format === 'currency'}
 										<label class="block text-muted">
 											Currency (ISO 4217)
@@ -273,19 +277,17 @@
 								</div>
 							{:else if property.type === 'date' || property.type === 'created_time' || property.type === 'last_edited_time'}
 								<div class="space-y-2 border-t border-border pt-2.5">
-									<label class="block text-muted">
-										Date format
-										<select
-											class={inputClass}
-											disabled={readonly}
+									<div class="space-y-1">
+										<span class="block text-muted">Date format</span>
+										<Select
 											value={property.config?.dateFormat ?? 'friendly'}
-											onchange={(e) => setConfig({ dateFormat: e.currentTarget.value as PropertyConfig['dateFormat'] })}
-										>
-											{#each DATE_FORMATS as fmt (fmt)}
-												<option value={fmt}>{fmt}</option>
-											{/each}
-										</select>
-									</label>
+											options={DATE_FORMAT_OPTIONS}
+											ariaLabel="Date format"
+											disabled={readonly}
+											size="sm"
+											onValueChange={(next) => setConfig({ dateFormat: next as PropertyConfig['dateFormat'] })}
+										/>
+									</div>
 									<div class="flex items-center gap-2">
 										<Checkbox
 											id="db-prop-time-{property.id}"
@@ -300,21 +302,18 @@
 								</div>
 							{:else if property.type === 'relation'}
 								<div class="border-t border-border pt-2.5">
-									<label class="block text-muted">
-										Target database
-										<select
-											class={inputClass}
-											disabled={readonly}
+									<div class="space-y-1">
+										<span class="block text-muted">Target project</span>
+										<Select
 											value={property.config?.databaseId ?? ''}
-											onchange={(e) => setConfig({ databaseId: e.currentTarget.value || undefined })}
-											data-testid="db-prop-relation-db"
-										>
-											<option value="">Choose database...</option>
-											{#each databases as db (db.id)}
-												<option value={db.id}>{db.title || 'Untitled'}</option>
-											{/each}
-										</select>
-									</label>
+											options={dbOptions}
+											ariaLabel="Target project"
+											disabled={readonly}
+											size="sm"
+											testId="db-prop-relation-db"
+											onValueChange={(next) => setConfig({ databaseId: next || undefined })}
+										/>
+									</div>
 								</div>
 							{:else if property.type === 'select' || property.type === 'multi_select'}
 								<div class="space-y-1.5 border-t border-border pt-2.5" data-testid="db-prop-options">
@@ -322,15 +321,16 @@
 									<div class="max-h-36 space-y-1 overflow-y-auto">
 										{#each property.options ?? [] as opt, optIndex (opt.id)}
 											<div class="flex items-center gap-1 rounded-md border border-border bg-surface-alt p-1" data-testid="db-prop-option">
-												<select
-													class="rounded border border-border bg-surface px-1 py-0.5 text-[11px] text-text focus-visible:border-accent focus-visible:outline-none"
-													aria-label="Option color"
-													disabled={readonly}
-													value={opt.color}
-													onchange={(e) => store.updateOption(property.id, opt.id, { color: COLORS.find((c) => c === e.currentTarget.value) })}
-												>
-													{#each COLORS as c (c)}<option value={c}>{c}</option>{/each}
-												</select>
+												<div class="w-20 shrink-0">
+													<Select
+														value={opt.color}
+														options={COLOR_OPTIONS}
+														ariaLabel="Option color"
+														disabled={readonly}
+														size="sm"
+														onValueChange={(next) => store.updateOption(property.id, opt.id, { color: COLORS.find((c) => c === next) })}
+													/>
+												</div>
 												<input
 													type="text"
 													class="min-w-0 flex-1 rounded border border-border bg-surface px-1.5 py-0.5 text-xs text-text focus-visible:border-accent focus-visible:outline-none"

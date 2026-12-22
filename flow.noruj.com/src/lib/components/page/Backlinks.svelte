@@ -149,7 +149,7 @@
 								{issue.issueKey ?? 'Issue'}
 							</span>
 							<span class="truncate text-xs text-muted">
-								{workspace.byId(issue.databaseId)?.title || 'Open database'}
+								{workspace.byId(issue.databaseId)?.title || 'Open project'}
 							</span>
 						</a>
 					</li>

@@ -1,7 +1,7 @@
 import { fold } from '../search-text.js';
 
 /** The part of a sidebar entry the suggestion list needs. */
-export type SuggestablePage = { id: string; title: string; kind: 'doc' | 'database'; icon: string | null; parent_id: string | null; updated_at: number };
+export type SuggestablePage = { id: string; title: string; kind: 'doc' | 'project'; icon: string | null; parent_id: string | null; updated_at: number };
 
 /** With an empty query the list shows this many recently edited pages; a typed query may show a few more. */
 export const RECENT_COUNT = 5;

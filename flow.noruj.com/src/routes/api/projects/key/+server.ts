@@ -20,11 +20,11 @@ export const GET: RequestHandler = async (event) => {
 	const pageId = event.url.searchParams.get('pageId');
 	if (!pageId) throw error(400, 'Missing pageId');
 	const row = await env.DB.prepare(
-		`SELECT project_key, next_issue_number FROM pages WHERE id = ? AND user_id = ? AND kind = 'database'`
+		`SELECT project_key, next_issue_number FROM pages WHERE id = ? AND user_id = ? AND kind = 'project'`
 	)
 		.bind(pageId, user.id)
 		.first<{ project_key: string | null; next_issue_number: number }>();
-	if (!row) throw error(404, 'Database not found');
+	if (!row) throw error(404, 'Project not found');
 	return json({
 		projectKey: row.project_key,
 		nextIssueNumber: row.next_issue_number ?? 1

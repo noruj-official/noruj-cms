@@ -137,7 +137,7 @@ async function discard(userId: string, id: string): Promise<void> {
 
 // ---------------------------------------------------------------------------------------------------- Markdown
 
-export type ImportedPage = { id: string; title: string; kind: 'doc' | 'database'; url: string; warnings: string[] };
+export type ImportedPage = { id: string; title: string; kind: 'doc' | 'project'; url: string; warnings: string[] };
 
 export async function importMarkdownPage(userId: string, req: ImportRequest): Promise<ImportedPage & { dropped_images: number }> {
 	const parsed = importMarkdown(req.text);
@@ -272,7 +272,7 @@ export async function importCsvDatabase(userId: string, req: ImportRequest): Pro
 		throw e;
 	}
 	const title = titleFromFilename(req.filename, 'Imported table');
-	const page = await createPage(userId, { kind: 'database', parent_id: req.parentId, title }); // validates the parent
+	const page = await createPage(userId, { kind: 'project', parent_id: req.parentId, title }); // validates the parent
 	try {
 		await updatePage(userId, page.id, { schema: plan.schema });
 		// One batch per ROWS_PER_BATCH rows (a batch is a single D1 round trip and one transaction), so 5,000 rows stay far
@@ -296,7 +296,7 @@ export async function importCsvDatabase(userId: string, req: ImportRequest): Pro
 	const typed = plan.schema.properties.filter((p) => p.type !== 'title' && p.type !== 'text').length;
 	if (typed === 0 && plan.schema.properties.length > 1) warnings.push('All columns were imported as text.');
 	if (plan.skipped > 0) warnings.push(skippedWarning(plan.skipped));
-	return { id: page.id, title, kind: 'database', url: `/p/${page.id}`, warnings, rows: plan.rows.length, columns: plan.schema.properties.length, skipped: plan.skipped };
+	return { id: page.id, title, kind: 'project', url: `/p/${page.id}`, warnings, rows: plan.rows.length, columns: plan.schema.properties.length, skipped: plan.skipped };
 }
 
 export type CsvPreview = {
@@ -320,7 +320,7 @@ export async function previewCsvImport(userId: string, pageId: string | null, re
 	let existingRows: number | undefined;
 	if (pageId) {
 		const page = await getPage(userId, pageId);
-		if (page.kind !== 'database') error(400, 'target page is not a database');
+		if (page.kind !== 'project') error(400, 'target page is not a project');
 		properties = (page.schema ?? defaultDatabaseSchema()).properties;
 		const count = await env.DB.prepare('SELECT COUNT(*) AS n FROM db_rows WHERE page_id = ?1 AND user_id = ?2').bind(pageId, userId).first<{ n: number }>();
 		existingRows = count?.n ?? 0;
@@ -348,7 +348,7 @@ export async function importCsvIntoDatabase(
 	req: ImportRequest
 ): Promise<{ id: string; title: string; rows: number; columns: number; added_properties: number; skipped: number; warnings: string[] }> {
 	const page = await getPage(userId, pageId);
-	if (page.kind !== 'database') error(400, 'target page is not a database');
+	if (page.kind !== 'project') error(400, 'target page is not a project');
 	if (page.trashed_at !== null) error(409, 'cannot import into a trashed database');
 	const settings = await getPageSettings(userId, pageId);
 	if (settings.locked) error(423, 'database is locked');

@@ -210,26 +210,26 @@
 	const barTip = (seg: Seg) => `${seg.event.title}: ${eventWhen(seg.event, dateProp?.config)}`;
 	const cellClass = (inMonth: boolean, isToday: boolean, past: boolean) =>
 		isToday
-			? 'bg-blue-50 dark:bg-blue-950'
+			? 'bg-accent-soft/60'
 			: !inMonth
-				? 'bg-neutral-100 dark:bg-neutral-900'
+				? 'bg-surface-alt/80'
 				: past
-					? 'bg-neutral-50 dark:bg-neutral-950'
-					: 'bg-white dark:bg-neutral-950';
+					? 'bg-surface-alt/40'
+					: 'bg-surface';
 	const navButton =
-		'inline-flex items-center gap-1 rounded-md border border-neutral-300 px-2.5 py-1 text-sm text-neutral-800 hover:bg-neutral-100 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none max-sm:min-h-10 max-sm:px-3 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800';
+		'inline-flex cursor-pointer items-center gap-1 rounded-lg border border-border bg-surface px-2.5 py-1 text-sm text-text transition-colors hover:bg-surface-alt focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none max-sm:min-h-10 max-sm:px-3';
 </script>
 
 <svelte:window onpointermove={onMove} onpointerup={onUp} onpointercancel={() => (drag = null)} onkeydown={onWindowKey} onfocus={() => (today = toIsoDate(new Date()))} />
 
 {#if !dateProp}
-	<p class="rounded-lg border border-dashed border-neutral-300 p-6 text-center text-sm text-neutral-600 dark:border-neutral-700 dark:text-neutral-400">
-		Add a <strong>Date</strong> property to show rows on the calendar.
+	<p class="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted">
+		Add a <strong>Date</strong> property to show items on the calendar.
 	</p>
 {:else}
 	<div bind:this={root} class={dragging ? 'cursor-grabbing select-none' : ''} data-testid="calendar-view" data-view={view.id} data-readonly={readonly ? '' : undefined}>
 		<div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-			<h3 class="text-sm font-semibold text-neutral-900 dark:text-neutral-100" data-testid="cal-month-label">
+			<h3 class="text-sm font-semibold text-text" data-testid="cal-month-label">
 				{monthLabel(year, month)}
 			</h3>
 			<div class="flex items-center gap-1">
@@ -245,10 +245,10 @@
 		<div class="flex flex-col gap-3 lg:flex-row lg:items-start">
 			<div class="min-w-0 flex-1">
 				<div class="max-sm:hidden" data-testid="cal-grid">
-					<div class="flex flex-col gap-px overflow-hidden rounded-xl border border-neutral-200 bg-neutral-200 dark:border-neutral-800 dark:bg-neutral-800">
-						<div class="grid gap-px text-xs font-medium text-neutral-600 dark:text-neutral-400" style={columns}>
+					<div class="flex flex-col gap-px overflow-hidden rounded-xl border border-border bg-border">
+						<div class="grid gap-px text-xs font-medium text-muted" style={columns}>
 							{#each weekdays as wd (wd)}
-								<div class="bg-neutral-50 px-2 py-1.5 text-center dark:bg-neutral-900">{wd}</div>
+								<div class="bg-surface-alt px-2 py-1.5 text-center">{wd}</div>
 							{/each}
 						</div>
 
@@ -259,7 +259,7 @@
 									{const past = $derived(day.date < today)}
 									{const inPreview = $derived(!!preview && day.date >= preview.start && day.date <= preview.end)}
 									<div
-										class="flex min-h-[4.5rem] min-w-0 flex-col pb-1 {cellClass(day.inMonth, isToday, past)} {inPreview ? 'ring-2 ring-blue-500 ring-inset' : ''}"
+										class="flex min-h-[4.5rem] min-w-0 flex-col pb-1 {cellClass(day.inMonth, isToday, past)} {inPreview ? 'ring-2 ring-accent ring-inset' : ''}"
 										role="group"
 										aria-label={longDayLabel(day.date)}
 										ondblclick={(e) => {
@@ -274,17 +274,17 @@
 										<div class="flex h-7 items-center justify-between px-1.5">
 											<span
 												class="inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-xs {isToday
-													? 'bg-blue-600 font-semibold text-white'
+													? 'bg-accent font-semibold text-white'
 													: day.inMonth && !past
-														? 'text-neutral-800 dark:text-neutral-200'
-														: 'text-neutral-600 dark:text-neutral-400'}"
+														? 'text-text'
+														: 'text-muted'}"
 											>
 												{Number(day.date.slice(8, 10))}
 											</span>
 											{#if !readonly}
 												<button
 													type="button"
-													class="inline-flex h-7 w-7 items-center justify-center rounded text-sm text-neutral-600 hover:bg-neutral-200 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none dark:text-neutral-400 dark:hover:bg-neutral-800"
+													class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded text-sm text-muted hover:bg-surface-alt hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
 													aria-label="Add row on {day.date}"
 													onclick={() => add(day.date)}
 													data-testid="cal-add-{day.date}"
@@ -335,12 +335,12 @@
 					</div>
 
 					{#if offGrid > 0}
-						<p class="mt-2 text-xs text-neutral-600 dark:text-neutral-400" data-testid="cal-hidden-note">
+						<p class="mt-2 text-xs text-muted" data-testid="cal-hidden-note">
 							{offGrid} {offGrid === 1 ? 'event is' : 'events are'} on weekend days that are hidden. Turn on "Show weekends" in Layout to see {offGrid === 1 ? 'it' : 'them'}.
 						</p>
 					{/if}
-					<p class="mt-2 text-xs text-neutral-600 dark:text-neutral-400">
-						{#if readonly}This database is read-only.{:else}Drag an event to another day, or focus it and press Alt + arrow keys to move it. Double-click an empty day to add a row.{/if}
+					<p class="mt-2 text-xs text-muted">
+						{#if readonly}This project is read-only.{:else}Drag an event to another day, or focus it and press Alt + arrow keys to move it. Double-click an empty day to add an item.{/if}
 					</p>
 				</div>
 
@@ -364,7 +364,7 @@
 
 		{#if dragging}
 			<div
-				class="pointer-events-none fixed z-50 max-w-56 truncate rounded-md bg-neutral-900 px-2 py-1 text-xs font-medium text-white shadow-lg dark:bg-white dark:text-neutral-900"
+				class="pointer-events-none fixed z-50 max-w-56 truncate rounded-md bg-text px-2 py-1 text-xs font-medium text-surface shadow-lg"
 				style="left: {dragging.x + 12}px; top: {dragging.y + 12}px;"
 				data-testid="cal-drag-ghost"
 			>

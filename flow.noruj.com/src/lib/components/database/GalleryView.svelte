@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { X } from '@lucide/svelte';
+	import { Layers, X } from '@lucide/svelte';
 	import type { RowSummary, View } from '#lib/db/types.js';
 	import { iconFileKey } from '#lib/page-icon.js';
 	import { COVER_PRESETS, type CoverPreset } from '#lib/page-settings.js';
@@ -48,15 +48,16 @@
 
 <div data-testid="gallery-view" data-view={view.id}>
 	{#if renderedRows.length === 0}
-		<p class="rounded-lg border border-dashed border-neutral-300 p-6 text-center text-sm text-neutral-600 dark:border-neutral-700 dark:text-neutral-400">
-			{store.rows.length === 0 ? 'No rows yet.' : 'No rows match this view.'}
+		<p class="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted">
+			{store.rows.length === 0 ? 'No items yet. Click New to add one.' : 'No items match this view.'}
 		</p>
 	{:else}
 		<div class="grid gap-3 {gridCols}">
 			{#each renderedRows as row (row.id)}
 				{const cov = $derived(cardCover(row))}
+				{const sprint = $derived(row.sprint_id ? store.sprints.find((s) => s.id === row.sprint_id) ?? null : null)}
 				<article
-					class="flex flex-col overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-sm dark:border-neutral-800 dark:bg-neutral-900"
+					class="flex flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-xs transition-all duration-150 hover:-translate-y-0.5 hover:border-accent/40 hover:shadow-sm"
 					data-testid="gallery-card"
 					data-row-id={row.id}
 				>
@@ -66,20 +67,25 @@
 						<img src="/api/files/{cov.key}" alt="" class="h-24 w-full object-cover" />
 					{/if}
 					<div class="flex flex-1 flex-col gap-1.5 p-3">
-						<div class="flex items-center justify-between gap-2">
+						<div class="flex items-start justify-between gap-2">
 							<button
 								type="button"
-								class="flex min-w-0 flex-1 items-center gap-1.5 text-left font-medium text-neutral-900 hover:underline dark:text-neutral-100"
+								class="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-left font-medium text-text hover:text-accent hover:underline"
 								onclick={() => store.openRow(row.id)}
 								data-testid="open-row"
 							>
 								{#if row.icon}<PageIcon icon={row.icon} />{/if}
+								{#if row.issue_key}
+									<span class="shrink-0 rounded bg-surface-alt px-1.5 py-0.5 font-mono text-[10px] font-medium text-muted">
+										{row.issue_key}
+									</span>
+								{/if}
 								<span class="truncate">{(row.props[titleProp.id] as string) || 'Untitled'}</span>
 							</button>
 							{#if !readonly}
 								<button
 									type="button"
-									class="inline-flex items-center justify-center rounded p-1 text-neutral-600 hover:text-red-600 dark:text-neutral-400"
+									class="inline-flex cursor-pointer items-center justify-center rounded p-1 text-muted transition-colors hover:bg-surface-alt hover:text-red-600 dark:hover:text-red-400"
 									aria-label="Delete card"
 									onclick={() => store.deleteRows([row.id])}
 								>
@@ -87,6 +93,12 @@
 								</button>
 							{/if}
 						</div>
+						{#if sprint}
+							<span class="inline-flex w-fit items-center gap-1 rounded-full border border-accent/25 bg-accent-soft px-2 py-0.5 text-[10px] font-medium text-accent">
+								<Layers size={10} aria-hidden="true" />
+								<span class="truncate">{sprint.name}</span>
+							</span>
+						{/if}
 						{#each cardProps as cp (cp.id)}
 							<div class="min-w-0 text-xs">
 								<Cell {store} property={cp} {row} variant="card" />
@@ -99,11 +111,11 @@
 	{/if}
 
 	{#if visibleRows.length > renderedRows.length}
-		<div class="mt-3 flex items-center justify-between text-xs text-neutral-600 dark:text-neutral-400">
-			<span>Showing {renderedRows.length} of {visibleRows.length} rows</span>
+		<div class="mt-3 flex items-center justify-between text-xs text-muted">
+			<span>Showing {renderedRows.length} of {visibleRows.length} items</span>
 			<button
 				type="button"
-				class="rounded-md border border-neutral-300 px-2.5 py-1 text-neutral-900 hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-100 dark:hover:bg-neutral-800"
+				class="cursor-pointer rounded-md border border-border bg-surface px-2.5 py-1 text-text hover:bg-surface-alt"
 				onclick={() => (renderLimit += PAGE_SIZE)}
 				data-testid="db-show-more"
 			>

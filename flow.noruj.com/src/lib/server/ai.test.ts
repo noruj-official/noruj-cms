@@ -131,9 +131,41 @@ describe('callOpenRouter', () => {
 		await expectHttpStatus(() => callOpenRouter('sk-test', 'm', buildMessages('hi'), fetchMock), 504);
 	});
 
-	it('maps non-OK response to HTTP 502', async () => {
+	it('maps non-OK response to HTTP 502 with provider detail for 429', async () => {
+		const fetchMock = vi.fn<typeof fetch>(
+			async () =>
+				new Response(
+					JSON.stringify({
+						error: {
+							message: 'Provider returned error',
+							metadata: { raw: 'Free model is temporarily rate-limited upstream.' }
+						}
+					}),
+					{ status: 429, headers: { 'Content-Type': 'application/json', 'retry-after': '10' } }
+				)
+		);
+		let caught: { status?: number; body?: { message?: string } } | null = null;
+		try {
+			await callOpenRouter('sk-test', 'm', buildMessages('hi'), fetchMock);
+		} catch (e) {
+			caught = e as { status?: number; body?: { message?: string } };
+		}
+		expect(caught?.status).toBe(502);
+		expect(caught?.body?.message).toContain('HTTP 429');
+		expect(caught?.body?.message).toContain('Free model is temporarily rate-limited upstream.');
+		expect(caught?.body?.message).toContain('10s');
+	});
+
+	it('maps plain-text non-OK response to HTTP 502', async () => {
 		const fetchMock = vi.fn<typeof fetch>(async () => new Response('rate limited', { status: 429 }));
-		await expectHttpStatus(() => callOpenRouter('sk-test', 'm', buildMessages('hi'), fetchMock), 502);
+		let caught: { status?: number; body?: { message?: string } } | null = null;
+		try {
+			await callOpenRouter('sk-test', 'm', buildMessages('hi'), fetchMock);
+		} catch (e) {
+			caught = e as { status?: number; body?: { message?: string } };
+		}
+		expect(caught?.status).toBe(502);
+		expect(caught?.body?.message).toContain('rate limited');
 	});
 
 	it('maps empty choices to HTTP 502', async () => {

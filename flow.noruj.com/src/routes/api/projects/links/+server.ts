@@ -2,7 +2,7 @@ import { error, json } from '@sveltejs/kit';
 import { env } from 'cloudflare:workers';
 import { z } from 'zod';
 import { parseBody, requireUser } from '#lib/server/http.js';
-import { linkDocAndIssue, listLinkedIssuesForDoc, unlinkDocAndIssue } from '#lib/server/projects.js';
+import { linkDocAndIssue, listLinkedDocsForProject, listLinkedIssuesForDoc, unlinkDocAndIssue } from '#lib/server/projects.js';
 import type { RequestHandler } from './$types';
 
 const linkSchema = z.object({
@@ -12,8 +12,13 @@ const linkSchema = z.object({
 
 export const GET: RequestHandler = async (event) => {
 	const user = requireUser(event);
+	const databaseId = event.url.searchParams.get('databaseId');
+	if (databaseId) {
+		const docs = await listLinkedDocsForProject(env.DB, user.id, databaseId);
+		return json({ docs });
+	}
 	const pageId = event.url.searchParams.get('pageId');
-	if (!pageId) throw error(400, 'Missing pageId');
+	if (!pageId) throw error(400, 'Missing pageId or databaseId');
 	const links = await listLinkedIssuesForDoc(env.DB, user.id, pageId);
 	return json({ links });
 };

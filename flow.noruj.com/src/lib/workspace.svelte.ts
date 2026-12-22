@@ -232,7 +232,7 @@ class Workspace {
 		}
 	}
 
-	async create(kind: 'doc' | 'database', parent_id: string | null = null) {
+	async create(kind: 'doc' | 'project', parent_id: string | null = null) {
 		const page = await api<Page>('/api/pages', { method: 'POST', json: { kind, parent_id } });
 		// Show the new page in the tree and open it at once without a redundant full workspace refresh.
 		const { cover_key: _c, content: _b, schema: _s, trashed_at: _t, created_at: _a, ...summary } = page;

@@ -12,7 +12,7 @@ import { lockedCol, lockedError, MAX_DOC_BYTES, updatePage } from './workspace.j
 
 const db = () => env.DB;
 
-type DocRow = { kind: 'doc' | 'database'; title: string; content: string | null; trashed_at: number | null; locked: number };
+type DocRow = { kind: 'doc' | 'project'; title: string; content: string | null; trashed_at: number | null; locked: number };
 
 /** The columns of DocRow for one page, with its lock flag (the settings live in a separate table). */
 const DOC_ROW_SQL = `SELECT p.kind, p.title, p.content, p.trashed_at, ${lockedCol('s.settings')} AS locked

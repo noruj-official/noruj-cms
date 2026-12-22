@@ -275,7 +275,7 @@
 		<div
 			bind:this={boardEl}
 			{@attach keys}
-			class="flex gap-3 overflow-x-auto pb-4 {drag ? 'select-none' : ''}"
+			class="flex gap-3 overflow-x-auto px-2 pt-1 pb-4 {drag ? 'cursor-grabbing select-none' : ''}"
 			role="group"
 			aria-label="Board columns"
 			data-testid="board-view"
@@ -315,13 +315,14 @@
 
 		{#if drag}
 			<div
-				class="pointer-events-none fixed z-50 max-w-56 truncate rounded-md border border-border bg-surface px-2.5 py-1.5 text-sm text-text shadow-lg"
-				style:left="{drag.x + 12}px"
-				style:top="{drag.y + 12}px"
+				class="pointer-events-none fixed z-50 flex max-w-60 items-center gap-2 truncate rounded-xl border border-accent bg-surface px-3 py-2 text-sm font-medium text-text shadow-xl ring-2 ring-accent/25"
+				style:left="{drag.x + 14}px"
+				style:top="{drag.y + 14}px"
 				data-testid="drag-ghost"
 				aria-hidden="true"
 			>
-				<span>{drag.label}</span>
+				<span class="h-2 w-2 shrink-0 rounded-full bg-accent"></span>
+				<span class="truncate">{drag.label}</span>
 			</div>
 		{/if}
 

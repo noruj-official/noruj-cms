@@ -1,7 +1,7 @@
 import type { DatabaseSchema } from '#lib/schemas.js';
 import type { DocJson } from './blocks.js';
 
-export type TemplateKind = 'doc' | 'database';
+export type TemplateKind = 'doc' | 'project';
 
 /** One database row of a template. Option ids and property ids refer to the template's own schema. */
 export type TemplateRow = {
@@ -23,7 +23,7 @@ export const CATEGORIES = ['Work', 'Planning', 'Personal', 'Learning'] as const;
 export type Category = (typeof CATEGORIES)[number];
 
 type Meta = { id: string; name: string; description: string; category: Category };
-export type BuiltinTemplate = Meta & (({ kind: 'doc' } & DocPayload) | ({ kind: 'database' } & DatabasePayload));
+export type BuiltinTemplate = Meta & (({ kind: 'doc' } & DocPayload) | ({ kind: 'project' } & DatabasePayload));
 
 /** What the gallery lists (no content). */
 export type TemplateSummary = {

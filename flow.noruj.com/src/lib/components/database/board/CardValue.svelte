@@ -53,7 +53,7 @@
 			<span class="line-clamp-2 min-w-0 [overflow-wrap:anywhere]">{text}</span>
 		{:else if property.type === 'url'}
 			{#if link}
-				<a href={link} target="_blank" rel="noopener noreferrer nofollow" class="min-w-0 truncate text-blue-700 underline-offset-2 hover:underline dark:text-blue-300">{text}</a>
+				<a href={link} target="_blank" rel="noopener noreferrer nofollow" class="min-w-0 truncate text-accent underline-offset-2 hover:underline">{text}</a>
 			{:else}
 				<span class="min-w-0 truncate">{text}</span>
 			{/if}

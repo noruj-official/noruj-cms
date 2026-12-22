@@ -78,28 +78,36 @@
 
 	const isNone = $derived(col.key === 'none');
 	const dragged = $derived(dnd.drag?.kind === 'column' && dnd.drag.key === col.key);
-	const over = $derived(dnd.drag?.kind === 'card' && dnd.drag.overKey === col.key);
+	const over = $derived(dnd.drag?.kind === 'card' && dnd.drag.overKey === col.key && dnd.drag.fromKey !== col.key);
+	const overSame = $derived(dnd.drag?.kind === 'card' && dnd.drag.overKey === col.key && dnd.drag.fromKey === col.key);
 	const focusAndSelect = (node: HTMLInputElement) => {
 		node.focus();
 		node.select();
 	};
-	const indicator = 'pointer-events-none absolute z-10 rounded-full bg-accent';
+	const indicator = 'pointer-events-none absolute z-10 rounded-full bg-accent shadow-[0_0_0_2px_var(--surface)]';
 </script>
 
 <section
-	class="relative shrink-0 rounded-xl border border-border/60 bg-surface-alt p-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none {COLUMN_WIDTH[size]} {over
-		? 'ring-2 ring-accent'
-		: ''} {dragged ? 'opacity-50' : ''}"
+	class={[
+		'relative shrink-0 rounded-xl border p-2 transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none',
+		COLUMN_WIDTH[size],
+		over
+			? 'border-accent bg-accent-soft/35 ring-2 ring-accent/50 ring-inset'
+			: overSame
+				? 'border-accent/40 bg-surface-alt'
+				: 'border-border/60 bg-surface-alt',
+		dragged && 'opacity-45 ring-2 ring-accent/40 ring-dashed'
+	]}
 	tabindex="-1"
 	aria-label={col.label}
 	data-testid="column-{col.key}"
 	data-col-key={col.key}
 >
 	{#if columnDropBefore}
-		<span class="{indicator} inset-y-0 -left-[8px] w-1" data-testid="column-drop-indicator" aria-hidden="true"></span>
+		<span class="{indicator} inset-y-1 -left-[7px] w-1" data-testid="column-drop-indicator" aria-hidden="true"></span>
 	{/if}
 	{#if columnDropAfter}
-		<span class="{indicator} inset-y-0 -right-[8px] w-1" data-testid="column-drop-indicator" aria-hidden="true"></span>
+		<span class="{indicator} inset-y-1 -right-[7px] w-1" data-testid="column-drop-indicator" aria-hidden="true"></span>
 	{/if}
 
 	<div
@@ -173,6 +181,12 @@
 	</div>
 
 	<div class="relative min-h-10 space-y-2" data-testid="column-cards-{col.key}">
+		{#if col.rows.length === 0 && cardDropIndex === 0}
+			<span class="{indicator} inset-x-0 top-1 h-1" data-testid="card-drop-indicator" aria-hidden="true"></span>
+			<div class="flex h-12 items-center justify-center rounded-lg border border-dashed border-accent/60 bg-accent-soft/40 text-xs font-medium text-accent">
+				Drop here
+			</div>
+		{/if}
 		{#each col.rows as row, i (row.id)}
 			<div class="relative" animate:flip={{ duration: 220, easing: cubicOut }}>
 				{#if cardDropIndex === i}

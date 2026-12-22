@@ -75,23 +75,28 @@ test.describe('database query UI (filter, sort, calc, search)', () => {
 		// Root AND: Priority >= 3
 		await pop.getByTestId('db-filter-add').click();
 		const row1 = pop.getByTestId('db-filter-row').nth(0);
-		await row1.getByTestId('db-filter-prop').selectOption('priority');
-		await row1.getByTestId('db-filter-op').selectOption('gte');
+		await row1.getByTestId('db-filter-prop').click();
+		await app.getByRole('option', { name: /Priority/i }).click();
+		await row1.getByTestId('db-filter-op').click();
+		await app.getByRole('option', { name: '≥' }).click();
 		await row1.getByTestId('db-filter-value').fill('3');
 		await expect(app.getByTestId('row')).toHaveCount(3); // Beta (5), Gamma (3), Delta (10)
 
 		// Nested OR group: Status is "To do" OR Urgent is checked
 		await pop.getByTestId('db-filter-add-group').click();
 		const subGroup = pop.getByTestId('db-filter-group').nth(1);
-		await expect(subGroup.getByTestId('db-filter-group-op')).toHaveValue('or');
+		await expect(subGroup.getByTestId('db-filter-group-op').getByRole('radio', { name: /OR/i })).toHaveAttribute('data-state', 'on');
 		const row2 = subGroup.getByTestId('db-filter-row').nth(0);
-		await row2.getByTestId('db-filter-prop').selectOption('status');
+		await row2.getByTestId('db-filter-prop').click();
+		await app.getByRole('option', { name: /Status/i }).click();
 		await row2.getByTestId('db-filter-options').getByRole('button', { name: 'To do' }).click();
 
 		await subGroup.getByTestId('db-filter-add').click();
 		const row3 = subGroup.getByTestId('db-filter-row').nth(1);
-		await row3.getByTestId('db-filter-prop').selectOption('urgent');
-		await row3.getByTestId('db-filter-op').selectOption('checked');
+		await row3.getByTestId('db-filter-prop').click();
+		await app.getByRole('option', { name: /Urgent/i }).click();
+		await row3.getByTestId('db-filter-op').click();
+		await app.getByRole('option', { name: /checked/i }).first().click();
 
 		// Matches: Gamma (priority 3, urgent true) and Delta (priority 10, status todo)
 		await expect(app.getByTestId('row')).toHaveCount(2);
@@ -124,13 +129,16 @@ test.describe('database query UI (filter, sort, calc, search)', () => {
 		const pop = app.getByTestId('db-filter-popover');
 		await pop.getByTestId('db-filter-add').click();
 		const r1 = pop.getByTestId('db-filter-row').nth(0);
-		await r1.getByTestId('db-filter-prop').selectOption('status');
+		await r1.getByTestId('db-filter-prop').click();
+		await app.getByRole('option', { name: /Status/i }).click();
 		await r1.getByTestId('db-filter-options').getByRole('button', { name: 'In progress' }).click();
 
 		await pop.getByTestId('db-filter-add').click();
 		const r2 = pop.getByTestId('db-filter-row').nth(1);
-		await r2.getByTestId('db-filter-prop').selectOption('priority');
-		await r2.getByTestId('db-filter-op').selectOption('eq');
+		await r2.getByTestId('db-filter-prop').click();
+		await app.getByRole('option', { name: /Priority/i }).click();
+		await r2.getByTestId('db-filter-op').click();
+		await app.getByRole('option', { name: '=' }).first().click();
 		await r2.getByTestId('db-filter-value').fill('5');
 
 		await app.keyboard.press('Escape');
