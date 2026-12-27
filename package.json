@@ -4,6 +4,14 @@
 	"private": true,
 	"description": "Noruj CMS by noruj.com — open-source personal workspace, project manager, headless CMS, and edge-native public site on Cloudflare Workers.",
 	"license": "MIT",
+	"homepage": "https://github.com/noruj-official/noruj-cms#readme",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/noruj-official/noruj-cms.git"
+	},
+	"bugs": {
+		"url": "https://github.com/noruj-official/noruj-cms/issues"
+	},
 	"type": "module",
 	"scripts": {
 		"install:all": "npm --prefix cms install && npm --prefix web install",

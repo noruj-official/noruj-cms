@@ -3,6 +3,15 @@
 	"version": "0.1.0",
 	"description": "Scaffold a complete Noruj CMS monorepo (CMS/Workspace + zero-DB Public Site + shared UI) on Cloudflare Workers.",
 	"license": "MIT",
+	"homepage": "https://github.com/noruj-official/noruj-cms#readme",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/noruj-official/noruj-cms.git",
+		"directory": "packages/create-noruj-cms"
+	},
+	"bugs": {
+		"url": "https://github.com/noruj-official/noruj-cms/issues"
+	},
 	"type": "module",
 	"author": "Shaik Noor (noruj.com)",
 	"bin": {

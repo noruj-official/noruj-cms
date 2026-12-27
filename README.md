@@ -56,6 +56,7 @@ npm run deploy          # migrate D1 & deploy both Workers
 - [Code of Conduct](./CODE_OF_CONDUCT.md)
 - [Security Policy](./SECURITY.md)
 - [Agent & MCP Instructions](./AGENTS.md) (`CLAUDE.md`, `GEMINI.md`, `.mcp.json`)
+- [GitHub Repository](https://github.com/noruj-official/noruj-cms)
 
 ## License
 
