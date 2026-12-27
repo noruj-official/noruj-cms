@@ -107,7 +107,7 @@
 			<input
 				type="search"
 				bind:value={searchQuery}
-				placeholder={view === 'blocks' ? 'Search 17 blocks…' : 'Search section presets…'}
+				placeholder={view === 'blocks' ? 'Search 18 blocks…' : 'Search section presets…'}
 				class="w-full rounded-lg border border-border bg-surface py-1.5 pr-3 pl-8 text-xs text-text placeholder:text-muted/60 focus:border-accent focus:outline-none"
 			/>
 		</div>

@@ -31,7 +31,9 @@ export const SERVER_INSTRUCTIONS = `You are connected to the unified **Noruj CMS
 2. **Site Page Builder (\`site_pages_*\`)**:
    - Manage the live public pages including system pages (\`home\` → \`/\`, \`about\` → \`/about\`) and custom URL pages (\`/<slug>\`).
    - 18 structured blocks (\`hero\`, \`split\`, \`features\`, \`cards\`, \`pricing\`, \`testimonials\`, \`logo_cloud\`, \`timeline\`, \`cta\`, \`stats\`, \`rich_text\`, \`quote\`, \`faq\`, \`gallery\`, \`media\`, \`embed\`, \`spacer\`, and **\`custom\`** recursive layout AST) + 6 one-click presets (\`hero-proof\`, \`features-stats\`, \`pricing-faq\`, \`social-proof\`, \`process-story\`, \`visual-showcase\`).
-   - **Full Custom Layouts & Chrome (\`custom\` block + \`site_chrome_set\`)**: Build completely custom CSP-safe sections, **custom header (\`_header\`)**, **custom footer (\`_footer\`)**, and **custom videos page (\`_videos\`)** using 24 declarative node primitives including live data feeds (\`videos_feed\`, \`entries_feed\`) and chrome primitives (\`brand\`, \`nav\`, \`theme_toggle\`, \`search_link\`, \`social_links\`). Always call \`site_block_validate\` to dry-run validate complex custom node trees.
+   - **Full Custom Layouts & Chrome (\`custom\` block + \`site_chrome_set\`)**: Build completely custom CSP-safe sections, **custom header (\`_header\`)**, **custom footer (\`_footer\`)**, **custom videos page (\`_videos\`)**, and **custom blog page (\`_blog\`)** using 28 declarative node primitives (including \`accordion\`, \`stat\`, \`code_block\`, \`table\`, live feeds \`videos_feed\`/\`entries_feed\`, and chrome primitives \`brand\`, \`nav\`, \`theme_toggle\`, \`search_link\`, \`social_links\`). Always call \`site_block_validate\` to dry-run validate complex custom node trees — it reports warnings for any stripped URLs, unknown props/styles, or invalid colors/gradients.
+   - **Granular Block Editing (\`site_block_add\`, \`site_block_update\`, \`site_block_move\`, \`site_block_remove\`)**: Insert, patch, reorder, or remove individual blocks without re-sending the entire page.
+   - **Delete Safety**: Permanent delete tools (\`site_pages_delete\`, \`site_block_remove\`, \`site_routes_delete\`, \`site_redirects_delete\`, \`lab_entries_delete\`, \`lab_categories_delete\`, \`lab_inbox_delete\`, \`projects_row_delete\`, \`reminders_delete\`) require \`confirm: true\` after explicit owner approval.
    - Full per-block controls (\`hidden\`, \`spacing\`, \`surface\`, \`anchorId\`, \`hideOnMobile\`, \`hideOnDesktop\`) and per-page SEO (\`title\`, \`description\`, \`canonical\`, \`ogImageUrl\`, \`noindex\`, \`schemaType\`).
 3. **Navigation Routes & Redirects (\`site_routes_*\`, \`site_redirects_*\`)**:
    - Add/reorder/hide top-level collection routes (like \`lab\`), built-in routes, and 301/302/308 redirects.
@@ -73,7 +75,7 @@ export const MCP_RESOURCES: McpResourceDef[] = [
 	{
 		uri: 'noruj://guide/builder-blocks',
 		name: 'Page Builder Blocks & Presets Catalog',
-		description: 'Full catalog of 17 builder blocks, layout controls, and 6 section presets.',
+		description: 'Full catalog of 18 builder blocks (including custom AST), layout controls, and 6 section presets.',
 		mimeType: 'application/json'
 	},
 	{

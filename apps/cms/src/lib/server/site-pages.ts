@@ -341,7 +341,9 @@ export async function updateSitePage(
 	const isSystem = Boolean(current.is_system);
 	let nextSlug = current.slug;
 	if (input.slug !== undefined) {
-		nextSlug = slugifyPageTitle(input.slug);
+		const trimmedRaw = input.slug.trim().toLowerCase();
+		const isChromeSlug = CUSTOM_CHROME_SLUGS.has(trimmedRaw);
+		nextSlug = isChromeSlug ? trimmedRaw : slugifyPageTitle(input.slug);
 		if (isSystem && nextSlug !== current.slug) {
 			return {
 				ok: false,
@@ -349,7 +351,7 @@ export async function updateSitePage(
 				error: 'System page slugs cannot be changed.'
 			};
 		}
-		if (!isValidPageSlug(nextSlug, { allowSystem: isSystem })) {
+		if (!isChromeSlug && !isValidPageSlug(nextSlug, { allowSystem: isSystem })) {
 			return {
 				ok: false,
 				status: 400,

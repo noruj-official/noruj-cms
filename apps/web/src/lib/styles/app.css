@@ -94,6 +94,13 @@ img {
 	-webkit-backdrop-filter: saturate(1.6) blur(14px);
 	border-bottom: 1px solid color-mix(in srgb, var(--border) 85%, transparent);
 }
+.site-header.site-header-custom {
+	background: transparent;
+	backdrop-filter: none;
+	-webkit-backdrop-filter: none;
+	border-bottom: 0;
+	padding: 0.45rem 1rem 0;
+}
 
 .header-inner {
 	display: flex;

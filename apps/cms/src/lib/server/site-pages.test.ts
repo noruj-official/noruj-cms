@@ -486,4 +486,39 @@ describe('block sanitizers & SEO helpers', () => {
 			expect(built.length).toBeGreaterThan(0);
 		}
 	});
+
+	it('preserves chrome slot slugs (_header, _footer, _videos, _blog) on update', async () => {
+		const db = createFakeD1();
+		const created = await createSitePage(
+			'user-a',
+			{
+				title: 'Site Header',
+				slug: '_header',
+				description: 'Custom header',
+				status: 'published',
+				showInNav: false,
+				sortOrder: 999,
+				seo: {},
+				blocks: []
+			},
+			db
+		);
+		expect(created.ok).toBe(true);
+		if (!created.ok) return;
+		expect(created.page.slug).toBe('_header');
+
+		const updated = await updateSitePage(
+			'user-a',
+			created.page.id,
+			{
+				slug: '_header',
+				title: 'Custom Site Header'
+			},
+			db
+		);
+		expect(updated.ok).toBe(true);
+		if (!updated.ok) return;
+		expect(updated.page.slug).toBe('_header');
+		expect(updated.page.title).toBe('Custom Site Header');
+	});
 });

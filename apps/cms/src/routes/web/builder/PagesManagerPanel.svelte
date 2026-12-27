@@ -6,12 +6,14 @@
 		EyeOff,
 		FileText,
 		Home,
+		Layers,
 		Lock,
 		Plus,
 		Trash2,
 		User
 	} from '@lucide/svelte';
 	import { SYSTEM_PAGE_SLUGS, type SitePageRecord } from '#ui/blocks.js';
+	import { CUSTOM_CHROME_SLUGS } from '#ui/custom-blocks.js';
 
 	interface Props {
 		pages: SitePageRecord[];
@@ -53,7 +55,8 @@
 		});
 	});
 
-	const customPages = $derived(pages.filter((p) => !isSystemPage(p)));
+	const customBlocks = $derived(pages.filter((p) => !isSystemPage(p) && CUSTOM_CHROME_SLUGS.has(p.slug)));
+	const customPages = $derived(pages.filter((p) => !isSystemPage(p) && !CUSTOM_CHROME_SLUGS.has(p.slug)));
 </script>
 
 <div class="flex min-h-0 flex-1 flex-col">
@@ -153,6 +156,60 @@
 				</ul>
 			{/if}
 		</section>
+
+		<!-- Custom Blocks (Global Header, Footer, Videos, Blog) -->
+		{#if customBlocks.length > 0}
+			<section class="space-y-1.5" aria-labelledby="builder-custom-blocks-heading">
+				<div class="flex items-center justify-between px-1">
+					<span
+						id="builder-custom-blocks-heading"
+						class="font-mono text-[10px] font-semibold tracking-wider text-muted uppercase"
+					>
+						Custom Blocks ({customBlocks.length})
+					</span>
+				</div>
+				<ul class="space-y-1" aria-label="Custom blocks">
+					{#each customBlocks as pg (pg.id)}
+						{const active = $derived(activePageId === pg.id)}
+						<li>
+							<div
+								class={[
+									'group flex items-center gap-2 rounded-xl border p-2 transition-all',
+									active
+										? 'border-accent bg-accent-soft/45 ring-1 ring-accent/25'
+										: 'border-border bg-surface hover:border-border-strong'
+								]}
+							>
+								<button
+									type="button"
+									onclick={() => onSelect(pg.id)}
+									class="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left"
+									data-testid="builder-block-item-{pg.slug}"
+								>
+									<span class="grid size-6 shrink-0 place-items-center rounded-md bg-accent-soft/70 text-accent">
+										<Layers size={12} aria-hidden="true" />
+									</span>
+									<span class="min-w-0 flex-1">
+										<span class="flex items-center justify-between gap-1.5">
+											<span class="truncate text-xs font-semibold text-text">{pg.title}</span>
+											<span
+												class={[
+													'inline-block size-1.5 shrink-0 rounded-full',
+													pg.status === 'published' ? 'bg-emerald-500' : 'bg-muted/50'
+												]}
+												title={pg.status === 'published' ? 'Published' : 'Draft'}
+												aria-label={pg.status === 'published' ? 'Published' : 'Draft'}
+											></span>
+										</span>
+										<span class="block truncate font-mono text-[10px] text-muted">{pg.slug} · {pg.blockCount} {pg.blockCount === 1 ? 'block' : 'blocks'}</span>
+									</span>
+								</button>
+							</div>
+						</li>
+					{/each}
+				</ul>
+			</section>
+		{/if}
 
 		<!-- Custom Pages -->
 		<section class="space-y-1.5" aria-labelledby="builder-custom-pages-heading">

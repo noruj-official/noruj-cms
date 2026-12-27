@@ -98,6 +98,41 @@ const asOptString = (v: unknown): string | undefined => (typeof v === 'string' ?
 const asBool = (v: unknown): boolean | undefined => (typeof v === 'boolean' ? v : undefined);
 const asNumber = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
 
+function collectBlockWarnings(rawBlocks: unknown): string[] {
+	if (!Array.isArray(rawBlocks)) return [];
+	const warnings: string[] = [];
+	for (let i = 0; i < rawBlocks.length; i++) {
+		const b = rawBlocks[i];
+		if (!b || typeof b !== 'object') {
+			warnings.push(`Block at index ${i} is not an object and was skipped.`);
+			continue;
+		}
+		const obj = b as Record<string, unknown>;
+		if (obj.type === 'custom') {
+			const res = validateCustomNodes(obj.nodes);
+			for (const w of res.warnings) {
+				warnings.push(`Block[${i}] (${typeof obj.label === 'string' && obj.label ? obj.label : 'custom'}): ${w}`);
+			}
+		}
+	}
+	return warnings;
+}
+
+function requireDeleteConfirmation(
+	args: Record<string, unknown>,
+	action: string,
+	target: string
+): Record<string, unknown> | null {
+	if (args.confirm === true) return null;
+	return {
+		deleted: false,
+		requiresConfirmation: true,
+		action,
+		target,
+		message: `Confirmation required before deleting ${target}. Ask the owner for explicit approval, then re-call ${action} with confirm: true.`
+	};
+}
+
 function deepMerge(target: Record<string, unknown>, patch: Record<string, unknown>): Record<string, unknown> {
 	const out: Record<string, unknown> = { ...target };
 	for (const [key, val] of Object.entries(patch)) {
@@ -332,23 +367,35 @@ export const MCP_TOOLS: McpToolDef[] = [
 	},
 	{
 		name: 'site_pages_get',
-		description: 'Fetch a Site Builder page with its complete blocks array and SEO config by id.',
+		description: 'Fetch a Site Builder page with its complete blocks array and SEO config by id or slug.',
 		inputSchema: {
 			type: 'object',
-			properties: { id: { type: 'string' } },
-			required: ['id'],
+			properties: {
+				id: { type: 'string', description: 'Page ID' },
+				slug: { type: 'string', description: 'Page slug (e.g. home, about, _header, _footer, _videos, _blog, or custom slug)' }
+			},
 			additionalProperties: false
 		},
 		annotations: { readOnlyHint: true, idempotentHint: true },
 		handler: async (args, user) => {
-			const page = await getSitePageById(user.id, asString(args.id));
+			const id = asOptString(args.id)?.trim();
+			const slug = asOptString(args.slug)?.trim().toLowerCase();
+			if (!id && !slug) throw new Error('Provide either id or slug.');
+			if (id) {
+				const page = await getSitePageById(user.id, id);
+				if (!page) throw new Error('Site page not found.');
+				return { page };
+			}
+			const match = (await listSitePages(user.id)).find((p) => p.slug === slug);
+			if (!match) throw new Error(`Site page with slug "${slug}" not found.`);
+			const page = await getSitePageById(user.id, match.id);
 			if (!page) throw new Error('Site page not found.');
 			return { page };
 		}
 	},
 	{
 		name: 'site_pages_create',
-		description: 'Create a new custom Site Builder page with structured blocks (including `type: "custom"` declarative layout trees with live video/blog feeds). Read `noruj://guide/builder-blocks` for all 18 block schemas.',
+		description: 'Create a new custom Site Builder page with structured blocks (including `type: "custom"` declarative layout trees with live video/blog feeds). Read `noruj://guide/builder-blocks` for all 18 block schemas. Returns `warnings` if any custom block nodes, props, styles, or URLs were stripped.',
 		inputSchema: {
 			type: 'object',
 			properties: {
@@ -367,15 +414,16 @@ export const MCP_TOOLS: McpToolDef[] = [
 		annotations: { destructiveHint: false },
 		write: true,
 		handler: async (args, user) => {
+			const warnings = collectBlockWarnings(args.blocks);
 			const parsed = createSitePageSchema.parse(args);
 			const res = await createSitePage(user.id, parsed);
 			if (!res.ok) throw new Error(res.error);
-			return { page: res.page };
+			return { page: res.page, ...(warnings.length > 0 ? { warnings } : {}) };
 		}
 	},
 	{
 		name: 'site_pages_update',
-		description: 'Update a Site Builder page (title, slug, description, status, showInNav, sortOrder, seo, or blocks). System page slugs (`home`, `about`) cannot be renamed.',
+		description: 'Update a Site Builder page (title, slug, description, status, showInNav, sortOrder, seo, or blocks). System page slugs (`home`, `about`) cannot be renamed. Chrome slots (`_header`, `_footer`, `_videos`, `_blog`) preserve their leading underscore. Returns `warnings` if any custom block nodes, props, styles, or URLs were stripped.',
 		inputSchema: {
 			type: 'object',
 			properties: {
@@ -396,27 +444,163 @@ export const MCP_TOOLS: McpToolDef[] = [
 		write: true,
 		handler: async (args, user) => {
 			const { id, ...rest } = args;
+			const warnings = collectBlockWarnings(rest.blocks);
 			const parsed = updateSitePageSchema.parse(rest);
 			const res = await updateSitePage(user.id, asString(id), parsed);
 			if (!res.ok) throw new Error(res.error);
-			return { page: res.page };
+			return { page: res.page, ...(warnings.length > 0 ? { warnings } : {}) };
 		}
 	},
 	{
 		name: 'site_pages_delete',
-		description: 'Delete a non-system custom Site Builder page.',
+		description: 'Delete a non-system custom Site Builder page. Requires `confirm: true` after obtaining explicit user approval.',
 		inputSchema: {
 			type: 'object',
-			properties: { id: { type: 'string' } },
+			properties: {
+				id: { type: 'string' },
+				confirm: { type: 'boolean', description: 'Set to true only after explicit user confirmation to delete.' }
+			},
 			required: ['id'],
 			additionalProperties: false
 		},
 		annotations: { destructiveHint: true },
 		write: true,
 		handler: async (args, user) => {
-			const res = await deleteSitePage(user.id, asString(args.id));
+			const id = asString(args.id);
+			const gate = requireDeleteConfirmation(args, 'site_pages_delete', `site page "${id}"`);
+			if (gate) return gate;
+			const res = await deleteSitePage(user.id, id);
 			if (!res.ok) throw new Error(res.error);
-			return { deleted: true, id: asString(args.id) };
+			return { deleted: true, id };
+		}
+	},
+	{
+		name: 'site_block_add',
+		description: 'Insert a single block into a Site Builder page at an optional index (defaults to appending at the end) without sending the full blocks array.',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				pageId: { type: 'string' },
+				block: { type: 'object' },
+				index: { type: 'number', description: 'Optional 0-based insertion index. Omit to append.' }
+			},
+			required: ['pageId', 'block'],
+			additionalProperties: false
+		},
+		annotations: { destructiveHint: false },
+		write: true,
+		handler: async (args, user) => {
+			const page = await getSitePageById(user.id, asString(args.pageId));
+			if (!page) throw new Error('Site page not found.');
+			const rawBlock = args.block;
+			const warnings = collectBlockWarnings([rawBlock]);
+			const sanitizedNew = sanitizePageBlocks([rawBlock]);
+			if (sanitizedNew.length === 0) {
+				throw new Error('Block is invalid or has an unknown type.');
+			}
+			const nextBlocks = [...page.blocks];
+			const idx = asNumber(args.index);
+			if (idx !== undefined && idx >= 0 && idx <= nextBlocks.length) {
+				nextBlocks.splice(Math.trunc(idx), 0, sanitizedNew[0]);
+			} else {
+				nextBlocks.push(sanitizedNew[0]);
+			}
+			const res = await updateSitePage(user.id, page.id, { blocks: sanitizePageBlocks(nextBlocks) });
+			if (!res.ok) throw new Error(res.error);
+			return { page: res.page, blockId: sanitizedNew[0].id, ...(warnings.length > 0 ? { warnings } : {}) };
+		}
+	},
+	{
+		name: 'site_block_update',
+		description: 'Patch or replace a single block by blockId on a Site Builder page without re-sending the entire blocks array.',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				pageId: { type: 'string' },
+				blockId: { type: 'string' },
+				block: { type: 'object', description: 'Fields to merge/replace on the target block.' }
+			},
+			required: ['pageId', 'blockId', 'block'],
+			additionalProperties: false
+		},
+		annotations: { destructiveHint: false, idempotentHint: true },
+		write: true,
+		handler: async (args, user) => {
+			const page = await getSitePageById(user.id, asString(args.pageId));
+			if (!page) throw new Error('Site page not found.');
+			const blockId = asString(args.blockId);
+			const idx = page.blocks.findIndex((b) => b.id === blockId);
+			if (idx === -1) throw new Error(`Block "${blockId}" not found on page.`);
+			const current = page.blocks[idx] as unknown as Record<string, unknown>;
+			const patch = args.block && typeof args.block === 'object' ? (args.block as Record<string, unknown>) : {};
+			const merged = { ...current, ...patch, id: blockId };
+			const warnings = collectBlockWarnings([merged]);
+			const sanitizedOne = sanitizePageBlocks([merged]);
+			if (sanitizedOne.length === 0) throw new Error('Updated block is invalid.');
+			const nextBlocks = [...page.blocks];
+			nextBlocks[idx] = sanitizedOne[0];
+			const res = await updateSitePage(user.id, page.id, { blocks: nextBlocks });
+			if (!res.ok) throw new Error(res.error);
+			return { page: res.page, blockId, ...(warnings.length > 0 ? { warnings } : {}) };
+		}
+	},
+	{
+		name: 'site_block_move',
+		description: 'Reorder a block within a Site Builder page by moving blockId to a new 0-based index.',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				pageId: { type: 'string' },
+				blockId: { type: 'string' },
+				toIndex: { type: 'number' }
+			},
+			required: ['pageId', 'blockId', 'toIndex'],
+			additionalProperties: false
+		},
+		annotations: { destructiveHint: false, idempotentHint: true },
+		write: true,
+		handler: async (args, user) => {
+			const page = await getSitePageById(user.id, asString(args.pageId));
+			if (!page) throw new Error('Site page not found.');
+			const blockId = asString(args.blockId);
+			const fromIdx = page.blocks.findIndex((b) => b.id === blockId);
+			if (fromIdx === -1) throw new Error(`Block "${blockId}" not found on page.`);
+			const nextBlocks = [...page.blocks];
+			const [item] = nextBlocks.splice(fromIdx, 1);
+			const target = Math.max(0, Math.min(nextBlocks.length, Math.trunc(asNumber(args.toIndex) ?? 0)));
+			nextBlocks.splice(target, 0, item);
+			const res = await updateSitePage(user.id, page.id, { blocks: nextBlocks });
+			if (!res.ok) throw new Error(res.error);
+			return { page: res.page, blockId, toIndex: target };
+		}
+	},
+	{
+		name: 'site_block_remove',
+		description: 'Remove a single block from a Site Builder page by blockId. Requires `confirm: true` after obtaining explicit user approval.',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				pageId: { type: 'string' },
+				blockId: { type: 'string' },
+				confirm: { type: 'boolean', description: 'Set to true only after explicit user confirmation to remove the block.' }
+			},
+			required: ['pageId', 'blockId'],
+			additionalProperties: false
+		},
+		annotations: { destructiveHint: true },
+		write: true,
+		handler: async (args, user) => {
+			const pageId = asString(args.pageId);
+			const blockId = asString(args.blockId);
+			const gate = requireDeleteConfirmation(args, 'site_block_remove', `block "${blockId}" on page "${pageId}"`);
+			if (gate) return gate;
+			const page = await getSitePageById(user.id, pageId);
+			if (!page) throw new Error('Site page not found.');
+			const nextBlocks = page.blocks.filter((b) => b.id !== blockId);
+			if (nextBlocks.length === page.blocks.length) throw new Error(`Block "${blockId}" not found on page.`);
+			const res = await updateSitePage(user.id, page.id, { blocks: nextBlocks });
+			if (!res.ok) throw new Error(res.error);
+			return { deleted: true, pageId, blockId, page: res.page };
 		}
 	},
 	{
@@ -476,11 +660,11 @@ export const MCP_TOOLS: McpToolDef[] = [
 	},
 	{
 		name: 'site_chrome_set',
-		description: 'Create, update, publish, or reset a global site chrome/page slot (`_header`, `_footer`, or `_videos`) using structured or `custom` blocks. Read `noruj://guide/builder-blocks` for chrome and live feed primitives.',
+		description: 'Create, update, publish, or reset a global site chrome/page slot (`_header`, `_footer`, `_videos`, or `_blog`) using structured or `custom` blocks. Read `noruj://guide/builder-blocks` for chrome and live feed primitives.',
 		inputSchema: {
 			type: 'object',
 			properties: {
-				slot: { type: 'string', enum: ['_header', '_footer', '_videos'] },
+				slot: { type: 'string', enum: ['_header', '_footer', '_videos', '_blog'] },
 				mode: { type: 'string', enum: ['set', 'reset'], description: 'Default: set. Reset removes custom blocks by setting draft with empty blocks so built-in UI is used.' },
 				status: { type: 'string', enum: ['draft', 'published'], description: 'Default: published' },
 				blocks: { type: 'array', items: { type: 'object' } }
@@ -492,13 +676,14 @@ export const MCP_TOOLS: McpToolDef[] = [
 		write: true,
 		handler: async (args, user) => {
 			const slot = asString(args.slot);
-			if (!['_header', '_footer', '_videos'].includes(slot)) {
-				throw new Error('slot must be one of: _header, _footer, _videos');
+			if (!['_header', '_footer', '_videos', '_blog'].includes(slot)) {
+				throw new Error('slot must be one of: _header, _footer, _videos, _blog');
 			}
 			const titleMap: Record<string, string> = {
 				_header: 'Site Header',
 				_footer: 'Site Footer',
-				_videos: 'Videos Page'
+				_videos: 'Videos Page',
+				_blog: 'Blog Page'
 			};
 			const existing = (await listSitePages(user.id)).find((p) => p.slug === slot);
 			if (args.mode === 'reset') {
@@ -514,11 +699,12 @@ export const MCP_TOOLS: McpToolDef[] = [
 					? { ...(b as Record<string, unknown>), source: 'mcp' }
 					: b
 			);
+			const warnings = collectBlockWarnings(taggedBlocks);
 			const sanitized = sanitizePageBlocks(taggedBlocks);
 			if (existing) {
 				const res = await updateSitePage(user.id, existing.id, { status, blocks: sanitized });
 				if (!res.ok) throw new Error(res.error);
-				return { slot, page: res.page };
+				return { slot, page: res.page, ...(warnings.length > 0 ? { warnings } : {}) };
 			}
 			const res = await createSitePage(user.id, {
 				title: titleMap[slot],
@@ -531,7 +717,7 @@ export const MCP_TOOLS: McpToolDef[] = [
 				blocks: sanitized
 			});
 			if (!res.ok) throw new Error(res.error);
-			return { slot, page: res.page };
+			return { slot, page: res.page, ...(warnings.length > 0 ? { warnings } : {}) };
 		}
 	},
 
@@ -570,18 +756,24 @@ export const MCP_TOOLS: McpToolDef[] = [
 	},
 	{
 		name: 'site_routes_delete',
-		description: 'Delete a non-builtin site route.',
+		description: 'Delete a non-builtin site route. Requires `confirm: true` after obtaining explicit user approval.',
 		inputSchema: {
 			type: 'object',
-			properties: { id: { type: 'string' } },
+			properties: {
+				id: { type: 'string' },
+				confirm: { type: 'boolean', description: 'Set to true only after explicit user confirmation to delete.' }
+			},
 			required: ['id'],
 			additionalProperties: false
 		},
 		annotations: { destructiveHint: true },
 		write: true,
 		handler: async (args) => {
-			await deleteSiteRoute(env.DB, asString(args.id));
-			return { deleted: true, id: asString(args.id) };
+			const id = asString(args.id);
+			const gate = requireDeleteConfirmation(args, 'site_routes_delete', `site route "${id}"`);
+			if (gate) return gate;
+			await deleteSiteRoute(env.DB, id);
+			return { deleted: true, id };
 		}
 	},
 	{
@@ -634,18 +826,24 @@ export const MCP_TOOLS: McpToolDef[] = [
 	},
 	{
 		name: 'site_redirects_delete',
-		description: 'Delete a URL redirect.',
+		description: 'Delete a URL redirect. Requires `confirm: true` after obtaining explicit user approval.',
 		inputSchema: {
 			type: 'object',
-			properties: { id: { type: 'string' } },
+			properties: {
+				id: { type: 'string' },
+				confirm: { type: 'boolean', description: 'Set to true only after explicit user confirmation to delete.' }
+			},
 			required: ['id'],
 			additionalProperties: false
 		},
 		annotations: { destructiveHint: true },
 		write: true,
 		handler: async (args, user) => {
-			await deleteSiteRedirect(user.id, asString(args.id));
-			return { deleted: true, id: asString(args.id) };
+			const id = asString(args.id);
+			const gate = requireDeleteConfirmation(args, 'site_redirects_delete', `redirect "${id}"`);
+			if (gate) return gate;
+			await deleteSiteRedirect(user.id, id);
+			return { deleted: true, id };
 		}
 	},
 
@@ -724,18 +922,24 @@ export const MCP_TOOLS: McpToolDef[] = [
 	},
 	{
 		name: 'lab_entries_delete',
-		description: 'Delete a Lab entry permanently.',
+		description: 'Delete a Lab entry permanently. Requires `confirm: true` after obtaining explicit user approval.',
 		inputSchema: {
 			type: 'object',
-			properties: { id: { type: 'string' } },
+			properties: {
+				id: { type: 'string' },
+				confirm: { type: 'boolean', description: 'Set to true only after explicit user confirmation to delete.' }
+			},
 			required: ['id'],
 			additionalProperties: false
 		},
 		annotations: { destructiveHint: true },
 		write: true,
 		handler: async (args) => {
-			await deleteLabEntry(env.DB, asString(args.id));
-			return { deleted: true, id: asString(args.id) };
+			const id = asString(args.id);
+			const gate = requireDeleteConfirmation(args, 'lab_entries_delete', `lab entry "${id}"`);
+			if (gate) return gate;
+			await deleteLabEntry(env.DB, id);
+			return { deleted: true, id };
 		}
 	},
 	{
@@ -766,18 +970,24 @@ export const MCP_TOOLS: McpToolDef[] = [
 	},
 	{
 		name: 'lab_categories_delete',
-		description: 'Delete a Lab category.',
+		description: 'Delete a Lab category. Requires `confirm: true` after obtaining explicit user approval.',
 		inputSchema: {
 			type: 'object',
-			properties: { id: { type: 'string' } },
+			properties: {
+				id: { type: 'string' },
+				confirm: { type: 'boolean', description: 'Set to true only after explicit user confirmation to delete.' }
+			},
 			required: ['id'],
 			additionalProperties: false
 		},
 		annotations: { destructiveHint: true },
 		write: true,
 		handler: async (args) => {
-			await deleteLabCategory(env.DB, asString(args.id));
-			return { deleted: true, id: asString(args.id) };
+			const id = asString(args.id);
+			const gate = requireDeleteConfirmation(args, 'lab_categories_delete', `lab category "${id}"`);
+			if (gate) return gate;
+			await deleteLabCategory(env.DB, id);
+			return { deleted: true, id };
 		}
 	},
 	{
@@ -795,18 +1005,24 @@ export const MCP_TOOLS: McpToolDef[] = [
 	},
 	{
 		name: 'lab_inbox_delete',
-		description: 'Delete a contact inbox message.',
+		description: 'Delete a contact inbox message. Requires `confirm: true` after obtaining explicit user approval.',
 		inputSchema: {
 			type: 'object',
-			properties: { id: { type: 'string' } },
+			properties: {
+				id: { type: 'string' },
+				confirm: { type: 'boolean', description: 'Set to true only after explicit user confirmation to delete.' }
+			},
 			required: ['id'],
 			additionalProperties: false
 		},
 		annotations: { destructiveHint: true },
 		write: true,
 		handler: async (args) => {
-			await deleteContactMessage(env.DB, asString(args.id));
-			return { deleted: true, id: asString(args.id) };
+			const id = asString(args.id);
+			const gate = requireDeleteConfirmation(args, 'lab_inbox_delete', `inbox message "${id}"`);
+			if (gate) return gate;
+			await deleteContactMessage(env.DB, id);
+			return { deleted: true, id };
 		}
 	},
 
@@ -1070,18 +1286,24 @@ export const MCP_TOOLS: McpToolDef[] = [
 	},
 	{
 		name: 'projects_row_delete',
-		description: 'Delete a project row/issue.',
+		description: 'Delete a project row/issue. Requires `confirm: true` after obtaining explicit user approval.',
 		inputSchema: {
 			type: 'object',
-			properties: { id: { type: 'string' } },
+			properties: {
+				id: { type: 'string' },
+				confirm: { type: 'boolean', description: 'Set to true only after explicit user confirmation to delete.' }
+			},
 			required: ['id'],
 			additionalProperties: false
 		},
 		annotations: { destructiveHint: true },
 		write: true,
 		handler: async (args, user) => {
-			await deleteRow(user.id, asString(args.id));
-			return { deleted: true, id: asString(args.id) };
+			const id = asString(args.id);
+			const gate = requireDeleteConfirmation(args, 'projects_row_delete', `project row "${id}"`);
+			if (gate) return gate;
+			await deleteRow(user.id, id);
+			return { deleted: true, id };
 		}
 	},
 	{
@@ -1267,18 +1489,24 @@ export const MCP_TOOLS: McpToolDef[] = [
 	},
 	{
 		name: 'reminders_delete',
-		description: 'Delete a workspace reminder.',
+		description: 'Delete a workspace reminder. Requires `confirm: true` after obtaining explicit user approval.',
 		inputSchema: {
 			type: 'object',
-			properties: { id: { type: 'string' } },
+			properties: {
+				id: { type: 'string' },
+				confirm: { type: 'boolean', description: 'Set to true only after explicit user confirmation to delete.' }
+			},
 			required: ['id'],
 			additionalProperties: false
 		},
 		annotations: { destructiveHint: true },
 		write: true,
 		handler: async (args, user) => {
-			await deleteReminder(user.id, asString(args.id));
-			return { deleted: true, id: asString(args.id) };
+			const id = asString(args.id);
+			const gate = requireDeleteConfirmation(args, 'reminders_delete', `reminder "${id}"`);
+			if (gate) return gate;
+			await deleteReminder(user.id, id);
+			return { deleted: true, id };
 		}
 	},
 	{

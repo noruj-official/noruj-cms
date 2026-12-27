@@ -18,6 +18,11 @@ export type CustomNodeType =
 	| 'icon'
 	| 'embed'
 	| 'quote'
+	| 'accordion'
+	| 'stat'
+	| 'code_block'
+	| 'table'
+	| 'timeline_tree'
 	| 'brand'
 	| 'nav'
 	| 'theme_toggle'
@@ -37,27 +42,71 @@ export type CustomFontFamily = 'sans' | 'serif' | 'mono';
 export type CustomFontSize = 'xs' | 'sm' | 'base' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl' | 'display';
 export type CustomTextAlign = 'left' | 'center' | 'right';
 export type CustomButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost';
+export type CustomShadow = 'none' | 'sm' | 'md' | 'lg';
+export type CustomHoverEffect = 'none' | 'lift' | 'border' | 'glow';
+
+export interface CustomAccordionItem {
+	title: string;
+	body: string;
+}
+
+export interface CustomTimelineChild {
+	title: string;
+	period?: string;
+	location?: string;
+	description?: string;
+	bullets?: string[];
+}
+
+export interface CustomTimelineItem {
+	company: string;
+	role?: string;
+	period?: string;
+	location?: string;
+	badge?: string;
+	description?: string;
+	bullets?: string[];
+	children?: CustomTimelineChild[];
+}
 
 export interface CustomNodeStyle {
 	direction?: 'row' | 'col';
 	wrap?: boolean;
+	stackOnMobile?: boolean;
 	columns?: 1 | 2 | 3 | 4 | 5 | 6;
+	columnsTablet?: 1 | 2 | 3 | 4;
+	columnsMobile?: 1 | 2;
+	colSpan?: 1 | 2 | 3 | 4 | 5 | 6;
+	rowSpan?: 1 | 2 | 3 | 4;
 	gap?: CustomSpace;
 	padding?: CustomSpace;
 	paddingX?: CustomSpace;
 	paddingY?: CustomSpace;
+	paddingTop?: CustomSpace;
+	paddingBottom?: CustomSpace;
+	marginTop?: CustomSpace;
+	marginBottom?: CustomSpace;
 	align?: CustomAlign;
 	justify?: CustomJustify;
 	surface?: CustomSurface;
 	radius?: CustomRadius;
 	border?: boolean;
+	shadow?: CustomShadow;
+	opacity?: number;
+	hoverEffect?: CustomHoverEffect;
+	bgColor?: string;
+	bgGradient?: string;
+	textColor?: string;
+	borderColor?: string;
 	maxWidth?: CustomMaxWidth;
+	width?: 'auto' | 'full' | 'fit';
+	minHeight?: string;
 	textAlign?: CustomTextAlign;
 	fontSize?: CustomFontSize;
 	fontWeight?: 'normal' | 'medium' | 'semibold' | 'bold';
 	fontFamily?: CustomFontFamily;
 	color?: CustomColor;
-	aspect?: 'auto' | '16/9' | '4/3' | '1/1' | '3/4';
+	aspect?: 'auto' | '16/9' | '4/3' | '1/1' | '3/4' | '21/9' | '9/16';
 	fit?: 'cover' | 'contain';
 	fullWidth?: boolean;
 	grow?: boolean;
@@ -79,6 +128,16 @@ export interface CustomNodeProps {
 	attribution?: string;
 	items?: string[];
 	ordered?: boolean;
+	// Accordion / Stat / Code / Table
+	accordionItems?: CustomAccordionItem[];
+	value?: string;
+	label?: string;
+	detail?: string;
+	code?: string;
+	language?: string;
+	headers?: string[];
+	rows?: string[][];
+	timelineItems?: CustomTimelineItem[];
 	// Links / Buttons / Images / Embeds
 	href?: string;
 	target?: '_self' | '_blank';
@@ -191,6 +250,11 @@ export const CUSTOM_NODE_TYPES: readonly CustomNodeType[] = [
 	'icon',
 	'embed',
 	'quote',
+	'accordion',
+	'stat',
+	'code_block',
+	'table',
+	'timeline_tree',
 	'brand',
 	'nav',
 	'theme_toggle',
@@ -201,8 +265,8 @@ export const CUSTOM_NODE_TYPES: readonly CustomNodeType[] = [
 ] as const;
 
 export const CUSTOM_CHROME_SLUGS = new Set(['_header', '_footer', '_videos', '_blog']);
-export const CUSTOM_MAX_DEPTH = 6;
-export const CUSTOM_MAX_NODES = 120;
+export const CUSTOM_MAX_DEPTH = 8;
+export const CUSTOM_MAX_NODES = 250;
 
 const VALID_NODE_TYPES = new Set<string>(CUSTOM_NODE_TYPES);
 const VALID_SPACES = new Set<CustomSpace>(['none', 'xs', 'sm', 'md', 'lg', 'xl']);
@@ -216,8 +280,36 @@ const VALID_FONT_FAMILIES = new Set<CustomFontFamily>(['sans', 'serif', 'mono'])
 const VALID_FONT_SIZES = new Set<CustomFontSize>(['xs', 'sm', 'base', 'lg', 'xl', '2xl', '3xl', '4xl', 'display']);
 const VALID_TEXT_ALIGNS = new Set<CustomTextAlign>(['left', 'center', 'right']);
 const VALID_BTN_VARIANTS = new Set<CustomButtonVariant>(['primary', 'secondary', 'outline', 'ghost']);
+const VALID_SHADOWS = new Set<CustomShadow>(['none', 'sm', 'md', 'lg']);
+const VALID_HOVER_EFFECTS = new Set<CustomHoverEffect>(['none', 'lift', 'border', 'glow']);
+const VALID_ASPECTS = new Set(['auto', '16/9', '4/3', '1/1', '3/4', '21/9', '9/16'] as const);
 const VALID_TAGS = new Set(['div', 'section', 'header', 'footer', 'article', 'aside', 'nav'] as const);
 const YOUTUBE_ID_RE = /^[a-zA-Z0-9_-]{11}$/;
+const SAFE_COLOR_RE =
+	/^(?:#[0-9a-fA-F]{3,8}|(?:rgba?|hsla?)\(\s*[\d.\s,%/-]+\)|var\(--[a-zA-Z0-9-]+\)|transparent|currentColor)$/i;
+const SAFE_GRADIENT_RE = /^(?:linear|radial|conic)-gradient\(\s*[a-zA-Z0-9\s,#().%/-]+\)$/i;
+const SAFE_LENGTH_RE = /^\d+(?:\.\d+)?(?:px|rem|em|vh|svh|dvh|%|vw)$/i;
+
+const KNOWN_STYLE_KEYS = new Set([
+	'direction', 'wrap', 'stackOnMobile', 'columns', 'columnsTablet', 'columnsMobile',
+	'colSpan', 'rowSpan', 'gap', 'padding', 'paddingX', 'paddingY', 'paddingTop',
+	'paddingBottom', 'marginTop', 'marginBottom', 'align', 'justify', 'surface',
+	'radius', 'border', 'shadow', 'opacity', 'hoverEffect', 'bgColor', 'bgGradient',
+	'textColor', 'borderColor', 'maxWidth', 'width', 'minHeight', 'textAlign',
+	'fontSize', 'fontWeight', 'fontFamily', 'color', 'aspect', 'fit', 'fullWidth',
+	'grow', 'sticky', 'hideOnMobile', 'hideOnDesktop'
+]);
+
+const KNOWN_PROP_KEYS = new Set([
+	'text', 'level', 'eyebrow', 'attribution', 'items', 'ordered',
+	'accordionItems', 'value', 'label', 'detail', 'code', 'language', 'headers', 'rows', 'timelineItems',
+	'href', 'target', 'variant', 'icon', 'iconSize', 'src', 'alt', 'caption',
+	'youtubeId', 'youtubeUrl', 'title', 'showName', 'showLogo', 'links',
+	'orientation', 'useSiteNav', 'showLabels', 'source', 'sort', 'limit',
+	'columns', 'layout', 'route', 'category', 'featuredOnly', 'showStats',
+	'showSearch', 'showSummary', 'showDate', 'showCategory', 'emptyText',
+	'id', 'ariaLabel', 'tag'
+]);
 
 function safeStr(raw: unknown, max: number): string {
 	if (typeof raw !== 'string') return '';
@@ -272,14 +364,56 @@ function extractYoutubeId(raw: unknown): string {
 	return '';
 }
 
-function sanitizeStyle(raw: unknown): CustomNodeStyle | undefined {
+function safeColor(raw: unknown): string | undefined {
+	if (typeof raw !== 'string') return undefined;
+	const v = raw.trim();
+	if (!v || v.length > 80) return undefined;
+	if (/[;{}<>\\]|url\(|expression\(/i.test(v)) return undefined;
+	return SAFE_COLOR_RE.test(v) ? v : undefined;
+}
+
+function safeGradient(raw: unknown): string | undefined {
+	if (typeof raw !== 'string') return undefined;
+	const v = raw.trim();
+	if (!v || v.length > 240) return undefined;
+	if (/[;{}<>\\]|url\(|expression\(/i.test(v)) return undefined;
+	return SAFE_GRADIENT_RE.test(v) ? v : undefined;
+}
+
+function safeLength(raw: unknown): string | undefined {
+	if (typeof raw !== 'string') return undefined;
+	const v = raw.trim();
+	return SAFE_LENGTH_RE.test(v) ? v : undefined;
+}
+
+function sanitizeStyle(raw: unknown, warnings?: string[], nodeLabel?: string): CustomNodeStyle | undefined {
 	if (!raw || typeof raw !== 'object') return undefined;
 	const s = raw as Record<string, unknown>;
 	const out: CustomNodeStyle = {};
+	if (warnings) {
+		for (const key of Object.keys(s)) {
+			if (!KNOWN_STYLE_KEYS.has(key)) {
+				warnings.push(`Node "${nodeLabel ?? 'node'}": unknown style key "${key}" was stripped.`);
+			}
+		}
+	}
 	if (s.direction === 'row' || s.direction === 'col') out.direction = s.direction;
 	if (typeof s.wrap === 'boolean') out.wrap = s.wrap;
+	if (typeof s.stackOnMobile === 'boolean') out.stackOnMobile = s.stackOnMobile;
 	if (typeof s.columns === 'number' && Number.isInteger(s.columns) && s.columns >= 1 && s.columns <= 6) {
 		out.columns = s.columns as 1 | 2 | 3 | 4 | 5 | 6;
+	}
+	if (typeof s.columnsTablet === 'number' && Number.isInteger(s.columnsTablet) && s.columnsTablet >= 1 && s.columnsTablet <= 4) {
+		out.columnsTablet = s.columnsTablet as 1 | 2 | 3 | 4;
+	}
+	if (typeof s.columnsMobile === 'number' && Number.isInteger(s.columnsMobile) && s.columnsMobile >= 1 && s.columnsMobile <= 2) {
+		out.columnsMobile = s.columnsMobile as 1 | 2;
+	}
+	if (typeof s.colSpan === 'number' && Number.isInteger(s.colSpan) && s.colSpan >= 1 && s.colSpan <= 6) {
+		out.colSpan = s.colSpan as 1 | 2 | 3 | 4 | 5 | 6;
+	}
+	if (typeof s.rowSpan === 'number' && Number.isInteger(s.rowSpan) && s.rowSpan >= 1 && s.rowSpan <= 4) {
+		out.rowSpan = s.rowSpan as 1 | 2 | 3 | 4;
 	}
 	const gap = safeEnum(s.gap, VALID_SPACES);
 	if (gap) out.gap = gap;
@@ -289,6 +423,14 @@ function sanitizeStyle(raw: unknown): CustomNodeStyle | undefined {
 	if (paddingX) out.paddingX = paddingX;
 	const paddingY = safeEnum(s.paddingY, VALID_SPACES);
 	if (paddingY) out.paddingY = paddingY;
+	const paddingTop = safeEnum(s.paddingTop, VALID_SPACES);
+	if (paddingTop) out.paddingTop = paddingTop;
+	const paddingBottom = safeEnum(s.paddingBottom, VALID_SPACES);
+	if (paddingBottom) out.paddingBottom = paddingBottom;
+	const marginTop = safeEnum(s.marginTop, VALID_SPACES);
+	if (marginTop) out.marginTop = marginTop;
+	const marginBottom = safeEnum(s.marginBottom, VALID_SPACES);
+	if (marginBottom) out.marginBottom = marginBottom;
 	const align = safeEnum(s.align, VALID_ALIGNS);
 	if (align) out.align = align;
 	const justify = safeEnum(s.justify, VALID_JUSTIFY);
@@ -298,8 +440,41 @@ function sanitizeStyle(raw: unknown): CustomNodeStyle | undefined {
 	const radius = safeEnum(s.radius, VALID_RADII);
 	if (radius) out.radius = radius;
 	if (typeof s.border === 'boolean') out.border = s.border;
+	const shadow = safeEnum(s.shadow, VALID_SHADOWS);
+	if (shadow) out.shadow = shadow;
+	if (typeof s.opacity === 'number' && Number.isFinite(s.opacity)) {
+		out.opacity = Math.min(100, Math.max(0, Math.round(s.opacity)));
+	}
+	const hoverEffect = safeEnum(s.hoverEffect, VALID_HOVER_EFFECTS);
+	if (hoverEffect) out.hoverEffect = hoverEffect;
+	if (s.bgColor !== undefined) {
+		const c = safeColor(s.bgColor);
+		if (c) out.bgColor = c;
+		else warnings?.push(`Node "${nodeLabel ?? 'node'}": invalid bgColor "${String(s.bgColor)}" was stripped.`);
+	}
+	if (s.bgGradient !== undefined) {
+		const g = safeGradient(s.bgGradient);
+		if (g) out.bgGradient = g;
+		else warnings?.push(`Node "${nodeLabel ?? 'node'}": invalid bgGradient was stripped.`);
+	}
+	if (s.textColor !== undefined) {
+		const c = safeColor(s.textColor);
+		if (c) out.textColor = c;
+		else warnings?.push(`Node "${nodeLabel ?? 'node'}": invalid textColor "${String(s.textColor)}" was stripped.`);
+	}
+	if (s.borderColor !== undefined) {
+		const c = safeColor(s.borderColor);
+		if (c) out.borderColor = c;
+		else warnings?.push(`Node "${nodeLabel ?? 'node'}": invalid borderColor "${String(s.borderColor)}" was stripped.`);
+	}
 	const maxWidth = safeEnum(s.maxWidth, VALID_MAX_WIDTHS);
 	if (maxWidth) out.maxWidth = maxWidth;
+	if (s.width === 'auto' || s.width === 'full' || s.width === 'fit') out.width = s.width;
+	if (s.minHeight !== undefined) {
+		const len = safeLength(s.minHeight);
+		if (len) out.minHeight = len;
+		else warnings?.push(`Node "${nodeLabel ?? 'node'}": invalid minHeight "${String(s.minHeight)}" was stripped.`);
+	}
 	const textAlign = safeEnum(s.textAlign, VALID_TEXT_ALIGNS);
 	if (textAlign) out.textAlign = textAlign;
 	const fontSize = safeEnum(s.fontSize, VALID_FONT_SIZES);
@@ -311,9 +486,8 @@ function sanitizeStyle(raw: unknown): CustomNodeStyle | undefined {
 	if (fontFamily) out.fontFamily = fontFamily;
 	const color = safeEnum(s.color, VALID_COLORS);
 	if (color) out.color = color;
-	if (s.aspect === 'auto' || s.aspect === '16/9' || s.aspect === '4/3' || s.aspect === '1/1' || s.aspect === '3/4') {
-		out.aspect = s.aspect;
-	}
+	const aspect = safeEnum(s.aspect, VALID_ASPECTS);
+	if (aspect) out.aspect = aspect;
 	if (s.fit === 'cover' || s.fit === 'contain') out.fit = s.fit;
 	if (typeof s.fullWidth === 'boolean') out.fullWidth = s.fullWidth;
 	if (typeof s.grow === 'boolean') out.grow = s.grow;
@@ -323,10 +497,22 @@ function sanitizeStyle(raw: unknown): CustomNodeStyle | undefined {
 	return Object.keys(out).length > 0 ? out : undefined;
 }
 
-function sanitizeProps(raw: unknown): CustomNodeProps | undefined {
+function sanitizeProps(
+	raw: unknown,
+	nodeType: CustomNodeType,
+	warnings?: string[],
+	nodeLabel?: string
+): CustomNodeProps | undefined {
 	if (!raw || typeof raw !== 'object') return undefined;
 	const p = raw as Record<string, unknown>;
 	const out: CustomNodeProps = {};
+	if (warnings) {
+		for (const key of Object.keys(p)) {
+			if (!KNOWN_PROP_KEYS.has(key)) {
+				warnings.push(`Node "${nodeLabel ?? nodeType}": unknown prop "${key}" was stripped.`);
+			}
+		}
+	}
 	if (typeof p.text === 'string') out.text = safeStr(p.text, 4000);
 	if (p.level === 1 || p.level === 2 || p.level === 3 || p.level === 4) out.level = p.level;
 	if (typeof p.eyebrow === 'string') out.eyebrow = safeStr(p.eyebrow, 120);
@@ -335,7 +521,75 @@ function sanitizeProps(raw: unknown): CustomNodeProps | undefined {
 		out.items = p.items.slice(0, 30).map((it) => safeStr(it, 400)).filter(Boolean);
 	}
 	if (typeof p.ordered === 'boolean') out.ordered = p.ordered;
-	if (typeof p.href === 'string') out.href = safeUrl(p.href, true);
+	if (Array.isArray(p.accordionItems)) {
+		out.accordionItems = p.accordionItems
+			.slice(0, 24)
+			.filter((it): it is Record<string, unknown> => Boolean(it && typeof it === 'object'))
+			.map((it) => ({
+				title: safeStr(it.title, 200).trim(),
+				body: safeStr(it.body, 2000).trim()
+			}))
+			.filter((it) => it.title);
+	}
+	if (typeof p.value === 'string') out.value = safeStr(p.value, 64);
+	if (typeof p.label === 'string') out.label = safeStr(p.label, 120);
+	if (typeof p.detail === 'string') out.detail = safeStr(p.detail, 240);
+	if (typeof p.code === 'string') out.code = safeStr(p.code, 12000);
+	if (typeof p.language === 'string') out.language = safeStr(p.language, 32).trim().toLowerCase();
+	if (Array.isArray(p.headers)) {
+		out.headers = p.headers.slice(0, 12).map((h) => safeStr(h, 120));
+	}
+	if (Array.isArray(p.rows)) {
+		out.rows = p.rows
+			.slice(0, 50)
+			.filter((r): r is unknown[] => Array.isArray(r))
+			.map((r) => r.slice(0, 12).map((cell) => safeStr(cell, 400)));
+	}
+	if (Array.isArray(p.timelineItems)) {
+		out.timelineItems = p.timelineItems
+			.slice(0, 30)
+			.filter((it): it is Record<string, unknown> => Boolean(it && typeof it === 'object'))
+			.map((it) => {
+				const item: CustomTimelineItem = {
+					company: safeStr(it.company, 160).trim()
+				};
+				if (typeof it.role === 'string' && it.role.trim()) item.role = safeStr(it.role, 160).trim();
+				if (typeof it.period === 'string' && it.period.trim()) item.period = safeStr(it.period, 80).trim();
+				if (typeof it.location === 'string' && it.location.trim()) item.location = safeStr(it.location, 120).trim();
+				if (typeof it.badge === 'string' && it.badge.trim()) item.badge = safeStr(it.badge, 48).trim();
+				if (typeof it.description === 'string' && it.description.trim()) item.description = safeStr(it.description, 1000).trim();
+				if (Array.isArray(it.bullets)) {
+					item.bullets = it.bullets.slice(0, 12).map((b) => safeStr(b, 400).trim()).filter(Boolean);
+				}
+				if (Array.isArray(it.children)) {
+					item.children = it.children
+						.slice(0, 15)
+						.filter((ch): ch is Record<string, unknown> => Boolean(ch && typeof ch === 'object'))
+						.map((ch) => {
+							const child: CustomTimelineChild = {
+								title: safeStr(ch.title, 160).trim()
+							};
+							if (typeof ch.period === 'string' && ch.period.trim()) child.period = safeStr(ch.period, 80).trim();
+							if (typeof ch.location === 'string' && ch.location.trim()) child.location = safeStr(ch.location, 120).trim();
+							if (typeof ch.description === 'string' && ch.description.trim()) child.description = safeStr(ch.description, 800).trim();
+							if (Array.isArray(ch.bullets)) {
+								child.bullets = ch.bullets.slice(0, 10).map((b) => safeStr(b, 400).trim()).filter(Boolean);
+							}
+							return child;
+						})
+						.filter((ch) => ch.title);
+				}
+				return item;
+			})
+			.filter((it) => it.company);
+	}
+	if (typeof p.href === 'string') {
+		const cleanedHref = safeUrl(p.href, true);
+		if (!cleanedHref && p.href.trim()) {
+			warnings?.push(`Node "${nodeLabel ?? nodeType}": invalid href "${p.href.trim().slice(0, 60)}" was stripped (use /, #, https://, http://, or mailto:).`);
+		}
+		out.href = cleanedHref;
+	}
 	if (p.target === '_self' || p.target === '_blank') out.target = p.target;
 	const variant = safeEnum(p.variant, VALID_BTN_VARIANTS);
 	if (variant) out.variant = variant;
@@ -343,7 +597,13 @@ function sanitizeProps(raw: unknown): CustomNodeProps | undefined {
 	if (typeof p.iconSize === 'number' && Number.isFinite(p.iconSize)) {
 		out.iconSize = Math.min(64, Math.max(12, Math.round(p.iconSize)));
 	}
-	if (typeof p.src === 'string') out.src = safeUrl(p.src, false);
+	if (typeof p.src === 'string') {
+		const cleanedSrc = safeUrl(p.src, false);
+		if (!cleanedSrc && p.src.trim()) {
+			warnings?.push(`Node "${nodeLabel ?? nodeType}": invalid src "${p.src.trim().slice(0, 60)}" was stripped (use / or https://).`);
+		}
+		out.src = cleanedSrc;
+	}
 	if (typeof p.alt === 'string') out.alt = safeStr(p.alt, 240);
 	if (typeof p.caption === 'string') out.caption = safeStr(p.caption, 280);
 	if (typeof p.youtubeUrl === 'string') out.youtubeUrl = safeUrl(p.youtubeUrl, false);
@@ -356,10 +616,16 @@ function sanitizeProps(raw: unknown): CustomNodeProps | undefined {
 		out.links = p.links
 			.slice(0, 20)
 			.filter((it): it is Record<string, unknown> => Boolean(it && typeof it === 'object'))
-			.map((it) => ({
-				label: safeStr(it.label, 64).trim(),
-				href: safeUrl(it.href, true)
-			}))
+			.map((it) => {
+				const href = safeUrl(it.href, true);
+				if (!href && typeof it.href === 'string' && it.href.trim()) {
+					warnings?.push(`Node "${nodeLabel ?? nodeType}": invalid nav link href "${it.href.trim().slice(0, 60)}" was stripped.`);
+				}
+				return {
+					label: safeStr(it.label, 64).trim(),
+					href
+				};
+			})
 			.filter((it) => it.label && it.href);
 	}
 	if (p.orientation === 'row' || p.orientation === 'col') out.orientation = p.orientation;
@@ -392,6 +658,9 @@ function sanitizeProps(raw: unknown): CustomNodeProps | undefined {
 	if (typeof p.ariaLabel === 'string') out.ariaLabel = safeStr(p.ariaLabel, 120);
 	const tag = safeEnum(p.tag, VALID_TAGS);
 	if (tag) out.tag = tag;
+	if ((nodeType === 'button' || nodeType === 'link') && !out.href) {
+		warnings?.push(`Node "${nodeLabel ?? nodeType}": missing or invalid href on ${nodeType}.`);
+	}
 	return Object.keys(out).length > 0 ? out : undefined;
 }
 
@@ -434,13 +703,14 @@ export function validateCustomNodes(raw: unknown): CustomTreeValidationResult {
 			const type = obj.type as CustomNodeType;
 			if (type === 'videos_feed') usesVideos = true;
 			if (type === 'entries_feed') usesEntries = true;
+			const nodeId = safeStr(obj.id, 64).trim() || makeNodeId('node');
 			const node: CustomNode = {
-				id: safeStr(obj.id, 64).trim() || makeNodeId('node'),
+				id: nodeId,
 				type
 			};
-			const props = sanitizeProps(obj.props);
+			const props = sanitizeProps(obj.props, type, warnings, nodeId);
 			if (props) node.props = props;
-			const style = sanitizeStyle(obj.style);
+			const style = sanitizeStyle(obj.style, warnings, nodeId);
 			if (style) node.style = style;
 			if (Array.isArray(obj.children) && obj.children.length > 0) {
 				const kids = walk(obj.children, depth + 1);
@@ -703,30 +973,48 @@ export const CUSTOM_BLOCK_SPEC = {
 	},
 	nodeTypes: {
 		layout: ['section', 'stack', 'grid', 'card', 'divider', 'spacer'],
-		content: ['heading', 'text', 'eyebrow', 'badge', 'button', 'link', 'list', 'image', 'icon', 'embed', 'quote'],
+		content: ['heading', 'text', 'eyebrow', 'badge', 'button', 'link', 'list', 'image', 'icon', 'embed', 'quote', 'accordion', 'stat', 'code_block', 'table', 'timeline_tree'],
 		chrome: ['brand', 'nav', 'theme_toggle', 'search_link', 'social_links'],
 		liveData: ['videos_feed', 'entries_feed']
 	},
 	styleTokens: {
 		direction: ['row', 'col'],
 		wrap: 'boolean',
+		stackOnMobile: 'boolean (default true for rows)',
 		columns: '1..6',
+		columnsTablet: '1..4',
+		columnsMobile: '1..2',
+		colSpan: '1..6',
+		rowSpan: '1..4',
 		gap: ['none', 'xs', 'sm', 'md', 'lg', 'xl'],
 		padding: ['none', 'xs', 'sm', 'md', 'lg', 'xl'],
 		paddingX: ['none', 'xs', 'sm', 'md', 'lg', 'xl'],
 		paddingY: ['none', 'xs', 'sm', 'md', 'lg', 'xl'],
+		paddingTop: ['none', 'xs', 'sm', 'md', 'lg', 'xl'],
+		paddingBottom: ['none', 'xs', 'sm', 'md', 'lg', 'xl'],
+		marginTop: ['none', 'xs', 'sm', 'md', 'lg', 'xl'],
+		marginBottom: ['none', 'xs', 'sm', 'md', 'lg', 'xl'],
 		align: ['start', 'center', 'end', 'stretch'],
 		justify: ['start', 'center', 'end', 'between', 'around'],
 		surface: ['none', 'default', 'muted', 'elevated', 'accent', 'outline'],
 		radius: ['none', 'sm', 'md', 'lg', 'full'],
 		border: 'boolean',
+		shadow: ['none', 'sm', 'md', 'lg'],
+		opacity: '0..100',
+		hoverEffect: ['none', 'lift', 'border', 'glow'],
+		bgColor: 'hex / rgb / rgba / hsl / var(--token)',
+		bgGradient: 'linear-gradient(...) / radial-gradient(...)',
+		textColor: 'hex / rgb / rgba / hsl / var(--token)',
+		borderColor: 'hex / rgb / rgba / hsl / var(--token)',
 		maxWidth: ['none', 'sm', 'md', 'lg', 'xl', '2xl', 'full'],
+		width: ['auto', 'full', 'fit'],
+		minHeight: 'CSS length (px, rem, vh, svh, %)',
 		textAlign: ['left', 'center', 'right'],
 		fontSize: ['xs', 'sm', 'base', 'lg', 'xl', '2xl', '3xl', '4xl', 'display'],
 		fontWeight: ['normal', 'medium', 'semibold', 'bold'],
 		fontFamily: ['sans', 'serif', 'mono'],
 		color: ['default', 'muted', 'accent', 'inverse'],
-		aspect: ['auto', '16/9', '4/3', '1/1', '3/4'],
+		aspect: ['auto', '16/9', '4/3', '1/1', '3/4', '21/9', '9/16'],
 		fit: ['cover', 'contain'],
 		fullWidth: 'boolean',
 		grow: 'boolean',

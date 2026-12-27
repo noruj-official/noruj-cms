@@ -272,8 +272,8 @@
 				nodes.push({ kind: 'code', lang, text: codeLines.join('\n') });
 				continue;
 			}
-			if (trimmed.startsWith('### ')) {
-				nodes.push({ kind: 'h3', text: trimmed.slice(4) });
+			if (/^#{3,6}\s+/.test(trimmed)) {
+				nodes.push({ kind: 'h3', text: trimmed.replace(/^#{3,6}\s+/, '') });
 				i += 1;
 				continue;
 			}
@@ -1495,7 +1495,7 @@
 				</div>
 
 			{:else if block.type === 'custom'}
-				<div class="mx-auto w-full max-w-[var(--max-w,1200px)] px-5 sm:px-8">
+				<div class="mx-auto w-full max-w-[var(--max-w,1200px)]">
 					<CustomBlockRenderer nodes={block.nodes} {siteData} {previewMode} />
 				</div>
 			{/if}

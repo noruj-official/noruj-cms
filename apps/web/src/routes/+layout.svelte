@@ -203,7 +203,7 @@
 	{/if}
 
 	{#if hasCustomHeader && data.customHeader}
-		<header class="site-header">
+		<header class="site-header site-header-custom">
 			<PageBlocks blocks={data.customHeader.blocks} siteData={chromeSiteData} />
 		</header>
 	{:else}

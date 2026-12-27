@@ -156,7 +156,13 @@
 		type="profile"
 		schema={builderAboutSchema}
 	/>
-	<PageBlocks blocks={data.aboutPage.blocks} />
+	<PageBlocks
+		blocks={data.aboutPage.blocks}
+		siteData={{
+			brand: { name: SITE.name },
+			currentPath: '/about'
+		}}
+	/>
 {:else}
 <Seo
 	title="About {seoAuthor}"

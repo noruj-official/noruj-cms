@@ -19,6 +19,7 @@ import {
 	sanitizeBlockUrl,
 	sanitizePageBlocks,
 } from "../../../packages/ui/src/blocks.ts";
+import { validateCustomNodes } from "../../../packages/ui/src/custom-blocks.ts";
 
 test("parseEnv trims values and applies defaults", () => {
 	const env = parseEnv({
@@ -209,4 +210,74 @@ test("buildFaqJsonLd builds FAQPage schema for visible FAQ blocks only", () => {
 	assert.equal(ld["@type"], "FAQPage");
 	assert.equal(ld.mainEntity.length, 1);
 	assert.equal(ld.mainEntity[0]?.name, "How fast?");
+});
+
+test("validateCustomNodes supports new UI nodes, responsive style tokens, and reports stripped fields", () => {
+	const res = validateCustomNodes([
+		{
+			id: "sec1",
+			type: "section",
+			style: {
+				bgGradient: "linear-gradient(135deg, #111827, #1f2937)",
+				textColor: "#f9fafb",
+				shadow: "md",
+				columnsTablet: 2,
+				columnsMobile: 1,
+				opacity: 95,
+				minHeight: "240px",
+				hoverEffect: "lift",
+			},
+			children: [
+				{
+					id: "acc1",
+					type: "accordion",
+					props: {
+						accordionItems: [{ title: "How does it work?", body: "Via declarative AST." }],
+					},
+				},
+				{
+					id: "stat1",
+					type: "stat",
+					props: { value: "99.9%", label: "Uptime", detail: "Edge hosted" },
+				},
+				{
+					id: "code1",
+					type: "code_block",
+					props: { title: "Config", language: "json", code: '{"ok":true}' },
+				},
+				{
+					id: "tbl1",
+					type: "table",
+					props: { headers: ["Plan", "Price"], rows: [["Free", "$0"]] },
+				},
+			],
+		},
+	]);
+	assert.equal(res.warnings.length, 0);
+	assert.equal(res.nodeCount, 5);
+	assert.equal(res.maxDepth, 2);
+	assert.equal(res.nodes[0]?.style?.bgGradient, "linear-gradient(135deg, #111827, #1f2937)");
+	assert.equal(res.nodes[0]?.style?.columnsTablet, 2);
+	assert.equal(res.nodes[0]?.style?.columnsMobile, 1);
+	assert.equal(res.nodes[0]?.style?.hoverEffect, "lift");
+	assert.equal(res.nodes[0]?.children?.length, 4);
+
+	const bad = validateCustomNodes([
+		{
+			id: "bad1",
+			type: "link",
+			props: { text: "Oops", href: "javascript:alert(1)", html: "<script>x</script>" },
+			style: { bgColor: "url(https://evil.test/x)", unknownStyle: "123" },
+		},
+		{
+			id: "bad2",
+			type: "raw_html",
+		},
+	]);
+	assert.ok(bad.warnings.some((w) => w.includes("invalid href")));
+	assert.ok(bad.warnings.some((w) => w.includes("missing or invalid href")));
+	assert.ok(bad.warnings.some((w) => w.includes('unknown prop "html"')));
+	assert.ok(bad.warnings.some((w) => w.includes("invalid bgColor")));
+	assert.ok(bad.warnings.some((w) => w.includes('unknown style key "unknownStyle"')));
+	assert.ok(bad.warnings.some((w) => w.includes('Unknown node type "raw_html"')));
 });

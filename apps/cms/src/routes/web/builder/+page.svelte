@@ -211,6 +211,7 @@
 		const borderStrong = previewDark ? 'rgba(255, 255, 255, 0.2)' : 'rgba(0, 0, 0, 0.18)';
 		const accent = previewDark ? activeAccentObj.dark : activeAccentObj.light;
 		const accentSoft = previewDark ? activeAccentObj.softDark : activeAccentObj.softLight;
+		const accentInk = previewDark ? '#111112' : '#ffffff';
 		const radius = activeTplObj.preview.radius;
 		return [
 			`--bg:${bg}`,
@@ -223,9 +224,41 @@
 			`--accent:${accent}`,
 			`--accent-bright:${previewDark ? activeAccentObj.dark : activeAccentObj.bright}`,
 			`--accent-soft:${accentSoft}`,
+			`--accent-ink:${accentInk}`,
 			`--radius:${radius}`,
 			`--max-w:1200px`
 		].join(';');
+	});
+
+	const previewSiteData = $derived.by(() => {
+		const navLinks = pages
+			.filter((p) => p.showInNav && !p.slug.startsWith('_'))
+			.map((p) => ({
+				label: p.title,
+				href: p.slug === 'home' ? '/' : `/${p.slug}`
+			}));
+		const social = content?.social;
+		const socialItems = [
+			social?.github ? { label: 'GitHub', href: social.github, external: true } : null,
+			social?.youtube ? { label: 'YouTube', href: social.youtube, external: true } : null,
+			social?.linkedin ? { label: 'LinkedIn', href: social.linkedin, external: true } : null,
+			social?.x ? { label: 'X', href: social.x, external: true } : null,
+			social?.email ? { label: 'Email', href: `mailto:${social.email}`, external: false } : null
+		].filter((it): it is { label: string; href: string; external: boolean } => Boolean(it));
+		return {
+			brand: {
+				name: content?.brand?.name || data.siteHost,
+				logoUrl: content?.brand?.logoUrl || undefined,
+				logoDarkUrl: content?.brand?.logoDarkUrl || undefined,
+				logoAlt: content?.brand?.logoAlt || undefined,
+				logoMode: content?.brand?.logoMode || 'monogram',
+				logoVariant: content?.brand?.logoVariant || 'n',
+				logoTone: content?.brand?.logoTone || 'accent'
+			},
+			navLinks: navLinks.length > 0 ? navLinks : [{ label: 'Home', href: '/' }, { label: 'About', href: '/about' }],
+			socialItems,
+			currentPath: activePage ? (activePage.slug === 'home' ? '/' : `/${activePage.slug}`) : '/'
+		};
 	});
 
 	const viewportWidthClass = $derived(
@@ -1221,6 +1254,7 @@
 							siteName={content?.brand?.name || data.siteHost}
 							{pages}
 							activeSlug={activePage.slug}
+							siteData={previewSiteData}
 							announcement={content?.header?.announcementEnabled
 								? content?.header?.announcementText || ''
 								: ''}
@@ -1228,6 +1262,7 @@
 							<div class="p-4 sm:p-6">
 								<PageBlocks
 									blocks={currentBlocks}
+									siteData={previewSiteData}
 									previewMode
 									{selectedBlockId}
 									{activeDrag}
@@ -1254,6 +1289,7 @@
 						<div class="p-4 sm:p-6">
 							<PageBlocks
 								blocks={currentBlocks}
+								siteData={previewSiteData}
 								previewMode
 								{selectedBlockId}
 								{activeDrag}

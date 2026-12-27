@@ -45,6 +45,7 @@
 	--accent: #ac3b05;
 	--accent-bright: #ea580c;
 	--accent-soft: #ffeadc;
+	--accent-ink: #ffffff;
 	--dot-color: rgba(22, 22, 21, 0.065);
 	--ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -62,6 +63,7 @@
 		--accent: #ff9156;
 		--accent-bright: #ff9156;
 		--accent-soft: #332018;
+		--accent-ink: #111112;
 		--dot-color: rgba(255, 255, 255, 0.055);
 	}
 }
@@ -79,6 +81,7 @@
 	--accent: #ff9156;
 	--accent-bright: #ff9156;
 	--accent-soft: #332018;
+	--accent-ink: #111112;
 	--dot-color: rgba(255, 255, 255, 0.055);
 }
 
