@@ -42,17 +42,29 @@ export const handle: Handle = async ({ event, resolve }) => {
 	const auth = createAuth();
 	const { pathname } = event.url;
 	const isAuthApi = pathname.startsWith('/api/auth/');
+	const isMcpProtocol =
+		pathname === '/mcp' ||
+		pathname.startsWith('/api/mcp/oauth/') ||
+		pathname === '/.well-known/oauth-protected-resource' ||
+		pathname === '/.well-known/oauth-protected-resource/mcp' ||
+		pathname === '/.well-known/oauth-authorization-server' ||
+		pathname === '/.well-known/openid-configuration';
 	const isStatelessPublic =
+		isMcpProtocol ||
 		pathname.startsWith('/api/public/') ||
 		pathname === '/manifest.webmanifest' ||
 		pathname === '/sw.js' ||
 		pathname === '/favicon.svg';
 	const isPublic = isAuthApi || isStatelessPublic || pathname.startsWith('/s/');
-	const isPrivateApi = pathname.startsWith('/api/') && !pathname.startsWith('/api/public/') && !isAuthApi;
+	const isPrivateApi =
+		pathname.startsWith('/api/') &&
+		!pathname.startsWith('/api/public/') &&
+		!pathname.startsWith('/api/mcp/oauth/') &&
+		!isAuthApi;
 
 	// CSRF defence in depth for cookie-authenticated mutations: a browser always sends Origin on cross-origin
-	// writes. (Cookies are also SameSite=Lax.)
-	if (!SAFE_METHODS.has(event.request.method)) {
+	// writes. (Cookies are also SameSite=Lax.) Exempt stateless OAuth/MCP Bearer-token endpoints.
+	if (!SAFE_METHODS.has(event.request.method) && !isMcpProtocol) {
 		const origin = event.request.headers.get('origin');
 		const secFetchSite = event.request.headers.get('sec-fetch-site');
 		if (
@@ -81,7 +93,14 @@ export const handle: Handle = async ({ event, resolve }) => {
 				defaultPrivateNoStore: isPrivateApi
 			});
 		}
-		if (pathname !== '/login') redirect(303, '/login');
+		if (pathname !== '/login') {
+			const next = `${pathname}${event.url.search}`;
+			const loginUrl =
+				pathname === '/mcp/authorize'
+					? `/login?next=${encodeURIComponent(next)}`
+					: '/login';
+			redirect(303, loginUrl);
+		}
 	}
 	if (event.locals.user && pathname === '/login') redirect(303, '/');
 

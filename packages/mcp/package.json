@@ -1,0 +1,15 @@
+{
+	"name": "@noruj-cms/mcp",
+	"version": "1.0.0",
+	"private": true,
+	"description": "Internal unified MCP server package for Noruj CMS (OAuth 2.1, JSON-RPC 2.0 protocol, resources, prompts, and tools).",
+	"license": "MIT",
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts",
+		"./protocol": "./src/protocol.ts",
+		"./oauth": "./src/oauth.ts",
+		"./context": "./src/context.ts",
+		"./tools": "./src/tools.ts"
+	}
+}

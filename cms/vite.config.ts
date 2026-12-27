@@ -5,6 +5,8 @@ import adapter from '@sveltejs/adapter-cloudflare';
 import { sveltekit } from '@sveltejs/kit/vite';
 
 const uiDir = fileURLToPath(new URL('../packages/ui/src', import.meta.url));
+const mcpDir = fileURLToPath(new URL('../packages/mcp/src', import.meta.url));
+const libDir = fileURLToPath(new URL('./src/lib', import.meta.url));
 const bitsUiEntry = fileURLToPath(new URL('./node_modules/bits-ui/dist/index.js', import.meta.url));
 const lucideEntry = fileURLToPath(new URL('./node_modules/@lucide/svelte/dist/lucide-svelte.js', import.meta.url));
 
@@ -34,6 +36,8 @@ export default defineConfig(({ command }) => ({
 	resolve: {
 		alias: [
 			{ find: '#ui', replacement: uiDir },
+			{ find: '#mcp', replacement: mcpDir },
+			{ find: '#lib', replacement: libDir },
 			{ find: /^bits-ui$/, replacement: bitsUiEntry },
 			{ find: /^@lucide\/svelte$/, replacement: lucideEntry }
 		],
@@ -41,7 +45,7 @@ export default defineConfig(({ command }) => ({
 	},
 	server: {
 		fs: {
-			allow: [uiDir]
+			allow: [uiDir, mcpDir]
 		}
 	},
 	plugins: [
@@ -64,7 +68,7 @@ export default defineConfig(({ command }) => ({
 				test: {
 					name: 'server',
 					environment: 'node',
-					include: ['src/**/*.{test,spec}.{js,ts}'],
+					include: ['src/**/*.{test,spec}.{js,ts}', '../packages/mcp/src/**/*.{test,spec}.{js,ts}'],
 					exclude: ['src/**/*.svelte.{test,spec}.{js,ts}']
 				}
 			}

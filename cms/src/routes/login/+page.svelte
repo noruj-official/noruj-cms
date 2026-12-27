@@ -17,19 +17,30 @@
 	const dev = $derived(data.dev);
 	const errorText = $derived(data.error ? 'That Google account is not allowed to use this workspace.' : null);
 
+	function safeNextUrl(): string {
+		if (typeof window === 'undefined') return '/';
+		const next = new URLSearchParams(window.location.search).get('next') ?? '';
+		return next.startsWith('/') && !next.startsWith('//') ? next : '/';
+	}
+
 	async function google() {
 		busy = true;
-		await authClient.signIn.social({ provider: 'google', callbackURL: '/', errorCallbackURL: '/login?error=denied' });
+		await authClient.signIn.social({
+			provider: 'google',
+			callbackURL: safeNextUrl(),
+			errorCallbackURL: '/login?error=denied'
+		});
 		busy = false;
 	}
 
 	async function devSignIn(address: string, pass: string) {
 		busy = true;
 		message = null;
+		const next = safeNextUrl();
 		const signedIn = await authClient.signIn.email({ email: address, password: pass });
-		if (!signedIn.error) return void (window.location.href = '/');
+		if (!signedIn.error) return void (window.location.href = next);
 		const signedUp = await authClient.signUp.email({ email: address, password: pass, name: address.split('@')[0] ?? 'dev' });
-		if (!signedUp.error) return void (window.location.href = '/');
+		if (!signedUp.error) return void (window.location.href = next);
 		busy = false;
 		message = /already exists/i.test(signedUp.error.message ?? '')
 			? 'That account already exists with a different password. Use the local password shown above.'

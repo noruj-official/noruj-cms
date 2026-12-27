@@ -9,6 +9,7 @@ This is the single source of truth for **every AI coding agent and LLM** working
 | **CMS / Workspace** | `cms/` | Owner-only workspace, Notion-like docs, Jira-lite issues/boards/calendar, AI/RAG, and Lab Publisher | `5173` |
 | **Public Site** | `web/` | Zero-database public website reading published content over HTTP (`FLOW_API_URL`) | `5174` |
 | **Shared UI** | `packages/ui/` | Internal shared Tailwind v4 tokens, 6 templates, 6 accent themes, motion helpers, Bits UI v2 primitives (bundled by `create-noruj-cms`) | — |
+| **MCP Server** | `packages/mcp/` | Internal unified MCP server (`#mcp`): OAuth 2.1 + PKCE, JSON-RPC 2.0 protocol, resources, prompts, and CMS tools | — |
 | **CLI Scaffolder** | `packages/create-noruj-cms/` | Single published npm package (`npx create-noruj-cms`) that scaffolds custom-branded Noruj CMS repos | — |
 
 - **Backend:** Single Cloudflare D1 database (canonical schema & SQL migrations live in `cms/migrations/`), optional R2 media storage (`FILES`), Workers AI, and Better Auth (`camelCase` auth columns).

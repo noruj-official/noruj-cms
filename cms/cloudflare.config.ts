@@ -52,6 +52,7 @@ const hasR2Bucket = Boolean(PROD_R2_BUCKET && !PROD_R2_BUCKET.startsWith('REPLAC
 const hasOpenRouterKey = Boolean(
 	process.env.OPENROUTER_API_KEY && !process.env.OPENROUTER_API_KEY.startsWith('REPLACE_')
 );
+const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || '').trim();
 
 const worker = {
 	name: WORKER_NAME,
@@ -79,6 +80,7 @@ export default defineConfig((ctx) => {
 					GOOGLE_CLIENT_ID: bindings.secret(),
 					GOOGLE_CLIENT_SECRET: bindings.secret(),
 					ALLOWED_EMAILS: bindings.secret(),
+					...(ADMIN_EMAIL ? { ADMIN_EMAIL: bindings.text(ADMIN_EMAIL) } : {}),
 					// Optional AI (Settings → AI):
 					...(hasOpenRouterKey ? { OPENROUTER_API_KEY: bindings.secret() } : {}),
 					AI: bindings.ai()

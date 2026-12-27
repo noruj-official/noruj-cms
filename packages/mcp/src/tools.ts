@@ -1,0 +1,1283 @@
+import { env } from 'cloudflare:workers';
+import {
+	BLOCK_PRESETS,
+	sanitizePageBlocks
+} from '#ui/blocks.js';
+import { categoryInputSchema, labPublishInputSchema, siteRouteInputSchema } from '#lib/lab.js';
+import { createPageSchema, createRowSchema, movePageSchema, updatePageSchema, updateRowSchema } from '#lib/schemas.js';
+import {
+	deleteContactMessage,
+	deleteLabCategory,
+	deleteLabEntry,
+	deleteSiteRoute,
+	listContactMessages,
+	listLabCategories,
+	listLabEntries,
+	listSiteRoutes,
+	publishLabEntry,
+	setLabEntryStatus,
+	upsertLabCategory,
+	upsertSiteRoute
+} from '#lib/server/lab.js';
+import { signPreviewToken } from '#lib/server/preview-token.js';
+import {
+	createSprint,
+	enableProjectKey,
+	linkDocAndIssue,
+	listLinkedDocsForProject,
+	listLinkedIssuesForDoc,
+	listSprints,
+	setSprintStatus,
+	unlinkDocAndIssue
+} from '#lib/server/projects.js';
+import { createReminder, deleteReminder, listReminders, updateReminder } from '#lib/server/reminders.js';
+import { createRow, deleteRow, getRow, listRows, updateRow } from '#lib/server/rows.js';
+import { searchWorkspace } from '#lib/server/search.js';
+import { enableShareForPage, getShareForPage, revokeShareForPage } from '#lib/server/sharing.js';
+import { getSiteContent, saveSiteContent } from '#lib/server/site-content.js';
+import {
+	createSitePage,
+	createSitePageSchema,
+	deleteSitePage,
+	getSitePageById,
+	listSitePages,
+	updateSitePage,
+	updateSitePageSchema
+} from '#lib/server/site-pages.js';
+import {
+	createSiteRedirect,
+	deleteSiteRedirect,
+	listSiteRedirects,
+	redirectCreateSchema,
+	redirectUpdateSchema,
+	updateSiteRedirect
+} from '#lib/server/site-redirects.js';
+import {
+	getTaxonomyLabels,
+	getYouTubeSettings,
+	saveTaxonomyLabels,
+	saveYouTubeSettings
+} from '#lib/server/site-settings.js';
+import { getSiteTheme, saveSiteTheme, siteThemeSchema } from '#lib/server/site-theme.js';
+import { listUserTemplates, useTemplate } from '#lib/server/templates.js';
+import { listTrashDetailed, restoreAll } from '#lib/server/trash.js';
+import { createManualVersion, listVersions, restoreVersion } from '#lib/server/versions.js';
+import {
+	createPage,
+	duplicatePage,
+	getPage,
+	listPages,
+	movePage,
+	restorePage,
+	trashPage,
+	updatePage
+} from '#lib/server/workspace.js';
+import { scopeAllowsWrite, type McpUser } from './oauth.js';
+
+export interface McpToolAnnotations {
+	readOnlyHint?: boolean;
+	destructiveHint?: boolean;
+	idempotentHint?: boolean;
+	openWorldHint?: boolean;
+}
+
+export interface McpToolDef {
+	name: string;
+	description: string;
+	inputSchema: Record<string, unknown>;
+	annotations?: McpToolAnnotations;
+	write?: boolean;
+	handler: (args: Record<string, unknown>, user: McpUser) => Promise<unknown>;
+}
+
+const asString = (v: unknown): string => (typeof v === 'string' ? v : '');
+const asOptString = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
+const asBool = (v: unknown): boolean | undefined => (typeof v === 'boolean' ? v : undefined);
+const asNumber = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
+
+function deepMerge(target: Record<string, unknown>, patch: Record<string, unknown>): Record<string, unknown> {
+	const out: Record<string, unknown> = { ...target };
+	for (const [key, val] of Object.entries(patch)) {
+		if (
+			val !== null &&
+			typeof val === 'object' &&
+			!Array.isArray(val) &&
+			out[key] !== null &&
+			typeof out[key] === 'object' &&
+			!Array.isArray(out[key])
+		) {
+			out[key] = deepMerge(out[key] as Record<string, unknown>, val as Record<string, unknown>);
+		} else {
+			out[key] = val;
+		}
+	}
+	return out;
+}
+
+const getPublicSiteUrl = (): string =>
+	((env as unknown as Record<string, string | undefined>).SITE_URL ?? '').replace(/\/+$/, '');
+
+const BLOCK_PRESET_IDS = BLOCK_PRESETS.map((p) => p.id);
+
+export const MCP_TOOLS: McpToolDef[] = [
+	// ========================================================================= Overview & Search
+	{
+		name: 'cms_get_overview',
+		description:
+			'Get a complete overview of the Noruj CMS instance: owner identity, live site URL, theme (template/accent/mode), brand config, site pages, routes, redirects, Lab categories & entry counts, workspace docs/projects counts, and available design presets.',
+		inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+		annotations: { readOnlyHint: true, idempotentHint: true },
+		handler: async (_args, user) => {
+			const [theme, content, sitePages, routes, redirects, categories, labels, youtube, labEntries, pages] =
+				await Promise.all([
+					getSiteTheme(user.id),
+					getSiteContent(user.id),
+					listSitePages(user.id),
+					listSiteRoutes(env.DB),
+					listSiteRedirects(user.id),
+					listLabCategories(env.DB),
+					getTaxonomyLabels(user.id),
+					getYouTubeSettings(user.id),
+					listLabEntries(env.DB),
+					listPages(user.id)
+				]);
+			return {
+				owner: { id: user.id, email: user.email, name: user.name },
+				urls: { cms: env.BETTER_AUTH_URL, publicSite: getPublicSiteUrl() },
+				theme,
+				brand: content.brand,
+				seo: content.seo,
+				taxonomyLabels: labels,
+				youtube,
+				counts: {
+					sitePages: sitePages.length,
+					publishedSitePages: sitePages.filter((p) => p.status === 'published').length,
+					routes: routes.length,
+					redirects: redirects.length,
+					categories: categories.length,
+					labEntries: labEntries.length,
+					publishedLabEntries: labEntries.filter((e) => e.status === 'published').length,
+					workspaceDocs: pages.filter((p) => p.kind === 'doc').length,
+					workspaceProjects: pages.filter((p) => p.kind === 'project').length
+				},
+				sitePages,
+				routes,
+				availableTemplates: [
+					'editorial-lab',
+					'studio-float',
+					'swiss-minimal',
+					'tech-terminal',
+					'magazine-serif',
+					'bold-creator'
+				],
+				availableAccents: ['terracotta', 'blue', 'emerald', 'violet', 'amber', 'rose'],
+				availableModes: ['system', 'light', 'dark'],
+				availableBlockPresets: BLOCK_PRESET_IDS
+			};
+		}
+	},
+	{
+		name: 'cms_search',
+		description: 'Full-text search across workspace docs, projects, and project issue rows.',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				query: { type: 'string', description: 'Search query text' },
+				limit: { type: 'number', description: 'Max results (default 20, max 50)' }
+			},
+			required: ['query'],
+			additionalProperties: false
+		},
+		annotations: { readOnlyHint: true, idempotentHint: true },
+		handler: async (args, user) => {
+			const limit = Math.min(50, Math.max(1, Math.trunc(asNumber(args.limit) ?? 20)));
+			return { hits: await searchWorkspace(user.id, asString(args.query), limit) };
+		}
+	},
+
+	// ========================================================================= Site Design, Theme & Content
+	{
+		name: 'site_get_config',
+		description:
+			'Read the full public site configuration: theme (template, accent, defaultMode), complete site_content JSON (brand, seo, social, header, footer, home, about, videos, lab), taxonomy labels, and YouTube settings.',
+		inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+		annotations: { readOnlyHint: true, idempotentHint: true },
+		handler: async (_args, user) => {
+			const [theme, content, taxonomyLabels, youtube] = await Promise.all([
+				getSiteTheme(user.id),
+				getSiteContent(user.id),
+				getTaxonomyLabels(user.id),
+				getYouTubeSettings(user.id)
+			]);
+			return { theme, content, taxonomyLabels, youtube };
+		}
+	},
+	{
+		name: 'site_update_theme',
+		description:
+			'Push a visual theme change live to the public site. Controls template (editorial-lab, studio-float, swiss-minimal, tech-terminal, magazine-serif, bold-creator), accent (terracotta, blue, emerald, violet, amber, rose), and defaultMode (system, light, dark).',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				template: {
+					type: 'string',
+					enum: ['editorial-lab', 'studio-float', 'swiss-minimal', 'tech-terminal', 'magazine-serif', 'bold-creator']
+				},
+				accent: {
+					type: 'string',
+					enum: ['terracotta', 'blue', 'emerald', 'violet', 'amber', 'rose']
+				},
+				defaultMode: {
+					type: 'string',
+					enum: ['system', 'light', 'dark']
+				}
+			},
+			required: ['accent', 'defaultMode'],
+			additionalProperties: false
+		},
+		annotations: { destructiveHint: false, idempotentHint: true },
+		write: true,
+		handler: async (args, user) => {
+			const current = await getSiteTheme(user.id);
+			const parsed = siteThemeSchema.parse({
+				accent: args.accent ?? current.accent,
+				defaultMode: args.defaultMode ?? current.defaultMode,
+				template: args.template ?? current.template
+			});
+			return { theme: await saveSiteTheme(user.id, parsed) };
+		}
+	},
+	{
+		name: 'site_update_content',
+		description:
+			'Update structured public site copy/config (brand, seo, social, header, footer, home, about, videos, lab). By default deep-merges your partial patch into the existing site_content object so omitted fields are preserved. Set replace=true to overwrite.',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				content: { type: 'object', description: 'Partial or full site_content object' },
+				replace: { type: 'boolean', description: 'If true, replaces instead of deep-merging (default false)' }
+			},
+			required: ['content'],
+			additionalProperties: false
+		},
+		annotations: { destructiveHint: false, idempotentHint: true },
+		write: true,
+		handler: async (args, user) => {
+			const patch = (args.content && typeof args.content === 'object' ? args.content : {}) as Record<string, unknown>;
+			const nextInput = args.replace
+				? patch
+				: deepMerge((await getSiteContent(user.id)) as unknown as Record<string, unknown>, patch);
+			return { content: await saveSiteContent(user.id, nextInput) };
+		}
+	},
+	{
+		name: 'site_update_taxonomy_labels',
+		description: 'Customize singular/plural taxonomy labels used across the public site (e.g. "Category"/"Categories" or "Topic"/"Topics").',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				singular: { type: 'string' },
+				plural: { type: 'string' }
+			},
+			required: ['singular', 'plural'],
+			additionalProperties: false
+		},
+		annotations: { destructiveHint: false, idempotentHint: true },
+		write: true,
+		handler: async (args, user) => {
+			const singular = asString(args.singular).trim();
+			const plural = asString(args.plural).trim();
+			if (!singular || !plural) throw new Error('Both singular and plural labels are required.');
+			return { taxonomyLabels: await saveTaxonomyLabels(user.id, { singular, plural }) };
+		}
+	},
+	{
+		name: 'site_update_youtube_settings',
+		description: 'Configure the optional YouTube channel showcase integration (enable/disable, handle, custom route slug).',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				enabled: { type: 'boolean' },
+				channelHandle: { type: 'string' },
+				routeSlug: { type: 'string' },
+				clearApiKey: { type: 'boolean' }
+			},
+			required: ['channelHandle'],
+			additionalProperties: false
+		},
+		annotations: { destructiveHint: false, idempotentHint: true },
+		write: true,
+		handler: async (args, user) => {
+			return {
+				youtube: await saveYouTubeSettings(user.id, {
+					enabled: asBool(args.enabled),
+					channelHandle: asString(args.channelHandle),
+					routeSlug: asOptString(args.routeSlug),
+					clearApiKey: asBool(args.clearApiKey)
+				})
+			};
+		}
+	},
+
+	// ========================================================================= Site Builder Pages
+	{
+		name: 'site_pages_list',
+		description: 'List all Site Builder pages (including system pages like `home` and `about`, plus custom pages) with status, nav visibility, sortOrder, blockCount, and SEO summary.',
+		inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+		annotations: { readOnlyHint: true, idempotentHint: true },
+		handler: async (_args, user) => ({ pages: await listSitePages(user.id) })
+	},
+	{
+		name: 'site_pages_get',
+		description: 'Fetch a Site Builder page with its complete blocks array and SEO config by id.',
+		inputSchema: {
+			type: 'object',
+			properties: { id: { type: 'string' } },
+			required: ['id'],
+			additionalProperties: false
+		},
+		annotations: { readOnlyHint: true, idempotentHint: true },
+		handler: async (args, user) => {
+			const page = await getSitePageById(user.id, asString(args.id));
+			if (!page) throw new Error('Site page not found.');
+			return { page };
+		}
+	},
+	{
+		name: 'site_pages_create',
+		description: 'Create a new custom Site Builder page with structured blocks and SEO metadata. Read `noruj://guide/builder-blocks` for all 17 block schemas.',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				title: { type: 'string' },
+				slug: { type: 'string' },
+				description: { type: 'string' },
+				status: { type: 'string', enum: ['draft', 'published'] },
+				showInNav: { type: 'boolean' },
+				sortOrder: { type: 'number' },
+				seo: { type: 'object' },
+				blocks: { type: 'array', items: { type: 'object' } }
+			},
+			required: ['title'],
+			additionalProperties: false
+		},
+		annotations: { destructiveHint: false },
+		write: true,
+		handler: async (args, user) => {
+			const parsed = createSitePageSchema.parse(args);
+			const res = await createSitePage(user.id, parsed);
+			if (!res.ok) throw new Error(res.error);
+			return { page: res.page };
+		}
+	},
+	{
+		name: 'site_pages_update',
+		description: 'Update a Site Builder page (title, slug, description, status, showInNav, sortOrder, seo, or blocks). System page slugs (`home`, `about`) cannot be renamed.',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				id: { type: 'string' },
+				title: { type: 'string' },
+				slug: { type: 'string' },
+				description: { type: 'string' },
+				status: { type: 'string', enum: ['draft', 'published'] },
+				showInNav: { type: 'boolean' },
+				sortOrder: { type: 'number' },
+				seo: { type: 'object' },
+				blocks: { type: 'array', items: { type: 'object' } }
+			},
+			required: ['id'],
+			additionalProperties: false
+		},
+		annotations: { destructiveHint: false, idempotentHint: true },
+		write: true,
+		handler: async (args, user) => {
+			const { id, ...rest } = args;
+			const parsed = updateSitePageSchema.parse(rest);
+			const res = await updateSitePage(user.id, asString(id), parsed);
+			if (!res.ok) throw new Error(res.error);
+			return { page: res.page };
+		}
+	},
+	{
+		name: 'site_pages_delete',
+		description: 'Delete a non-system custom Site Builder page.',
+		inputSchema: {
+			type: 'object',
+			properties: { id: { type: 'string' } },
+			required: ['id'],
+			additionalProperties: false
+		},
+		annotations: { destructiveHint: true },
+		write: true,
+		handler: async (args, user) => {
+			const res = await deleteSitePage(user.id, asString(args.id));
+			if (!res.ok) throw new Error(res.error);
+			return { deleted: true, id: asString(args.id) };
+		}
+	},
+	{
+		name: 'site_pages_apply_preset',
+		description: `Append or replace a Site Builder page's blocks using a curated preset: ${BLOCK_PRESET_IDS.join(', ')}.`,
+		inputSchema: {
+			type: 'object',
+			properties: {
+				pageId: { type: 'string' },
+				presetId: { type: 'string', enum: BLOCK_PRESET_IDS },
+				mode: { type: 'string', enum: ['append', 'replace'], description: 'Default: append' }
+			},
+			required: ['pageId', 'presetId'],
+			additionalProperties: false
+		},
+		annotations: { destructiveHint: false },
+		write: true,
+		handler: async (args, user) => {
+			const page = await getSitePageById(user.id, asString(args.pageId));
+			if (!page) throw new Error('Site page not found.');
+			const preset = BLOCK_PRESETS.find((p) => p.id === asString(args.presetId));
+			if (!preset) throw new Error(`Unknown preset: ${asString(args.presetId)}`);
+			const freshBlocks = preset.build();
+			const nextBlocks =
+				args.mode === 'replace'
+					? sanitizePageBlocks(freshBlocks)
+					: sanitizePageBlocks([...page.blocks, ...freshBlocks]);
+			const res = await updateSitePage(user.id, page.id, { blocks: nextBlocks });
+			if (!res.ok) throw new Error(res.error);
+			return { page: res.page, presetApplied: preset.id };
+		}
+	},
+
+	// ========================================================================= Site Routes & Redirects
+	{
+		name: 'site_routes_list',
+		description: 'List all top-level public navigation/collection routes (e.g. lab, videos, about, custom collections).',
+		inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+		annotations: { readOnlyHint: true, idempotentHint: true },
+		handler: async () => ({ routes: await listSiteRoutes(env.DB) })
+	},
+	{
+		name: 'site_routes_upsert',
+		description: 'Create or update a top-level site route (collection, page, or builtin).',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				id: { type: 'string' },
+				slug: { type: 'string' },
+				label: { type: 'string' },
+				description: { type: 'string' },
+				kind: { type: 'string', enum: ['collection', 'page', 'builtin'] },
+				icon: { type: 'string' },
+				sortOrder: { type: 'number' },
+				visibleInNav: { type: 'boolean' }
+			},
+			required: ['slug', 'label'],
+			additionalProperties: false
+		},
+		annotations: { destructiveHint: false, idempotentHint: true },
+		write: true,
+		handler: async (args) => {
+			const parsed = siteRouteInputSchema.parse(args);
+			return { route: await upsertSiteRoute(env.DB, parsed) };
+		}
+	},
+	{
+		name: 'site_routes_delete',
+		description: 'Delete a non-builtin site route.',
+		inputSchema: {
+			type: 'object',
+			properties: { id: { type: 'string' } },
+			required: ['id'],
+			additionalProperties: false
+		},
+		annotations: { destructiveHint: true },
+		write: true,
+		handler: async (args) => {
+			await deleteSiteRoute(env.DB, asString(args.id));
+			return { deleted: true, id: asString(args.id) };
+		}
+	},
+	{
+		name: 'site_redirects_list',
+		description: 'List all configured URL redirects (301/302/308).',
+		inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+		annotations: { readOnlyHint: true, idempotentHint: true },
+		handler: async (_args, user) => ({ redirects: await listSiteRedirects(user.id) })
+	},
+	{
+		name: 'site_redirects_create',
+		description: 'Create a URL redirect (301, 302, or 308) served by the public site.',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				fromPath: { type: 'string', description: 'Non-root path like /old-page' },
+				toPath: { type: 'string', description: 'Relative path (/new-page) or http(s) URL' },
+				statusCode: { type: 'number', enum: [301, 302, 308] },
+				enabled: { type: 'boolean' }
+			},
+			required: ['fromPath', 'toPath'],
+			additionalProperties: false
+		},
+		annotations: { destructiveHint: false },
+		write: true,
+		handler: async (args, user) => ({
+			redirect: await createSiteRedirect(user.id, redirectCreateSchema.parse(args))
+		})
+	},
+	{
+		name: 'site_redirects_update',
+		description: 'Update an existing URL redirect.',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				id: { type: 'string' },
+				fromPath: { type: 'string' },
+				toPath: { type: 'string' },
+				statusCode: { type: 'number', enum: [301, 302, 308] },
+				enabled: { type: 'boolean' }
+			},
+			required: ['id'],
+			additionalProperties: false
+		},
+		annotations: { destructiveHint: false, idempotentHint: true },
+		write: true,
+		handler: async (args, user) => ({
+			redirect: await updateSiteRedirect(user.id, redirectUpdateSchema.parse(args))
+		})
+	},
+	{
+		name: 'site_redirects_delete',
+		description: 'Delete a URL redirect.',
+		inputSchema: {
+			type: 'object',
+			properties: { id: { type: 'string' } },
+			required: ['id'],
+			additionalProperties: false
+		},
+		annotations: { destructiveHint: true },
+		write: true,
+		handler: async (args, user) => {
+			await deleteSiteRedirect(user.id, asString(args.id));
+			return { deleted: true, id: asString(args.id) };
+		}
+	},
+
+	// ========================================================================= Lab Publisher, Categories & Inbox
+	{
+		name: 'lab_entries_list',
+		description: 'List all Lab / public collection entries (both drafts and published).',
+		inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+		annotations: { readOnlyHint: true, idempotentHint: true },
+		handler: async () => ({ entries: await listLabEntries(env.DB) })
+	},
+	{
+		name: 'lab_entries_publish',
+		description: 'Create or update a Lab / public collection entry (optionally linked to a workspace doc via sourcePageId or project row via sourceRowId). Set status="published" to push it live immediately.',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				id: { type: 'string' },
+				sourcePageId: { type: 'string' },
+				sourceRowId: { type: 'string' },
+				routeId: { type: 'string', description: 'Collection route ID (default: lab)' },
+				slug: { type: 'string' },
+				category: { type: 'string' },
+				title: { type: 'string' },
+				summary: { type: 'string' },
+				problem: { type: 'string' },
+				components: {
+					type: 'array',
+					items: {
+						type: 'object',
+						properties: {
+							name: { type: 'string' },
+							costInr: { type: 'number' },
+							note: { type: 'string' }
+						},
+						required: ['name']
+					}
+				},
+				costInr: { type: 'number' },
+				youtubeUrl: { type: 'string' },
+				repoUrl: { type: 'string' },
+				coverUrl: { type: 'string' },
+				bodyMd: { type: 'string' },
+				results: { type: 'string' },
+				status: { type: 'string', enum: ['draft', 'published'] },
+				featured: { type: 'boolean' }
+			},
+			required: ['category', 'title'],
+			additionalProperties: false
+		},
+		annotations: { destructiveHint: false },
+		write: true,
+		handler: async (args, user) => {
+			const parsed = labPublishInputSchema.parse(args);
+			return { entry: await publishLabEntry(env.DB, user.id, parsed) };
+		}
+	},
+	{
+		name: 'lab_entries_set_status',
+		description: 'Publish or unpublish (revert to draft) a Lab entry.',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				id: { type: 'string' },
+				status: { type: 'string', enum: ['draft', 'published'] }
+			},
+			required: ['id', 'status'],
+			additionalProperties: false
+		},
+		annotations: { destructiveHint: false, idempotentHint: true },
+		write: true,
+		handler: async (args) => {
+			const status = args.status === 'published' ? 'published' : 'draft';
+			return { entry: await setLabEntryStatus(env.DB, asString(args.id), status) };
+		}
+	},
+	{
+		name: 'lab_entries_delete',
+		description: 'Delete a Lab entry permanently.',
+		inputSchema: {
+			type: 'object',
+			properties: { id: { type: 'string' } },
+			required: ['id'],
+			additionalProperties: false
+		},
+		annotations: { destructiveHint: true },
+		write: true,
+		handler: async (args) => {
+			await deleteLabEntry(env.DB, asString(args.id));
+			return { deleted: true, id: asString(args.id) };
+		}
+	},
+	{
+		name: 'lab_categories_list',
+		description: 'List all Lab taxonomy categories with post counts.',
+		inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+		annotations: { readOnlyHint: true, idempotentHint: true },
+		handler: async () => ({ categories: await listLabCategories(env.DB) })
+	},
+	{
+		name: 'lab_categories_upsert',
+		description: 'Create or update a Lab category.',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				id: { type: 'string' },
+				label: { type: 'string' },
+				short: { type: 'string' },
+				icon: { type: 'string' },
+				sortOrder: { type: 'number' }
+			},
+			required: ['id', 'label', 'short'],
+			additionalProperties: false
+		},
+		annotations: { destructiveHint: false, idempotentHint: true },
+		write: true,
+		handler: async (args) => ({ category: await upsertLabCategory(env.DB, categoryInputSchema.parse(args)) })
+	},
+	{
+		name: 'lab_categories_delete',
+		description: 'Delete a Lab category.',
+		inputSchema: {
+			type: 'object',
+			properties: { id: { type: 'string' } },
+			required: ['id'],
+			additionalProperties: false
+		},
+		annotations: { destructiveHint: true },
+		write: true,
+		handler: async (args) => {
+			await deleteLabCategory(env.DB, asString(args.id));
+			return { deleted: true, id: asString(args.id) };
+		}
+	},
+	{
+		name: 'lab_inbox_list',
+		description: 'List contact form submissions sent through the public site.',
+		inputSchema: {
+			type: 'object',
+			properties: { limit: { type: 'number' } },
+			additionalProperties: false
+		},
+		annotations: { readOnlyHint: true, idempotentHint: true },
+		handler: async (args) => ({
+			messages: await listContactMessages(env.DB, Math.min(200, Math.max(1, Math.trunc(asNumber(args.limit) ?? 50))))
+		})
+	},
+	{
+		name: 'lab_inbox_delete',
+		description: 'Delete a contact inbox message.',
+		inputSchema: {
+			type: 'object',
+			properties: { id: { type: 'string' } },
+			required: ['id'],
+			additionalProperties: false
+		},
+		annotations: { destructiveHint: true },
+		write: true,
+		handler: async (args) => {
+			await deleteContactMessage(env.DB, asString(args.id));
+			return { deleted: true, id: asString(args.id) };
+		}
+	},
+
+	// ========================================================================= Workspace Docs & Projects
+	{
+		name: 'workspace_pages_list',
+		description: 'List all live workspace pages (docs and Jira-lite projects).',
+		inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+		annotations: { readOnlyHint: true, idempotentHint: true },
+		handler: async (_args, user) => ({ pages: await listPages(user.id) })
+	},
+	{
+		name: 'workspace_pages_get',
+		description: 'Read a full workspace doc or project (including content JSON, database schema, linked issues, and share status).',
+		inputSchema: {
+			type: 'object',
+			properties: { id: { type: 'string' } },
+			required: ['id'],
+			additionalProperties: false
+		},
+		annotations: { readOnlyHint: true, idempotentHint: true },
+		handler: async (args, user) => {
+			const id = asString(args.id);
+			const [page, share, linkedIssues, linkedDocs] = await Promise.all([
+				getPage(user.id, id),
+				getShareForPage(user.id, id),
+				listLinkedIssuesForDoc(env.DB, user.id, id).catch(() => []),
+				listLinkedDocsForProject(env.DB, user.id, id).catch(() => [])
+			]);
+			return { page, share, linkedIssues, linkedDocs };
+		}
+	},
+	{
+		name: 'workspace_pages_create',
+		description: 'Create a new workspace doc or project database.',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				kind: { type: 'string', enum: ['doc', 'project'] },
+				title: { type: 'string' },
+				parent_id: { type: ['string', 'null'] },
+				icon: { type: ['string', 'null'] }
+			},
+			required: ['kind'],
+			additionalProperties: false
+		},
+		annotations: { destructiveHint: false },
+		write: true,
+		handler: async (args, user) => ({
+			page: await createPage(user.id, createPageSchema.parse(args))
+		})
+	},
+	{
+		name: 'workspace_pages_update',
+		description: 'Update a workspace doc or project (title, icon, favorite, content TipTap JSON, schema JSON).',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				id: { type: 'string' },
+				title: { type: 'string' },
+				icon: { type: ['string', 'null'] },
+				cover_key: { type: ['string', 'null'] },
+				favorite: { type: 'boolean' },
+				content: { type: 'object' },
+				schema: { type: 'object' }
+			},
+			required: ['id'],
+			additionalProperties: false
+		},
+		annotations: { destructiveHint: false, idempotentHint: true },
+		write: true,
+		handler: async (args, user) => {
+			const { id, ...rest } = args;
+			return { page: await updatePage(user.id, asString(id), updatePageSchema.parse(rest)) };
+		}
+	},
+	{
+		name: 'workspace_pages_move',
+		description: 'Move a workspace page under a different parent or reorder it.',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				id: { type: 'string' },
+				parent_id: { type: ['string', 'null'] },
+				before: { type: ['string', 'null'] },
+				after: { type: ['string', 'null'] }
+			},
+			required: ['id'],
+			additionalProperties: false
+		},
+		annotations: { destructiveHint: false, idempotentHint: true },
+		write: true,
+		handler: async (args, user) => {
+			const { id, ...rest } = args;
+			return { page: await movePage(user.id, asString(id), movePageSchema.parse(rest)) };
+		}
+	},
+	{
+		name: 'workspace_pages_duplicate',
+		description: 'Duplicate a workspace doc or project.',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				id: { type: 'string' },
+				title: { type: 'string' },
+				include_children: { type: 'boolean' }
+			},
+			required: ['id'],
+			additionalProperties: false
+		},
+		annotations: { destructiveHint: false },
+		write: true,
+		handler: async (args, user) => ({
+			page: await duplicatePage(user.id, asString(args.id), {
+				include_children: asBool(args.include_children) ?? false
+			})
+		})
+	},
+	{
+		name: 'workspace_pages_trash',
+		description: 'Move a workspace page to trash (recoverable).',
+		inputSchema: {
+			type: 'object',
+			properties: { id: { type: 'string' } },
+			required: ['id'],
+			additionalProperties: false
+		},
+		annotations: { destructiveHint: true },
+		write: true,
+		handler: async (args, user) => {
+			await trashPage(user.id, asString(args.id));
+			return { trashed: true, id: asString(args.id) };
+		}
+	},
+	{
+		name: 'workspace_pages_restore',
+		description: 'Restore a trashed workspace page.',
+		inputSchema: {
+			type: 'object',
+			properties: { id: { type: 'string' } },
+			required: ['id'],
+			additionalProperties: false
+		},
+		annotations: { destructiveHint: false, idempotentHint: true },
+		write: true,
+		handler: async (args, user) => ({ page: await restorePage(user.id, asString(args.id)) })
+	},
+	{
+		name: 'workspace_pages_versions',
+		description: 'List version history, create a manual snapshot, or restore a previous version of a doc.',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				pageId: { type: 'string' },
+				action: { type: 'string', enum: ['list', 'snapshot', 'restore'] },
+				versionId: { type: 'string' }
+			},
+			required: ['pageId', 'action'],
+			additionalProperties: false
+		},
+		annotations: { destructiveHint: false },
+		write: true,
+		handler: async (args, user) => {
+			const pageId = asString(args.pageId);
+			if (args.action === 'list') return { versions: await listVersions(user.id, pageId) };
+			if (args.action === 'snapshot') return await createManualVersion(user.id, pageId);
+			return await restoreVersion(user.id, pageId, asString(args.versionId));
+		}
+	},
+	{
+		name: 'workspace_pages_share',
+		description: 'Enable, inspect, or revoke a public read-only share link (`/s/<token>`) for a workspace doc.',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				pageId: { type: 'string' },
+				action: { type: 'string', enum: ['get', 'enable', 'revoke'] }
+			},
+			required: ['pageId', 'action'],
+			additionalProperties: false
+		},
+		annotations: { destructiveHint: false },
+		write: true,
+		handler: async (args, user) => {
+			const pageId = asString(args.pageId);
+			if (args.action === 'get') return { share: await getShareForPage(user.id, pageId) };
+			if (args.action === 'enable') return { share: await enableShareForPage(user.id, pageId) };
+			await revokeShareForPage(user.id, pageId);
+			return { revoked: true };
+		}
+	},
+
+	// ========================================================================= Projects, Issues & Sprints
+	{
+		name: 'projects_rows_list',
+		description: 'List all rows/issues in a project database.',
+		inputSchema: {
+			type: 'object',
+			properties: { pageId: { type: 'string' } },
+			required: ['pageId'],
+			additionalProperties: false
+		},
+		annotations: { readOnlyHint: true, idempotentHint: true },
+		handler: async (args, user) => ({ rows: await listRows(user.id, asString(args.pageId)) })
+	},
+	{
+		name: 'projects_row_get',
+		description: 'Read a single project row/issue including its body content JSON.',
+		inputSchema: {
+			type: 'object',
+			properties: { id: { type: 'string' } },
+			required: ['id'],
+			additionalProperties: false
+		},
+		annotations: { readOnlyHint: true, idempotentHint: true },
+		handler: async (args, user) => ({ row: await getRow(user.id, asString(args.id)) })
+	},
+	{
+		name: 'projects_row_create',
+		description: 'Create a new row/issue in a project database. Auto-allocates an issue key if the project has a key enabled.',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				pageId: { type: 'string' },
+				props: { type: 'object' },
+				content: { type: 'object' },
+				sprint_id: { type: ['string', 'null'] }
+			},
+			required: ['pageId'],
+			additionalProperties: false
+		},
+		annotations: { destructiveHint: false },
+		write: true,
+		handler: async (args, user) => {
+			const { pageId, ...rest } = args;
+			return await createRow(user.id, asString(pageId), createRowSchema.parse(rest));
+		}
+	},
+	{
+		name: 'projects_row_update',
+		description: 'Update a project row/issue (props, content, icon, cover, sprint_id).',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				id: { type: 'string' },
+				props: { type: 'object' },
+				content: { type: 'object' },
+				icon: { type: ['string', 'null'] },
+				cover: { type: ['string', 'null'] },
+				sprint_id: { type: ['string', 'null'] }
+			},
+			required: ['id'],
+			additionalProperties: false
+		},
+		annotations: { destructiveHint: false, idempotentHint: true },
+		write: true,
+		handler: async (args, user) => {
+			const { id, ...rest } = args;
+			return { row: await updateRow(user.id, asString(id), updateRowSchema.parse(rest)) };
+		}
+	},
+	{
+		name: 'projects_row_delete',
+		description: 'Delete a project row/issue.',
+		inputSchema: {
+			type: 'object',
+			properties: { id: { type: 'string' } },
+			required: ['id'],
+			additionalProperties: false
+		},
+		annotations: { destructiveHint: true },
+		write: true,
+		handler: async (args, user) => {
+			await deleteRow(user.id, asString(args.id));
+			return { deleted: true, id: asString(args.id) };
+		}
+	},
+	{
+		name: 'projects_set_key',
+		description: 'Enable or update a Jira-lite issue key prefix (e.g. NRJ, WEB, ENG) for a project database.',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				pageId: { type: 'string' },
+				projectKey: { type: 'string' }
+			},
+			required: ['pageId', 'projectKey'],
+			additionalProperties: false
+		},
+		annotations: { destructiveHint: false, idempotentHint: true },
+		write: true,
+		handler: async (args, user) =>
+			await enableProjectKey(env.DB, user.id, asString(args.pageId), asString(args.projectKey))
+	},
+	{
+		name: 'projects_sprints_list',
+		description: 'List all sprints for a project.',
+		inputSchema: {
+			type: 'object',
+			properties: { pageId: { type: 'string' } },
+			required: ['pageId'],
+			additionalProperties: false
+		},
+		annotations: { readOnlyHint: true, idempotentHint: true },
+		handler: async (args, user) => ({ sprints: await listSprints(env.DB, user.id, asString(args.pageId)) })
+	},
+	{
+		name: 'projects_sprint_create',
+		description: 'Create a planned sprint for a project.',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				pageId: { type: 'string' },
+				name: { type: 'string' },
+				goal: { type: 'string' },
+				startsAt: { type: ['number', 'null'] },
+				endsAt: { type: ['number', 'null'] }
+			},
+			required: ['pageId', 'name'],
+			additionalProperties: false
+		},
+		annotations: { destructiveHint: false },
+		write: true,
+		handler: async (args, user) => ({
+			sprint: await createSprint(env.DB, user.id, {
+				pageId: asString(args.pageId),
+				name: asString(args.name),
+				goal: asString(args.goal),
+				startsAt: asNumber(args.startsAt) ?? null,
+				endsAt: asNumber(args.endsAt) ?? null
+			})
+		})
+	},
+	{
+		name: 'projects_sprint_set_status',
+		description: 'Set a sprint status to planned, active, or completed.',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				sprintId: { type: 'string' },
+				status: { type: 'string', enum: ['planned', 'active', 'completed'] }
+			},
+			required: ['sprintId', 'status'],
+			additionalProperties: false
+		},
+		annotations: { destructiveHint: false, idempotentHint: true },
+		write: true,
+		handler: async (args, user) => {
+			const status =
+				args.status === 'active' || args.status === 'completed' ? args.status : 'planned';
+			await setSprintStatus(env.DB, user.id, asString(args.sprintId), status);
+			return { sprintId: asString(args.sprintId), status };
+		}
+	},
+	{
+		name: 'projects_link_doc_issue',
+		description: 'Link or unlink a workspace doc and a project issue row.',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				pageId: { type: 'string' },
+				rowId: { type: 'string' },
+				action: { type: 'string', enum: ['link', 'unlink'] }
+			},
+			required: ['pageId', 'rowId', 'action'],
+			additionalProperties: false
+		},
+		annotations: { destructiveHint: false, idempotentHint: true },
+		write: true,
+		handler: async (args, user) => {
+			if (args.action === 'unlink') {
+				await unlinkDocAndIssue(env.DB, user.id, asString(args.pageId), asString(args.rowId));
+				return { linked: false };
+			}
+			await linkDocAndIssue(env.DB, user.id, asString(args.pageId), asString(args.rowId));
+			return { linked: true };
+		}
+	},
+
+	// ========================================================================= Templates, Reminders, Trash & Preview
+	{
+		name: 'templates_list',
+		description: 'List saved user workspace templates.',
+		inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+		annotations: { readOnlyHint: true, idempotentHint: true },
+		handler: async (_args, user) => ({ templates: await listUserTemplates(user.id) })
+	},
+	{
+		name: 'templates_use',
+		description: 'Instantiate a saved user template into a new workspace doc or project.',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				id: { type: 'string' },
+				parentId: { type: ['string', 'null'] }
+			},
+			required: ['id'],
+			additionalProperties: false
+		},
+		annotations: { destructiveHint: false },
+		write: true,
+		handler: async (args, user) =>
+			await useTemplate(user.id, asString(args.id), asOptString(args.parentId) ?? null)
+	},
+	{
+		name: 'reminders_list',
+		description: 'List workspace reminders.',
+		inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+		annotations: { readOnlyHint: true, idempotentHint: true },
+		handler: async (_args, user) => ({ reminders: await listReminders(user.id) })
+	},
+	{
+		name: 'reminders_create',
+		description: 'Create a workspace reminder.',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				title: { type: 'string' },
+				due_at: { type: 'number', description: 'Unix timestamp in milliseconds' },
+				page_id: { type: ['string', 'null'] }
+			},
+			required: ['title', 'due_at'],
+			additionalProperties: false
+		},
+		annotations: { destructiveHint: false },
+		write: true,
+		handler: async (args, user) => ({
+			reminder: await createReminder(user.id, {
+				title: asString(args.title),
+				due_at: asNumber(args.due_at) ?? Date.now(),
+				page_id: asOptString(args.page_id) ?? null
+			})
+		})
+	},
+	{
+		name: 'reminders_update',
+		description: 'Update or complete a workspace reminder.',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				id: { type: 'string' },
+				title: { type: 'string' },
+				due_at: { type: 'number' },
+				done: { type: 'boolean' }
+			},
+			required: ['id'],
+			additionalProperties: false
+		},
+		annotations: { destructiveHint: false, idempotentHint: true },
+		write: true,
+		handler: async (args, user) => ({
+			reminder: await updateReminder(user.id, asString(args.id), {
+				title: asOptString(args.title),
+				due_at: asNumber(args.due_at),
+				done: asBool(args.done)
+			})
+		})
+	},
+	{
+		name: 'reminders_delete',
+		description: 'Delete a workspace reminder.',
+		inputSchema: {
+			type: 'object',
+			properties: { id: { type: 'string' } },
+			required: ['id'],
+			additionalProperties: false
+		},
+		annotations: { destructiveHint: true },
+		write: true,
+		handler: async (args, user) => {
+			await deleteReminder(user.id, asString(args.id));
+			return { deleted: true, id: asString(args.id) };
+		}
+	},
+	{
+		name: 'trash_list',
+		description: 'List trashed workspace pages.',
+		inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+		annotations: { readOnlyHint: true, idempotentHint: true },
+		handler: async (_args, user) => await listTrashDetailed(user.id)
+	},
+	{
+		name: 'trash_restore_all',
+		description: 'Restore all items from the workspace trash.',
+		inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+		annotations: { destructiveHint: false },
+		write: true,
+		handler: async (_args, user) => await restoreAll(user.id)
+	},
+	{
+		name: 'web_create_preview_link',
+		description: 'Create a signed temporary preview URL for a draft Lab entry on the public website.',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				slug: { type: 'string', description: 'Lab entry slug' },
+				entryId: { type: 'string', description: 'Optional Lab entry ID' },
+				ttlSeconds: { type: 'number', description: 'Token lifetime in seconds (default 900, max 86400)' }
+			},
+			required: ['slug'],
+			additionalProperties: false
+		},
+		annotations: { readOnlyHint: true },
+		handler: async (args) => {
+			const slug = asString(args.slug).trim();
+			const entryId = asOptString(args.entryId);
+			const ttlMs = Math.max(60, Math.min(86_400, Math.trunc(asNumber(args.ttlSeconds) ?? 900))) * 1000;
+			const { token, expiresAt } = await signPreviewToken({ slug, entryId, ttlMs }, env.BETTER_AUTH_SECRET);
+			const baseUrl = getPublicSiteUrl();
+			const path = `/lab/${encodeURIComponent(slug)}?preview=${encodeURIComponent(token)}`;
+			return {
+				previewUrl: baseUrl ? `${baseUrl}${path}` : path,
+				token,
+				expiresAt
+			};
+		}
+	}
+];
+
+const TOOL_MAP = new Map(MCP_TOOLS.map((t) => [t.name, t]));
+
+export function listToolsForClient() {
+	return MCP_TOOLS.map(({ handler: _h, write: _w, ...meta }) => meta);
+}
+
+export async function callMcpTool(
+	name: string,
+	args: Record<string, unknown>,
+	user: McpUser
+): Promise<{ content: { type: 'text'; text: string }[]; structuredContent?: unknown; isError?: boolean }> {
+	const tool = TOOL_MAP.get(name);
+	if (!tool) {
+		return {
+			isError: true,
+			content: [{ type: 'text', text: `Unknown tool: ${name}` }]
+		};
+	}
+	if (tool.write && !scopeAllowsWrite(user.scope)) {
+		return {
+			isError: true,
+			content: [{ type: 'text', text: `Insufficient scope for write tool "${name}". Requires cms:write or cms:all.` }]
+		};
+	}
+	try {
+		const result = await tool.handler(args ?? {}, user);
+		return {
+			content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
+			structuredContent: result
+		};
+	} catch (err) {
+		const msg =
+			err && typeof err === 'object' && 'body' in err && (err as { body?: { message?: string } }).body?.message
+				? String((err as { body: { message: string } }).body.message)
+				: err instanceof Error
+					? err.message
+					: String(err);
+		return {
+			isError: true,
+			content: [{ type: 'text', text: `Tool "${name}" failed: ${msg}` }]
+		};
+	}
+}

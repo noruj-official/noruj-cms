@@ -5,15 +5,21 @@
 		"paths": {
 			"#ui": ["../packages/ui/src/index.ts"],
 			"#ui/*": ["../packages/ui/src/*"],
+			"#mcp": ["../packages/mcp/src/index.ts"],
+			"#mcp/*": ["../packages/mcp/src/*"],
+			"#lib": ["./src/lib/index.ts"],
+			"#lib/*": ["./src/lib/*"],
 			"bits-ui": ["./node_modules/bits-ui"],
 			"bits-ui/*": ["./node_modules/bits-ui/*"],
 			"@lucide/svelte": ["./node_modules/@lucide/svelte"],
-			"@lucide/svelte/*": ["./node_modules/@lucide/svelte/*"]
+			"@lucide/svelte/*": ["./node_modules/@lucide/svelte/*"],
+			"vitest": ["./node_modules/vitest"]
 		}
 	},
 	"include": [
 		"src",
 		"../packages/ui/src",
+		"../packages/mcp/src",
 		"vite.config.ts",
 		"playwright.config.ts",
 		"worker-configuration.d.ts",
