@@ -1,6 +1,6 @@
 import { error } from "@sveltejs/kit";
 import { env as cfEnv } from "cloudflare:workers";
-import { fetchFlowLabFeed } from "#lib/server/flow-api";
+import { fetchFlowLabFeed, fetchFlowSitePage } from "#lib/server/flow-api";
 import { getYouTubeCatalog } from "#lib/server/youtube";
 import { labCategorySchema } from "#lib/shared/schemas";
 import type { PageServerLoad } from "./$types";
@@ -23,6 +23,8 @@ export const load: PageServerLoad = async ({ params, url, setHeaders, parent }) 
 			};
 		});
 		return {
+			isCustomPage: false as const,
+			customPage: null,
 			isVideos: true as const,
 			catalog,
 			siteContent,
@@ -35,7 +37,25 @@ export const load: PageServerLoad = async ({ params, url, setHeaders, parent }) 
 	}
 
 	const route = routes.find((r) => r.slug === params.section);
-	if (!route) throw error(404, "Page not found");
+	if (!route) {
+		const customPage = await fetchFlowSitePage(params.section);
+		if (customPage) {
+			setHeaders({
+				"cache-control": "public, max-age=0, s-maxage=300, stale-while-revalidate=3600",
+			});
+			return {
+				isCustomPage: true as const,
+				customPage,
+				isVideos: false as const,
+				route: null,
+				entries: [],
+				category: undefined,
+				categories: [],
+				categoryLabels: { singular: "Category", plural: "Categories" },
+			};
+		}
+		throw error(404, "Page not found");
+	}
 
 	const rawCat = url.searchParams.get("category");
 	const parsedCat = rawCat ? labCategorySchema.safeParse(rawCat).data : undefined;
@@ -45,5 +65,14 @@ export const load: PageServerLoad = async ({ params, url, setHeaders, parent }) 
 	setHeaders({
 		"cache-control": "public, max-age=0, s-maxage=300, stale-while-revalidate=3600",
 	});
-	return { isVideos: false as const, route, entries, category, categories, categoryLabels };
+	return {
+		isCustomPage: false as const,
+		customPage: null,
+		isVideos: false as const,
+		route,
+		entries,
+		category,
+		categories,
+		categoryLabels,
+	};
 };

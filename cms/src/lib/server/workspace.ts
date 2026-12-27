@@ -37,6 +37,10 @@ export type PageDb = {
 	updated_at: number;
 	/** 1 when the page is locked (see lockedCol). Only present on rows read through PAGE_WITH_LOCK. */
 	locked?: number;
+	/** 1 when the page is a protected system project (e.g. Website). */
+	is_system?: number;
+	system_key?: string | null;
+	project_key?: string | null;
 	search_title?: string;
 	search_body?: string;
 };
@@ -50,6 +54,7 @@ const now = () => Date.now();
 
 export const LOCKED_MESSAGE = 'This page is locked. Unlock it to make changes.';
 const LOCKED_PARENT_MESSAGE = 'The page this would go into is locked. Unlock it to add pages to it.';
+export const SYSTEM_PROJECT_DELETE_MESSAGE = 'The Website system project cannot be deleted.';
 
 /** SQL: 1 when the settings JSON in `col` has "locked": true, else 0. A damaged settings row counts as unlocked and never throws. */
 export const lockedCol = (col: string): string => `COALESCE(CASE WHEN json_valid(${col}) THEN json_extract(${col}, '$.locked') = 1 END, 0)`;
@@ -221,6 +226,23 @@ export async function updatePage(userId: string, id: string, patch: z.infer<type
 export async function trashPage(userId: string, id: string): Promise<void> {
 	const cur = await loadPage(userId, id);
 	if (cur.trashed_at !== null) return;
+	if (cur.is_system === 1) error(403, SYSTEM_PROJECT_DELETE_MESSAGE);
+	try {
+		const sysHit = await db()
+			.prepare(
+				`WITH RECURSIVE sub(id, is_system) AS (
+				   SELECT id, is_system FROM pages WHERE id = ?1 AND user_id = ?2
+				   UNION ALL
+				   SELECT p.id, p.is_system FROM pages p JOIN sub s ON p.parent_id = s.id WHERE p.user_id = ?2
+				 ) SELECT 1 AS hit FROM sub WHERE is_system = 1 LIMIT 1`
+			)
+			.bind(id, userId)
+			.first<{ hit: number }>();
+		if (sysHit?.hit === 1) error(403, SYSTEM_PROJECT_DELETE_MESSAGE);
+	} catch (err) {
+		const msg = err instanceof Error ? err.message : '';
+		if (!/no such column/i.test(msg)) throw err;
+	}
 	if (cur.locked === 1) lockedError();
 	const t = now();
 	await db()
@@ -260,13 +282,14 @@ export async function restorePage(userId: string, id: string): Promise<Page> {
 /** Permanently deletes a trashed page and everything under it (rows cascade). */
 export async function deletePermanently(userId: string, id: string): Promise<void> {
 	const cur = await loadPage(userId, id);
+	if (cur.is_system === 1) error(403, SYSTEM_PROJECT_DELETE_MESSAGE);
 	if (cur.locked === 1) lockedError();
 	if (cur.trashed_at === null) error(409, 'move the page to the trash first');
-	await db().prepare(`DELETE FROM pages WHERE id = ? AND user_id = ? AND ${notLockedSql('pages.id', 'pages.user_id')}`).bind(id, userId).run();
+	await db().prepare(`DELETE FROM pages WHERE id = ? AND user_id = ? AND is_system = 0 AND ${notLockedSql('pages.id', 'pages.user_id')}`).bind(id, userId).run();
 }
 
 export async function emptyTrash(userId: string): Promise<number> {
-	const r = await db().prepare('DELETE FROM pages WHERE user_id = ? AND trashed_at IS NOT NULL').bind(userId).run();
+	const r = await db().prepare('DELETE FROM pages WHERE user_id = ? AND trashed_at IS NOT NULL AND is_system = 0').bind(userId).run();
 	return r.meta.changes ?? 0;
 }
 

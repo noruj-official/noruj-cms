@@ -1,11 +1,25 @@
 import { building } from "$app/env";
 import { redirect } from "@sveltejs/kit";
-import type { Handle } from "@sveltejs/kit/hooks";
+import type { Handle, HandleServerError } from "@sveltejs/kit/hooks";
 import { env } from "cloudflare:workers";
-import { fetchFlowSite, type SiteRedirectRule } from "#lib/server/flow-api";
+import { fetchFlowSiteWithStatus, type SiteRedirectRule } from "#lib/server/flow-api";
 
 const REDIRECT_CACHE_TTL_MS = 60_000;
+const REDIRECT_FAILURE_BACKOFF_MS = 5_000;
 let cachedRedirects: { rules: SiteRedirectRule[]; expiresAt: number } | null = null;
+
+function shouldSkipRedirectLookup(pathname: string): boolean {
+	return (
+		pathname.startsWith("/_app/") ||
+		pathname.startsWith("/favicon") ||
+		pathname === "/robots.txt" ||
+		pathname === "/sitemap.xml" ||
+		pathname === "/rss.xml" ||
+		pathname === "/security.txt" ||
+		pathname.startsWith("/.well-known/") ||
+		pathname.startsWith("/api/")
+	);
+}
 
 function isSafeRedirectTarget(raw: string): boolean {
 	const trimmed = raw.trim();
@@ -24,19 +38,27 @@ function normalizePath(pathname: string): string {
 	return collapsed.length > 1 && collapsed.endsWith("/") ? collapsed.slice(0, -1) : collapsed;
 }
 
-async function getCmsRedirects(): Promise<SiteRedirectRule[]> {
+async function getCmsRedirects(locals: App.Locals): Promise<SiteRedirectRule[]> {
 	if (building) return [];
 	const now = Date.now();
 	if (cachedRedirects && cachedRedirects.expiresAt > now) {
 		return cachedRedirects.rules;
 	}
 	try {
-		const site = await fetchFlowSite();
-		const rules = site.redirects ?? [];
-		cachedRedirects = { rules, expiresAt: now + REDIRECT_CACHE_TTL_MS };
-		return rules;
+		const { site, ok } = await fetchFlowSiteWithStatus();
+		locals.site = site;
+		if (ok) {
+			const rules = site.redirects ?? [];
+			cachedRedirects = { rules, expiresAt: now + REDIRECT_CACHE_TTL_MS };
+			return rules;
+		}
+		const fallbackRules = cachedRedirects?.rules ?? [];
+		cachedRedirects = { rules: fallbackRules, expiresAt: now + REDIRECT_FAILURE_BACKOFF_MS };
+		return fallbackRules;
 	} catch {
-		return cachedRedirects?.rules ?? [];
+		const fallbackRules = cachedRedirects?.rules ?? [];
+		cachedRedirects = { rules: fallbackRules, expiresAt: now + REDIRECT_FAILURE_BACKOFF_MS };
+		return fallbackRules;
 	}
 }
 
@@ -81,9 +103,12 @@ function buildSecurityHeaders(): Record<string, string> {
 }
 
 export const handle: Handle = async ({ event, resolve }) => {
-	if (event.request.method === "GET" || event.request.method === "HEAD") {
+	if (
+		(event.request.method === "GET" || event.request.method === "HEAD") &&
+		!shouldSkipRedirectLookup(event.url.pathname)
+	) {
 		const norm = normalizePath(event.url.pathname);
-		const rules = await getCmsRedirects();
+		const rules = await getCmsRedirects(event.locals);
 		const match = rules.find((r) => r.fromPath === norm);
 		if (match && isSafeRedirectTarget(match.toPath)) {
 			const target = match.toPath.startsWith("/") ? `${match.toPath}${event.url.search}` : match.toPath;
@@ -104,4 +129,19 @@ export const handle: Handle = async ({ event, resolve }) => {
 		}
 	}
 	return response;
+};
+
+export const handleError: HandleServerError = ({ error, event }) => {
+	const errorId = crypto.randomUUID();
+	const message = error instanceof Error ? error.message : String(error);
+	const redactedMessage = message
+		.replace(/\b(?:Bearer|token|secret|password|api[_-]?key)\S*/gi, "[redacted]")
+		.slice(0, 200);
+	console.error("[web] Unhandled server error", {
+		errorId,
+		method: event.request.method,
+		path: event.url.pathname,
+		message: redactedMessage,
+	});
+	return { message: "Something went wrong" };
 };

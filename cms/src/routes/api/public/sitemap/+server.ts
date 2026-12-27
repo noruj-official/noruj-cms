@@ -1,12 +1,14 @@
 import { json } from '@sveltejs/kit';
 import { env } from 'cloudflare:workers';
 import { listPublishedSitemapEntries, listSiteRoutes } from '#lib/server/lab.js';
+import { getPublicSitemapPages } from '#lib/server/site-pages.js';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ setHeaders }) => {
-	const [routes, entries] = await Promise.all([
+	const [routes, entries, pages] = await Promise.all([
 		listSiteRoutes(env.DB, { publishedOnly: true }),
-		listPublishedSitemapEntries(env.DB)
+		listPublishedSitemapEntries(env.DB),
+		getPublicSitemapPages(env.DB)
 	]);
 
 	setHeaders({
@@ -14,5 +16,5 @@ export const GET: RequestHandler = async ({ setHeaders }) => {
 		'access-control-allow-origin': '*'
 	});
 
-	return json({ routes, entries });
+	return json({ routes, entries, pages });
 };

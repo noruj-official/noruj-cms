@@ -12,6 +12,13 @@ import {
 	toAbsoluteUrl,
 	truncateDescription,
 } from "../src/lib/shared/seo.ts";
+import {
+	buildFaqJsonLd,
+	extractYouTubeId,
+	isValidPageSlug,
+	sanitizeBlockUrl,
+	sanitizePageBlocks,
+} from "../../packages/ui/src/blocks.ts";
 
 test("parseEnv trims values and applies defaults", () => {
 	const env = parseEnv({
@@ -130,4 +137,76 @@ test("seo helpers escape XML, normalize URLs, and resolve canonical entry paths"
 	const truncated = truncateDescription(longText, 80);
 	assert.ok(truncated.length <= 80);
 	assert.ok(truncated.endsWith("…"));
+});
+
+test("sanitizeBlockUrl allows safe schemes and rejects dangerous ones", () => {
+	assert.equal(sanitizeBlockUrl("https://example.com/path"), "https://example.com/path");
+	assert.equal(sanitizeBlockUrl("/about"), "/about");
+	assert.equal(sanitizeBlockUrl("#faq"), "#faq");
+	assert.equal(sanitizeBlockUrl("mailto:hi@example.com", { allowMailto: true }), "mailto:hi@example.com");
+	assert.equal(sanitizeBlockUrl("mailto:hi@example.com"), "");
+	assert.equal(sanitizeBlockUrl("javascript:alert(1)"), "");
+	assert.equal(sanitizeBlockUrl("data:text/html,xss"), "");
+	assert.equal(sanitizeBlockUrl("//evil.example/x"), "");
+});
+
+test("extractYouTubeId parses IDs and YouTube URLs", () => {
+	assert.equal(extractYouTubeId("dQw4w9WgXcQ"), "dQw4w9WgXcQ");
+	assert.equal(extractYouTubeId("https://www.youtube.com/watch?v=dQw4w9WgXcQ"), "dQw4w9WgXcQ");
+	assert.equal(extractYouTubeId("https://youtu.be/dQw4w9WgXcQ"), "dQw4w9WgXcQ");
+	assert.equal(extractYouTubeId("https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ"), "dQw4w9WgXcQ");
+	assert.equal(extractYouTubeId("https://example.com/not-youtube"), "");
+});
+
+test("isValidPageSlug enforces format and reserved slugs", () => {
+	assert.equal(isValidPageSlug("pricing"), true);
+	assert.equal(isValidPageSlug("case-studies-2026"), true);
+	assert.equal(isValidPageSlug("api"), false);
+	assert.equal(isValidPageSlug("lab"), false);
+	assert.equal(isValidPageSlug("Bad Slug"), false);
+	assert.equal(isValidPageSlug(""), false);
+});
+
+test("sanitizePageBlocks drops invalid blocks and sanitizes unsafe URLs", () => {
+	const blocks = sanitizePageBlocks([
+		{ id: "h1", type: "hero", headline: "Hi", primaryHref: "javascript:alert(1)", imageUrl: "/img.webp" },
+		{ id: "bad", type: "unknown_block" },
+		{ id: "e1", type: "embed", youtubeUrl: "https://youtu.be/dQw4w9WgXcQ", title: "Demo" },
+	]);
+	assert.equal(blocks.length, 2);
+	assert.equal(blocks[0]?.type, "hero");
+	if (blocks[0]?.type === "hero") {
+		assert.equal(blocks[0].primaryHref, "");
+		assert.equal(blocks[0].imageUrl, "/img.webp");
+	}
+	assert.equal(blocks[1]?.type, "embed");
+	if (blocks[1]?.type === "embed") {
+		assert.equal(blocks[1].youtubeId, "dQw4w9WgXcQ");
+	}
+});
+
+test("buildFaqJsonLd builds FAQPage schema for visible FAQ blocks only", () => {
+	assert.equal(buildFaqJsonLd([]), null);
+	const blocks = sanitizePageBlocks([
+		{
+			id: "f1",
+			type: "faq",
+			hidden: false,
+			items: [
+				{ id: "q1", question: "How fast?", answer: "Edge cached." },
+				{ id: "q2", question: " ", answer: "Ignored." },
+			],
+		},
+		{
+			id: "f2",
+			type: "faq",
+			hidden: true,
+			items: [{ id: "q3", question: "Hidden?", answer: "Should not appear." }],
+		},
+	]);
+	const ld = buildFaqJsonLd(blocks) as { "@type": string; mainEntity: Array<{ name: string }> } | null;
+	assert.ok(ld);
+	assert.equal(ld["@type"], "FAQPage");
+	assert.equal(ld.mainEntity.length, 1);
+	assert.equal(ld.mainEntity[0]?.name, "How fast?");
 });

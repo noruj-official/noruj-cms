@@ -8,6 +8,8 @@
 	import ContactForm from "#lib/components/ContactForm.svelte";
 	import Seo from "#lib/components/Seo.svelte";
 	import { SITE, SOCIAL, YOUTUBE_CHANNEL_HANDLE } from "#lib/shared/site";
+	import { buildFaqJsonLd } from "#ui/blocks.js";
+	import PageBlocks from "#ui/components/PageBlocks.svelte";
 
 	type AboutSiteContent = {
 		brand?: {
@@ -119,8 +121,43 @@
 			sameAs,
 		},
 	});
+
+	const hasBuilderAbout = $derived(
+		Boolean(data.aboutPage && data.aboutPage.blocks.some((b) => !b.hidden)),
+	);
+	const builderAboutTitle = $derived(
+		data.aboutPage ? data.aboutPage.seo.title || data.aboutPage.title : "",
+	);
+	const builderAboutDescription = $derived(
+		data.aboutPage ? data.aboutPage.seo.description || data.aboutPage.description : "",
+	);
+	const builderAboutSchema = $derived.by(() => {
+		if (!data.aboutPage) return undefined;
+		const pageSchema: Record<string, unknown> = {
+			"@context": "https://schema.org",
+			"@type": data.aboutPage.seo.schemaType || "AboutPage",
+			name: builderAboutTitle,
+			description: builderAboutDescription,
+			url: `${siteUrl}/about`,
+		};
+		const faqSchema = buildFaqJsonLd(data.aboutPage.blocks);
+		return faqSchema ? [pageSchema, faqSchema] : pageSchema;
+	});
 </script>
 
+{#if hasBuilderAbout && data.aboutPage}
+	<Seo
+		title={builderAboutTitle}
+		description={builderAboutDescription}
+		author={seoAuthor}
+		canonical={data.aboutPage.seo.canonical || undefined}
+		image={data.aboutPage.seo.ogImageUrl || undefined}
+		noindex={data.aboutPage.seo.noindex}
+		type="profile"
+		schema={builderAboutSchema}
+	/>
+	<PageBlocks blocks={data.aboutPage.blocks} />
+{:else}
 <Seo
 	title="About {seoAuthor}"
 	description={aboutIntro}
@@ -208,6 +245,7 @@
 			</div>
 		{/each}
 	</section>
+{/if}
 {/if}
 
 <section class="section" id="contact">

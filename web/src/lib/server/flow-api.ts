@@ -71,6 +71,12 @@ import {
 	isSiteTemplate,
 	type SiteTemplateId,
 } from "#ui/templates.js";
+import {
+	sanitizePageBlocks,
+	sanitizePageSeo,
+	type SitePageRecord,
+	type SitePageSummary,
+} from "#ui/blocks.js";
 
 export type SiteThemeAccent = "terracotta" | "blue" | "emerald" | "violet" | "amber" | "rose";
 export type SiteThemeMode = "system" | "light" | "dark";
@@ -117,86 +123,213 @@ function resolveSiteContentAssets(content: SiteContent, baseUrl: string): SiteCo
 	};
 }
 
-export async function fetchFlowSite(): Promise<{
+function toSafeTimestamp(value: unknown, fallback?: number): number {
+	if (typeof value === "number" && Number.isFinite(value)) return value;
+	if (typeof value === "string" && value.trim()) {
+		const parsed = Date.parse(value);
+		if (!Number.isNaN(parsed)) return parsed;
+	}
+	return fallback ?? Date.now();
+}
+
+function sanitizeSitePageSummary(raw: unknown): SitePageSummary | null {
+	if (!raw || typeof raw !== "object") return null;
+	const obj = raw as Record<string, unknown>;
+	const slug = typeof obj.slug === "string" ? obj.slug.trim() : "";
+	const title = typeof obj.title === "string" ? obj.title.trim() : "";
+	if (!slug || !title) return null;
+	const updatedAt = toSafeTimestamp(obj.updatedAt);
+	const publishedAt =
+		obj.publishedAt === null || obj.publishedAt === undefined || obj.publishedAt === ""
+			? null
+			: toSafeTimestamp(obj.publishedAt, updatedAt);
+	return {
+		id: typeof obj.id === "string" && obj.id.trim() ? obj.id.trim() : slug,
+		slug,
+		title,
+		description: typeof obj.description === "string" ? obj.description : "",
+		status: obj.status === "draft" ? "draft" : "published",
+		showInNav: Boolean(obj.showInNav),
+		sortOrder: typeof obj.sortOrder === "number" && Number.isFinite(obj.sortOrder) ? obj.sortOrder : 0,
+		updatedAt,
+		publishedAt,
+		blockCount: typeof obj.blockCount === "number" && Number.isFinite(obj.blockCount) ? obj.blockCount : 0,
+		seo: sanitizePageSeo(obj.seo),
+	};
+}
+
+function sanitizeSitePageRecord(raw: unknown): SitePageRecord | null {
+	const summary = sanitizeSitePageSummary(raw);
+	if (!summary || !raw || typeof raw !== "object") return null;
+	const obj = raw as Record<string, unknown>;
+	const blocks = sanitizePageBlocks(obj.blocks);
+	return {
+		...summary,
+		blocks,
+		blockCount: blocks.length,
+		createdAt: toSafeTimestamp(obj.createdAt, summary.updatedAt),
+	};
+}
+
+export type FlowSiteData = {
 	routes: SiteRouteItem[];
 	navLinks: NavLinkItem[];
+	pages: SitePageSummary[];
 	categories: CategoryItem[];
 	categoryLabels: TaxonomyLabels;
 	theme: SiteThemeConfig;
 	youtube: { enabled: boolean; channelHandle: string; routeSlug: string };
 	content: SiteContent;
 	redirects: SiteRedirectRule[];
-}> {
+};
+
+export type FlowSiteFetchResult = {
+	site: FlowSiteData;
+	ok: boolean;
+};
+
+let inFlightSitePromise: Promise<FlowSiteFetchResult> | null = null;
+let lastSiteFetchOk = false;
+
+export function didLastFlowSiteFetchSucceed(): boolean {
+	return lastSiteFetchOk;
+}
+
+function buildDefaultFlowSite(): FlowSiteData {
+	return {
+		routes: [],
+		navLinks: [...NAV_LINKS],
+		pages: [],
+		categories: [],
+		categoryLabels: { ...DEFAULT_TAXONOMY_LABELS },
+		theme: { ...DEFAULT_SITE_THEME },
+		youtube: { enabled: true, channelHandle: "", routeSlug: "videos" },
+		content: cloneDefaultSiteContent(),
+		redirects: [],
+	};
+}
+
+export function fetchFlowSiteWithStatus(): Promise<FlowSiteFetchResult> {
+	if (inFlightSitePromise) {
+		return inFlightSitePromise;
+	}
 	const baseUrl = getFlowBaseUrl();
+	const request = (async (): Promise<FlowSiteFetchResult> => {
+		try {
+			const res = await fetch(`${baseUrl}/api/public/site`, {
+				signal: AbortSignal.timeout(4000),
+			});
+			if (!res.ok) throw new Error(`Flow Site API ${res.status}`);
+			const data = (await res.json()) as {
+				routes?: SiteRouteItem[];
+				navRoutes?: SiteRouteItem[];
+				pages?: unknown[];
+				categories?: CategoryItem[];
+				categoryLabels?: Partial<TaxonomyLabels>;
+				theme?: { accent?: string; defaultMode?: string; template?: string };
+				youtube?: { enabled?: boolean; channelHandle?: string; routeSlug?: string };
+				content?: unknown;
+				redirects?: SiteRedirectRule[];
+			};
+			const routes = data.routes ?? [];
+			const visible = data.navRoutes ?? routes.filter((r) => r.visibleInNav);
+			const navLinks: NavLinkItem[] = [
+				{ href: "/", label: "Home" },
+				...visible.map((r) => ({ href: `/${r.slug}`, label: r.label })),
+			];
+			const pages = Array.isArray(data.pages)
+				? data.pages.map(sanitizeSitePageSummary).filter((p): p is SitePageSummary => p !== null)
+				: [];
+			const accent: SiteThemeAccent =
+				data.theme?.accent && VALID_THEME_ACCENTS.has(data.theme.accent)
+					? (data.theme.accent as SiteThemeAccent)
+					: "terracotta";
+			const defaultMode: SiteThemeMode =
+				data.theme?.defaultMode === "light" || data.theme?.defaultMode === "dark" || data.theme?.defaultMode === "system"
+					? data.theme.defaultMode
+					: "system";
+			const template: SiteTemplateId = isSiteTemplate(data.theme?.template)
+				? data.theme.template
+				: DEFAULT_SITE_TEMPLATE;
+			const content = resolveSiteContentAssets(sanitizeSiteContent(data.content), baseUrl);
+			const redirects = Array.isArray(data.redirects)
+				? data.redirects.filter(
+						(r): r is SiteRedirectRule =>
+							Boolean(r) &&
+							typeof r.fromPath === "string" &&
+							typeof r.toPath === "string" &&
+							(r.statusCode === 301 || r.statusCode === 302 || r.statusCode === 308),
+					)
+				: [];
+			const ytEnabled = typeof data.youtube?.enabled === "boolean" ? data.youtube.enabled : true;
+			const ytRouteSlug = data.youtube?.routeSlug?.trim().toLowerCase().replace(/^\/+|\/+$/g, "") || "videos";
+			lastSiteFetchOk = true;
+			return {
+				ok: true,
+				site: {
+					routes,
+					navLinks: navLinks.length > 1 ? navLinks : [...NAV_LINKS],
+					pages,
+					categories: data.categories ?? [],
+					categoryLabels: sanitizeTaxonomyLabels(data.categoryLabels),
+					theme: { accent, defaultMode, template },
+					youtube: {
+						enabled: ytEnabled,
+						channelHandle: data.youtube?.channelHandle?.trim() || "",
+						routeSlug: ytRouteSlug,
+					},
+					content,
+					redirects,
+				},
+			};
+		} catch {
+			lastSiteFetchOk = false;
+			return {
+				ok: false,
+				site: buildDefaultFlowSite(),
+			};
+		}
+	})().finally(() => {
+		inFlightSitePromise = null;
+	});
+	inFlightSitePromise = request;
+	return request;
+}
+
+export async function fetchFlowSite(): Promise<FlowSiteData> {
+	const { site } = await fetchFlowSiteWithStatus();
+	return site;
+}
+
+export async function fetchFlowSitePages(): Promise<SitePageSummary[]> {
 	try {
-		const res = await fetch(`${baseUrl}/api/public/site`, {
+		const res = await fetch(`${getFlowBaseUrl()}/api/public/pages`, {
 			signal: AbortSignal.timeout(4000),
 		});
-		if (!res.ok) throw new Error(`Flow Site API ${res.status}`);
-		const data = (await res.json()) as {
-			routes?: SiteRouteItem[];
-			navRoutes?: SiteRouteItem[];
-			categories?: CategoryItem[];
-			categoryLabels?: Partial<TaxonomyLabels>;
-			theme?: { accent?: string; defaultMode?: string; template?: string };
-			youtube?: { enabled?: boolean; channelHandle?: string; routeSlug?: string };
-			content?: unknown;
-			redirects?: SiteRedirectRule[];
-		};
-		const routes = data.routes ?? [];
-		const visible = data.navRoutes ?? routes.filter((r) => r.visibleInNav);
-		const navLinks: NavLinkItem[] = [
-			{ href: "/", label: "Home" },
-			...visible.map((r) => ({ href: `/${r.slug}`, label: r.label })),
-		];
-		const accent: SiteThemeAccent =
-			data.theme?.accent && VALID_THEME_ACCENTS.has(data.theme.accent)
-				? (data.theme.accent as SiteThemeAccent)
-				: "terracotta";
-		const defaultMode: SiteThemeMode =
-			data.theme?.defaultMode === "light" || data.theme?.defaultMode === "dark" || data.theme?.defaultMode === "system"
-				? data.theme.defaultMode
-				: "system";
-		const template: SiteTemplateId = isSiteTemplate(data.theme?.template)
-			? data.theme.template
-			: DEFAULT_SITE_TEMPLATE;
-		const content = resolveSiteContentAssets(sanitizeSiteContent(data.content), baseUrl);
-		const redirects = Array.isArray(data.redirects)
-			? data.redirects.filter(
-					(r): r is SiteRedirectRule =>
-						Boolean(r) &&
-						typeof r.fromPath === "string" &&
-						typeof r.toPath === "string" &&
-						(r.statusCode === 301 || r.statusCode === 302 || r.statusCode === 308),
-				)
-			: [];
-		const ytEnabled = typeof data.youtube?.enabled === "boolean" ? data.youtube.enabled : true;
-		const ytRouteSlug = data.youtube?.routeSlug?.trim().toLowerCase().replace(/^\/+|\/+$/g, "") || "videos";
-		return {
-			routes,
-			navLinks: navLinks.length > 1 ? navLinks : [...NAV_LINKS],
-			categories: data.categories ?? [],
-			categoryLabels: sanitizeTaxonomyLabels(data.categoryLabels),
-			theme: { accent, defaultMode, template },
-			youtube: {
-				enabled: ytEnabled,
-				channelHandle: data.youtube?.channelHandle?.trim() || "",
-				routeSlug: ytRouteSlug,
-			},
-			content,
-			redirects,
-		};
+		if (!res.ok) return [];
+		const data = (await res.json()) as { pages?: unknown[] } | unknown[];
+		const list = Array.isArray(data) ? data : Array.isArray(data.pages) ? data.pages : [];
+		return list.map(sanitizeSitePageSummary).filter((p): p is SitePageSummary => p !== null);
 	} catch {
-		return {
-			routes: [],
-			navLinks: [...NAV_LINKS],
-			categories: [],
-			categoryLabels: { ...DEFAULT_TAXONOMY_LABELS },
-			theme: { ...DEFAULT_SITE_THEME },
-			youtube: { enabled: true, channelHandle: "", routeSlug: "videos" },
-			content: cloneDefaultSiteContent(),
-			redirects: [],
-		};
+		return [];
+	}
+}
+
+export async function fetchFlowSitePage(slug: string): Promise<SitePageRecord | null> {
+	const cleanSlug = slug.trim();
+	if (!cleanSlug) return null;
+	try {
+		const res = await fetch(
+			`${getFlowBaseUrl()}/api/public/pages/${encodeURIComponent(cleanSlug)}`,
+			{ signal: AbortSignal.timeout(4000) },
+		);
+		if (res.status === 404 || !res.ok) return null;
+		const data = (await res.json()) as { page?: unknown } | Record<string, unknown>;
+		const rawPage =
+			data && typeof data === "object" && "page" in data ? (data as { page?: unknown }).page : data;
+		return sanitizeSitePageRecord(rawPage);
+	} catch {
+		return null;
 	}
 }
 
@@ -264,6 +397,7 @@ export async function fetchFlowLabEntryBySlug(
 export async function fetchFlowSitemap(): Promise<{
 	routes: SiteRouteItem[];
 	entries: SitemapEntry[];
+	pages: Array<{ slug: string; updatedAt: Date }>;
 }> {
 	try {
 		const res = await fetch(`${getFlowBaseUrl()}/api/public/sitemap`, {
@@ -278,7 +412,18 @@ export async function fetchFlowSitemap(): Promise<{
 					updatedAt: Date | string | number | null;
 				}
 			>;
+			pages?: Array<{ slug?: string; updatedAt?: Date | string | number | null }>;
 		};
+		const pages = Array.isArray(data.pages)
+			? data.pages
+					.filter((p): p is { slug: string; updatedAt?: Date | string | number | null } =>
+						Boolean(p && typeof p.slug === "string" && p.slug.trim()),
+					)
+					.map((p) => ({
+						slug: p.slug.trim(),
+						updatedAt: toSafeDate(p.updatedAt),
+					}))
+			: [];
 		return {
 			routes: data.routes ?? [],
 			entries: (data.entries ?? []).map((e) => {
@@ -291,6 +436,7 @@ export async function fetchFlowSitemap(): Promise<{
 					updatedAt,
 				};
 			}),
+			pages,
 		};
 	} catch {
 		const { entries } = await fetchFlowLabFeed({ limit: 200 });
@@ -307,6 +453,7 @@ export async function fetchFlowSitemap(): Promise<{
 				publishedAt: e.publishedAt,
 				updatedAt: e.updatedAt ?? e.publishedAt,
 			})),
+			pages: [],
 		};
 	}
 }

@@ -20,12 +20,18 @@ export const handleError: HandleServerError = ({ error, event, kind }) => {
 	return { message: 'Internal Error' };
 };
 
-function withSecurityHeaders(res: Response): Response {
+function withSecurityHeaders(
+	res: Response,
+	options?: { defaultPrivateNoStore?: boolean }
+): Response {
 	const headers = new Headers(res.headers);
 	headers.set('X-Content-Type-Options', 'nosniff');
 	headers.set('Referrer-Policy', 'same-origin');
 	headers.set('X-Frame-Options', 'DENY');
 	headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
+	if (options?.defaultPrivateNoStore && !headers.has('cache-control')) {
+		headers.set('cache-control', 'private, no-store');
+	}
 	if (env.BETTER_AUTH_URL.startsWith('https://')) {
 		headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
 	}
@@ -36,13 +42,13 @@ export const handle: Handle = async ({ event, resolve }) => {
 	const auth = createAuth();
 	const { pathname } = event.url;
 	const isAuthApi = pathname.startsWith('/api/auth/');
-	const isPublic =
-		isAuthApi ||
+	const isStatelessPublic =
 		pathname.startsWith('/api/public/') ||
-		pathname.startsWith('/s/') ||
 		pathname === '/manifest.webmanifest' ||
 		pathname === '/sw.js' ||
 		pathname === '/favicon.svg';
+	const isPublic = isAuthApi || isStatelessPublic || pathname.startsWith('/s/');
+	const isPrivateApi = pathname.startsWith('/api/') && !pathname.startsWith('/api/public/') && !isAuthApi;
 
 	// CSRF defence in depth for cookie-authenticated mutations: a browser always sends Origin on cross-origin
 	// writes. (Cookies are also SameSite=Lax.)
@@ -53,13 +59,15 @@ export const handle: Handle = async ({ event, resolve }) => {
 			(origin && origin !== new URL(env.BETTER_AUTH_URL).origin) ||
 			secFetchSite === 'cross-site'
 		) {
-			return withSecurityHeaders(new Response('Forbidden', { status: 403 }));
+			return withSecurityHeaders(new Response('Forbidden', { status: 403 }), {
+				defaultPrivateNoStore: isPrivateApi
+			});
 		}
 	}
 
 	// Resolve the user. Every request re-checks the allow-list so removing an email locks that account out at once.
 	event.locals.user = null;
-	if (!building && !isAuthApi) {
+	if (!building && !isAuthApi && !isStatelessPublic) {
 		const session = await auth.api.getSession({ headers: event.request.headers });
 		if (session && isAllowedEmail(env.ALLOWED_EMAILS, session.user.email)) {
 			const { id, email, name, image } = session.user;
@@ -69,7 +77,9 @@ export const handle: Handle = async ({ event, resolve }) => {
 
 	if (!building && !isPublic && !event.locals.user) {
 		if (pathname.startsWith('/api/')) {
-			return withSecurityHeaders(json({ error: 'unauthorized' }, { status: 401 }));
+			return withSecurityHeaders(json({ error: 'unauthorized' }, { status: 401 }), {
+				defaultPrivateNoStore: isPrivateApi
+			});
 		}
 		if (pathname !== '/login') redirect(303, '/login');
 	}
@@ -105,5 +115,5 @@ export const handle: Handle = async ({ event, resolve }) => {
 			}),
 		building
 	});
-	return withSecurityHeaders(res);
+	return withSecurityHeaders(res, { defaultPrivateNoStore: isPrivateApi });
 };

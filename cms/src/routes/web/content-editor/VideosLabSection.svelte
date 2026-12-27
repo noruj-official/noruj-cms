@@ -29,9 +29,9 @@
 		YouTube channel handle:
 		<span class="font-mono font-medium text-text">{youtubeHandle || 'Not configured'}</span>
 	</div>
-	<a href="#youtube-config-title" class="text-xs font-medium text-accent hover:underline">
-		Edit YouTube handle &amp; API key ↓
-	</a>
+	<p class="text-xs text-muted">
+		Configure your channel handle, route slug, and API key in the YouTube section below.
+	</p>
 </div>
 
 <div class="space-y-4">

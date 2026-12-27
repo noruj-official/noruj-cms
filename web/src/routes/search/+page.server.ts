@@ -31,7 +31,10 @@ function hydrateDates(
 	return { ...entry, publishedAt, createdAt, updatedAt };
 }
 
-export const load: PageServerLoad = async ({ url, fetch }) => {
+export const load: PageServerLoad = async ({ url, fetch, setHeaders }) => {
+	setHeaders({
+		"cache-control": "public, max-age=0, s-maxage=60, stale-while-revalidate=300",
+	});
 	const query = (url.searchParams.get("q") ?? "").trim().slice(0, 120);
 
 	if (query.length < 2) {

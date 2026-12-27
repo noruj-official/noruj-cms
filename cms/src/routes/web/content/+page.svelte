@@ -1,17 +1,22 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { ExternalLink, Eye, FilePlus2, FileText, Globe, Search, Trash2 } from '@lucide/svelte';
+	import { page } from '$app/state';
+	import { ExternalLink, Eye, FilePlus2, FileText, Globe, Search, Tag, Trash2 } from '@lucide/svelte';
 	import { untrack } from 'svelte';
 	import { flip } from 'svelte/animate';
 	import { cubicOut } from 'svelte/easing';
 	import { api } from '#lib/api.js';
 	import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
-	import type { LabCategory, LabEntryView } from '#lib/lab.js';
+	import { DEFAULT_TAXONOMY_LABELS, type LabCategory, type LabEntryView } from '#lib/lab.js';
 	import type { Page } from '#lib/schemas.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
+
+	const categoriesLabel = $derived(
+		(page.data.categoryLabels?.plural as string | undefined) ?? DEFAULT_TAXONOMY_LABELS.plural
+	);
 
 	let entries = $state<LabEntryView[]>(untrack(() => data.entries));
 	const categories = $derived<LabCategory[]>(data.categories);
@@ -104,14 +109,22 @@
 			<span class="rounded-full border border-border bg-surface-alt px-2.5 py-1 tabular-nums">
 				{entries.filter((e) => e.status === 'draft').length} drafts
 			</span>
+			<a
+				href="/web/categories"
+				class="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 text-xs font-medium text-text shadow-xs transition-colors hover:border-border-strong hover:bg-surface-alt focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 focus-visible:outline-none"
+				data-testid="manage-categories-link"
+			>
+				<Tag size={13} class="text-muted" aria-hidden="true" />
+				Manage {categoriesLabel}
+			</a>
 			<button
 				type="button"
 				disabled={creating}
-				class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-text px-3 py-1.5 text-xs font-medium text-bg shadow-xs transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 focus-visible:outline-none disabled:opacity-50"
+				class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-white shadow-xs transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 focus-visible:outline-none disabled:opacity-50"
 				onclick={() => void createLabPost()}
 			>
 				<FilePlus2 size={14} aria-hidden="true" />
-				{creating ? 'Creating…' : '+ New Lab Post'}
+				{creating ? 'Creating…' : 'New Lab Post'}
 			</button>
 		</div>
 	</div>
@@ -160,11 +173,11 @@
 				<button
 					type="button"
 					disabled={creating}
-					class="mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-text px-3.5 py-2 text-sm font-medium text-bg transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 focus-visible:outline-none disabled:opacity-50"
+					class="mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 focus-visible:outline-none disabled:opacity-50"
 					onclick={() => void createLabPost()}
 				>
 					<FilePlus2 size={15} aria-hidden="true" />
-					{creating ? 'Creating…' : '+ New Lab Post'}
+					{creating ? 'Creating…' : 'New Lab Post'}
 				</button>
 			{/if}
 		</div>

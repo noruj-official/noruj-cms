@@ -1,11 +1,14 @@
 import { env as cfEnv } from "cloudflare:workers";
-import { fetchFlowLabFeed } from "#lib/server/flow-api";
+import { fetchFlowLabFeed, fetchFlowSitePage } from "#lib/server/flow-api";
 import { getYouTubeCatalog } from "#lib/server/youtube";
 import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ setHeaders, parent }) => {
 	const { siteContent, youtube } = await parent();
-	const { entries: latest, categories, categoryLabels } = await fetchFlowLabFeed({ limit: 6 });
+	const [{ entries: latest, categories, categoryLabels }, homePage] = await Promise.all([
+		fetchFlowLabFeed({ limit: 6 }),
+		fetchFlowSitePage("home"),
+	]);
 
 	const videos = youtube?.enabled === false
 		? Promise.resolve([])
@@ -23,5 +26,6 @@ export const load: PageServerLoad = async ({ setHeaders, parent }) => {
 		categoryLabels,
 		videos,
 		siteContent,
+		homePage,
 	};
 };

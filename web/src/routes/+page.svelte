@@ -7,6 +7,8 @@
 	import { getCategoryIcon } from "#lib/shared/category-icons";
 	import { SITE, SOCIAL, START_HERE, YOUTUBE_CHANNEL_HANDLE } from "#lib/shared/site";
 	import { formatDuration } from "#lib/shared/youtube";
+	import { buildFaqJsonLd } from "#ui/blocks.js";
+	import PageBlocks from "#ui/components/PageBlocks.svelte";
 
 	type HomeSiteContent = {
 		brand?: {
@@ -123,8 +125,42 @@
 			sameAs,
 		},
 	]);
+
+	const hasBuilderHome = $derived(
+		Boolean(data.homePage && data.homePage.blocks.some((b) => !b.hidden)),
+	);
+	const builderHomeTitle = $derived(
+		data.homePage ? data.homePage.seo.title || data.homePage.title : "",
+	);
+	const builderHomeDescription = $derived(
+		data.homePage ? data.homePage.seo.description || data.homePage.description : "",
+	);
+	const builderHomeSchema = $derived.by(() => {
+		if (!data.homePage) return undefined;
+		const pageSchema: Record<string, unknown> = {
+			"@context": "https://schema.org",
+			"@type": data.homePage.seo.schemaType || "WebPage",
+			name: builderHomeTitle,
+			description: builderHomeDescription,
+			url: siteUrl,
+		};
+		const faqSchema = buildFaqJsonLd(data.homePage.blocks);
+		return faqSchema ? [pageSchema, faqSchema] : pageSchema;
+	});
 </script>
 
+{#if hasBuilderHome && data.homePage}
+	<Seo
+		title={builderHomeTitle}
+		description={builderHomeDescription}
+		author={seoAuthor}
+		canonical={data.homePage.seo.canonical || undefined}
+		image={data.homePage.seo.ogImageUrl || undefined}
+		noindex={data.homePage.seo.noindex}
+		schema={builderHomeSchema}
+	/>
+	<PageBlocks blocks={data.homePage.blocks} />
+{:else}
 <Seo title={seoTitle} description={seoDescription} author={seoAuthor} {schema} />
 
 <section class="hero">
@@ -269,4 +305,5 @@
 		</section>
 	{/if}
 {/await}
+{/if}
 {/if}

@@ -291,10 +291,10 @@
 										</div>
 									</div>
 									<a
-										href="/web/design"
+										href="/web/builder?panel=theme"
 										class="inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface-alt/70 px-3.5 py-2 text-xs font-medium text-text transition-colors hover:border-border-strong hover:bg-surface-alt"
 									>
-										Manage in Web → Design
+										Manage in Web → Studio
 									</a>
 								</section>
 

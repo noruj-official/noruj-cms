@@ -1,42 +1,50 @@
 <script lang="ts">
-	import { Globe, Image as ImageIcon, Inbox, Layers, Palette, Tag } from '@lucide/svelte';
+	import { Globe, Image as ImageIcon, Inbox, LayoutTemplate } from '@lucide/svelte';
 	import { page } from '$app/state';
-	import { DEFAULT_TAXONOMY_LABELS } from '#lib/lab.js';
 
-	const categoriesLabel = $derived(
-		(page.data.categoryLabels?.plural as string | undefined) ?? DEFAULT_TAXONOMY_LABELS.plural
-	);
-
-	const TABS = $derived([
-		{ href: '/web', label: 'Routes', icon: Layers, testId: 'web-tab-routes' },
-		{ href: '/web/design', label: 'Design', icon: Palette, testId: 'web-tab-design' },
-		{ href: '/web/content', label: 'Content', icon: Globe, testId: 'web-tab-content' },
-		{ href: '/web/categories', label: categoriesLabel, icon: Tag, testId: 'web-tab-categories' },
+	const TABS = [
+		{ href: '/web/builder', label: 'Studio', icon: LayoutTemplate, testId: 'web-tab-builder' },
+		{ href: '/web/content', label: 'Posts', icon: Globe, testId: 'web-tab-content' },
 		{ href: '/web/media', label: 'Media', icon: ImageIcon, testId: 'web-tab-media' },
 		{ href: '/web/inbox', label: 'Inbox', icon: Inbox, testId: 'web-tab-inbox' }
-	]);
+	] as const;
 
 	const path = $derived(page.url.pathname);
+
+	function isTabActive(href: string, currentPath: string): boolean {
+		if (href === '/web/content' && (currentPath === '/web/categories' || currentPath.startsWith('/web/categories/'))) {
+			return true;
+		}
+		return currentPath === href || currentPath.startsWith(`${href}/`);
+	}
 </script>
 
-<nav aria-label="Web sections" class="mb-6 flex items-center gap-0.5 overflow-x-auto border-b border-border" data-testid="web-tabs">
+<nav
+	aria-label="Web sections"
+	class="flex h-full items-stretch gap-1 overflow-x-auto"
+	data-testid="web-tabs"
+>
 	{#each TABS as tab (tab.href)}
-		{const active = $derived(tab.href === '/web' ? path === '/web' : path === tab.href || path.startsWith(`${tab.href}/`))}
+		{const active = $derived(isTabActive(tab.href, path))}
 		{const Icon = $derived(tab.icon)}
 		<a
 			href={tab.href}
 			aria-current={active ? 'page' : undefined}
 			data-testid={tab.testId}
 			class={[
-				'group relative inline-flex shrink-0 items-center gap-1.5 rounded-t-lg px-3 py-2.5 text-[13px] font-medium whitespace-nowrap transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset',
+				'group relative inline-flex shrink-0 items-center gap-1.5 px-3 text-[13px] font-medium whitespace-nowrap transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset',
 				active ? 'text-text' : 'text-muted hover:text-text'
 			]}
 		>
-			<Icon size={14} class={['transition-colors', active ? 'text-accent' : 'text-muted']} aria-hidden="true" />
+			<Icon
+				size={14}
+				class={['transition-colors', active ? 'text-accent' : 'text-muted group-hover:text-text']}
+				aria-hidden="true"
+			/>
 			<span>{tab.label}</span>
 			<span
 				class={[
-					'pointer-events-none absolute inset-x-2 bottom-0 h-[2px] origin-center rounded-full bg-text transition-all duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
+					'pointer-events-none absolute inset-x-1.5 bottom-0 h-[2px] origin-center rounded-full bg-accent transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
 					active ? 'scale-x-100 opacity-100' : 'scale-x-0 opacity-0'
 				]}
 				aria-hidden="true"

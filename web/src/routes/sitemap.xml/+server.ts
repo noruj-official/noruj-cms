@@ -6,7 +6,7 @@ import type { RequestHandler } from "./$types";
 export const GET: RequestHandler = async () => {
 	const [site, sitemap] = await Promise.all([fetchFlowSite(), fetchFlowSitemap()]);
 	const siteUrl = (site.content.seo.siteUrl || SITE.url).replace(/\/+$/, "");
-	const { routes, entries } = sitemap;
+	const { routes, entries, pages } = sitemap;
 
 	const latestByRoute = new Map<string, Date>();
 	let globalLatest: Date | undefined;
@@ -56,6 +56,21 @@ export const GET: RequestHandler = async () => {
 		});
 	}
 
+	const pageRoutes: Array<{ path: string; priority: string; changefreq: string; lastmod?: Date }> = [];
+	for (const page of pages) {
+		const normalizedSlug = page.slug.trim().replace(/^\/+/, "");
+		if (!normalizedSlug || normalizedSlug === "home") continue;
+		const path = `/${normalizedSlug}`;
+		if (seenPaths.has(path)) continue;
+		seenPaths.add(path);
+		pageRoutes.push({
+			path,
+			priority: "0.8",
+			changefreq: "weekly",
+			lastmod: page.updatedAt,
+		});
+	}
+
 	const urlNode = (loc: string, opts: { lastmod?: Date; changefreq: string; priority: string }) => {
 		const lastmod = opts.lastmod ? `<lastmod>${opts.lastmod.toISOString()}</lastmod>` : "";
 		return `  <url><loc>${escapeXml(loc)}</loc>${lastmod}<changefreq>${opts.changefreq}</changefreq><priority>${opts.priority}</priority></url>`;
@@ -64,6 +79,7 @@ export const GET: RequestHandler = async () => {
 	const urls = [
 		...staticRoutes.map((r) => urlNode(`${siteUrl}${r.path}`, r)),
 		...dynamicRoutes.map((r) => urlNode(`${siteUrl}${r.path}`, r)),
+		...pageRoutes.map((r) => urlNode(`${siteUrl}${r.path}`, r)),
 		...entries.map((entry) =>
 			urlNode(`${siteUrl}${getEntryPath(entry)}`, {
 				lastmod: entry.updatedAt,

@@ -2,8 +2,8 @@ import { fetchFlowSite } from "#lib/server/flow-api";
 import { YOUTUBE_CHANNEL_HANDLE } from "#lib/shared/site";
 import type { LayoutServerLoad } from "./$types";
 
-export const load: LayoutServerLoad = async () => {
-	const site = await fetchFlowSite();
+export const load: LayoutServerLoad = async ({ locals }) => {
+	const site = locals.site ?? (await fetchFlowSite());
 	const rawHandle = site.youtube.channelHandle?.trim() || "";
 	const youtubeHandle = rawHandle || YOUTUBE_CHANNEL_HANDLE;
 	const youtubeUrl = rawHandle
@@ -12,8 +12,19 @@ export const load: LayoutServerLoad = async () => {
 			(YOUTUBE_CHANNEL_HANDLE
 				? `https://www.youtube.com/${YOUTUBE_CHANNEL_HANDLE.startsWith("@") ? YOUTUBE_CHANNEL_HANDLE : `@${YOUTUBE_CHANNEL_HANDLE}`}`
 				: "https://www.youtube.com");
+	const navLinks = [...site.navLinks];
+	const existingHrefs = new Set(navLinks.map((link) => link.href));
+	const navPages = [...site.pages]
+		.filter((p) => p.status === "published" && p.showInNav && p.slug && p.slug !== "home" && p.slug !== "about")
+		.sort((a, b) => a.sortOrder - b.sortOrder);
+	for (const p of navPages) {
+		const href = `/${p.slug}`;
+		if (existingHrefs.has(href)) continue;
+		existingHrefs.add(href);
+		navLinks.push({ href, label: p.title });
+	}
 	return {
-		navLinks: site.navLinks,
+		navLinks,
 		routes: site.routes,
 		categories: site.categories,
 		categoryLabels: site.categoryLabels,

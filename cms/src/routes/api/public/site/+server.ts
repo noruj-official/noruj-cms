@@ -1,21 +1,24 @@
 import { env } from 'cloudflare:workers';
 import { listLabCategories, listSiteRoutes } from '#lib/server/lab.js';
 import { getPublicSiteContent } from '#lib/server/site-content.js';
+import { getPublicSitePageSummaries } from '#lib/server/site-pages.js';
 import { getPublicSiteRedirects } from '#lib/server/site-redirects.js';
 import { getPublicTaxonomyLabels, getPublicYouTubeConfig } from '#lib/server/site-settings.js';
 import { getPublicSiteTheme } from '#lib/server/site-theme.js';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ request, setHeaders }) => {
-	const [routes, categories, categoryLabels, theme, youtube, content, redirects] = await Promise.all([
-		listSiteRoutes(env.DB, { publishedOnly: true }),
-		listLabCategories(env.DB, { publishedOnly: true }),
-		getPublicTaxonomyLabels(env.DB),
-		getPublicSiteTheme(env.DB),
-		getPublicYouTubeConfig(env.DB),
-		getPublicSiteContent(env.DB),
-		getPublicSiteRedirects(env.DB)
-	]);
+	const [routes, categories, categoryLabels, theme, youtube, content, redirects, pages] =
+		await Promise.all([
+			listSiteRoutes(env.DB, { publishedOnly: true }),
+			listLabCategories(env.DB, { publishedOnly: true }),
+			getPublicTaxonomyLabels(env.DB),
+			getPublicSiteTheme(env.DB),
+			getPublicYouTubeConfig(env.DB),
+			getPublicSiteContent(env.DB),
+			getPublicSiteRedirects(env.DB),
+			getPublicSitePageSummaries(env.DB)
+		]);
 
 	const payload = {
 		routes,
@@ -29,7 +32,8 @@ export const GET: RequestHandler = async ({ request, setHeaders }) => {
 		},
 		youtube,
 		content,
-		redirects
+		redirects,
+		pages
 	};
 
 	const body = JSON.stringify(payload);

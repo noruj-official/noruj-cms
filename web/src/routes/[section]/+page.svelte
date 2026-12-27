@@ -3,6 +3,8 @@
 	import Seo from "#lib/components/Seo.svelte";
 	import { getEntryPath } from "#lib/shared/seo";
 	import { SITE } from "#lib/shared/site";
+	import { buildFaqJsonLd } from "#ui/blocks.js";
+	import PageBlocks from "#ui/components/PageBlocks.svelte";
 	import VideosPage from "../videos/+page.svelte";
 
 	type SectionSiteContent = {
@@ -48,9 +50,41 @@
 				}
 			: undefined,
 	);
+	const customPageTitle = $derived(
+		data.isCustomPage && data.customPage
+			? data.customPage.seo.title || data.customPage.title
+			: "",
+	);
+	const customPageDescription = $derived(
+		data.isCustomPage && data.customPage
+			? data.customPage.seo.description || data.customPage.description
+			: "",
+	);
+	const customPageSchema = $derived.by(() => {
+		if (!data.isCustomPage || !data.customPage) return undefined;
+		const pageSchema: Record<string, unknown> = {
+			"@context": "https://schema.org",
+			"@type": data.customPage.seo.schemaType || "WebPage",
+			name: customPageTitle,
+			description: customPageDescription,
+			url: `${siteUrl}/${data.customPage.slug}`,
+		};
+		const faqSchema = buildFaqJsonLd(data.customPage.blocks);
+		return faqSchema ? [pageSchema, faqSchema] : pageSchema;
+	});
 </script>
 
-{#if data.isVideos}
+{#if data.isCustomPage && data.customPage}
+	<Seo
+		title={customPageTitle}
+		description={customPageDescription}
+		canonical={data.customPage.seo.canonical || undefined}
+		image={data.customPage.seo.ogImageUrl || undefined}
+		noindex={data.customPage.seo.noindex}
+		schema={customPageSchema}
+	/>
+	<PageBlocks blocks={data.customPage.blocks} />
+{:else if data.isVideos}
 	<VideosPage data={data as unknown as Parameters<typeof VideosPage>[1]["data"]} />
 {:else if data.route}
 	<Seo title={data.route.label} {description} {schema} />

@@ -11,7 +11,16 @@ type BrandAssetRow = {
 	size: number;
 };
 
-export const GET: RequestHandler = async ({ params }) => {
+function matchesIfNoneMatch(header: string | null, etag: string): boolean {
+	if (!header) return false;
+	const target = etag.trim().replace(/^W\//i, '');
+	return header
+		.split(',')
+		.map((part) => part.trim())
+		.some((candidate) => candidate === '*' || candidate.replace(/^W\//i, '') === target);
+}
+
+export const GET: RequestHandler = async ({ params, request }) => {
 	const id = params.id ?? '';
 	if (!ASSET_ID_RE.test(id)) error(404, 'Not found');
 
@@ -35,15 +44,26 @@ export const GET: RequestHandler = async ({ params }) => {
 	const obj = await env.FILES.get(row.r2_key);
 	if (!obj) error(404, 'Not found');
 
+	const headers: Record<string, string> = {
+		'Content-Type': row.content_type,
+		'Cache-Control': 'public, max-age=31536000, immutable',
+		'Access-Control-Allow-Origin': '*',
+		'Cross-Origin-Resource-Policy': 'cross-origin',
+		'X-Content-Type-Options': 'nosniff',
+		'Content-Security-Policy': "sandbox; default-src 'none'"
+	};
+	if (obj.httpEtag) {
+		headers['ETag'] = obj.httpEtag;
+		if (matchesIfNoneMatch(request.headers.get('if-none-match'), obj.httpEtag)) {
+			await obj.body?.cancel?.();
+			return new Response(null, { status: 304, headers });
+		}
+	}
+
 	return new Response(obj.body, {
 		headers: {
-			'Content-Type': row.content_type,
-			'Content-Length': String(obj.size),
-			'Cache-Control': 'public, max-age=31536000, immutable',
-			'Access-Control-Allow-Origin': '*',
-			'Cross-Origin-Resource-Policy': 'cross-origin',
-			'X-Content-Type-Options': 'nosniff',
-			'Content-Security-Policy': "sandbox; default-src 'none'"
+			...headers,
+			'Content-Length': String(obj.size)
 		}
 	});
 };
