@@ -1,6 +1,6 @@
 # `@noruj-cms/mcp` — Noruj CMS MCP Server
 
-Dedicated workspace package for the **Noruj CMS** Model Context Protocol (MCP) server, imported inside `cms/` via the `#mcp` alias (same pattern as `@noruj-cms/ui` via `#ui`).
+Dedicated workspace package for the **Noruj CMS** Model Context Protocol (MCP) server, imported inside `apps/cms/` via the `#mcp` alias (same pattern as `@noruj-cms/ui` via `#ui`).
 
 ## Structure
 
@@ -17,31 +17,31 @@ packages/mcp/
     └── mcp.test.ts      # Unit tests for owner allowlist & OAuth 2.1 helpers
 ```
 
-## Wired Endpoints & Schema (in `cms/`)
+## Wired Endpoints & Schema (in `apps/cms/`)
 
-Because Cloudflare Workers routes and D1 migrations must live inside `cms/`, those thin adapters stay in `cms/` and import directly from `#mcp/*`:
+Because Cloudflare Workers routes and D1 migrations must live inside `apps/cms/`, those thin adapters stay in `apps/cms/` and import directly from `#mcp/*`:
 
-- **Transport**: `cms/src/routes/mcp/+server.ts` (`POST /mcp`)
-- **OAuth Consent UI**: `cms/src/routes/mcp/authorize/+page.server.ts` & `+page.svelte`
+- **Transport**: `apps/cms/src/routes/mcp/+server.ts` (`POST /mcp`)
+- **OAuth Consent UI**: `apps/cms/src/routes/mcp/authorize/+page.server.ts` & `+page.svelte`
 - **OAuth API**:
-  - `cms/src/routes/api/mcp/oauth/register/+server.ts` (Dynamic Client Registration)
-  - `cms/src/routes/api/mcp/oauth/token/+server.ts` (Code / Refresh exchange)
-  - `cms/src/routes/api/mcp/oauth/revoke/+server.ts` (Token revocation)
+  - `apps/cms/src/routes/api/mcp/oauth/register/+server.ts` (Dynamic Client Registration)
+  - `apps/cms/src/routes/api/mcp/oauth/token/+server.ts` (Code / Refresh exchange)
+  - `apps/cms/src/routes/api/mcp/oauth/revoke/+server.ts` (Token revocation)
 - **Discovery Metadata**:
-  - `cms/src/routes/.well-known/openid-configuration/+server.ts`
-  - `cms/src/routes/.well-known/oauth-authorization-server/+server.ts`
-  - `cms/src/routes/.well-known/oauth-protected-resource/+server.ts`
-  - `cms/src/routes/.well-known/oauth-protected-resource/mcp/+server.ts`
-- **D1 Migration**: `cms/migrations/0025_mcp_oauth.sql`
+  - `apps/cms/src/routes/.well-known/openid-configuration/+server.ts`
+  - `apps/cms/src/routes/.well-known/oauth-authorization-server/+server.ts`
+  - `apps/cms/src/routes/.well-known/oauth-protected-resource/+server.ts`
+  - `apps/cms/src/routes/.well-known/oauth-protected-resource/mcp/+server.ts`
+- **D1 Migration**: `apps/cms/migrations/0025_mcp_oauth.sql`
 
 ## How Alias Resolution Works
 
-- `cms/tsconfig.json` maps `#mcp` → `../packages/mcp/src/index.ts`, `#mcp/*` → `../packages/mcp/src/*`, and `#lib` / `#lib/*` → `./src/lib/*`.
-- `cms/vite.config.ts` registers matching `resolve.alias` entries, allows `packages/mcp/src` in `server.fs.allow`, and includes `../packages/mcp/src/**/*.{test,spec}.{js,ts}` in Vitest.
+- `apps/cms/tsconfig.json` maps `#mcp` → `../../packages/mcp/src/index.ts`, `#mcp/*` → `../../packages/mcp/src/*`, and `#lib` / `#lib/*` → `./src/lib/*`.
+- `apps/cms/vite.config.ts` registers matching `resolve.alias` entries, allows `packages/mcp/src` in `server.fs.allow`, and includes `../../packages/mcp/src/**/*.{test,spec}.{js,ts}` in Vitest.
 
 ## Common Workflows
 
 - **Add a new MCP tool**: Add the tool definition and handler in `packages/mcp/src/tools.ts`, and document it in `SERVER_INSTRUCTIONS` in `packages/mcp/src/context.ts` if agents should know about it.
-- **Type-check & sync**: `npm --prefix cms run check`
-- **Run unit tests**: `npm --prefix cms run test:unit -- --run`
-- **Build CMS worker**: `npm --prefix cms run build`
+- **Type-check & sync**: `npm --prefix apps/cms run check`
+- **Run unit tests**: `npm --prefix apps/cms run test:unit -- --run`
+- **Build CMS worker**: `npm --prefix apps/cms run build`

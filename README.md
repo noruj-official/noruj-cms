@@ -9,7 +9,8 @@ Track what you're learning or building privately — docs, Kanban boards, tables
 ```sh
 npx create-noruj-cms@latest my-project
 cd my-project
-npm --prefix cms run db:migrate:local
+npm --prefix apps/cms run db:migrate:local
+cp .env.example .env
 npm run dev
 ```
 
@@ -31,8 +32,9 @@ npx create-noruj-cms@latest my-project \
 
 | Directory | Purpose | Local Dev |
 | --- | --- | --- |
-| [`cms/`](./cms) | Owner-only workspace, Tiptap v3 docs, Jira-lite databases/sprints, AI/RAG, media library (R2), dynamic site routes & theme studio | `http://localhost:5173` |
-| [`web/`](./web) | Zero-database public website reading `/api/public/*` from `FLOW_API_URL` | `http://localhost:5174` |
+| [`apps/cms/`](./apps/cms) | Owner-only workspace, Tiptap v3 docs, Jira-lite databases/sprints, AI/RAG, media library (R2), dynamic site routes & theme studio | `http://localhost:5173` |
+| [`apps/web/`](./apps/web) | Zero-database public website reading `/api/public/*` from `CMS_API_URL` | `http://localhost:5174` |
+| [`packages/mcp/`](./packages/mcp) | Internal unified MCP server (`#mcp`) with OAuth 2.1 + PKCE, resources, prompts, and CMS tools | — |
 | [`packages/ui/`](./packages/ui) | Internal shared design system (6 templates, 6 accent themes, Bits UI v2 primitives) — bundled directly into every scaffold | — |
 | [`packages/create-noruj-cms/`](./packages/create-noruj-cms) | The single published npm package (`npx create-noruj-cms`) | — |
 | [`scripts/`](./scripts) | Parallel dev runner, interactive setup wizard, and unified Cloudflare deploy pipeline | — |
@@ -40,8 +42,8 @@ npx create-noruj-cms@latest my-project \
 ## Commands (From Repo Root)
 
 ```sh
-npm run install:all     # install dependencies in cms/ and web/
-npm run setup           # interactive setup wizard (writes site.config.json)
+npm run install:all     # install dependencies in apps/cms/ and apps/web/
+npm run setup           # interactive setup wizard (writes site.config.json & root .env)
 npm run dev             # run both apps together
 npm run check           # svelte-kit sync + svelte-check in both apps
 npm run build           # build both apps

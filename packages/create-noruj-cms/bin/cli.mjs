@@ -207,15 +207,15 @@ async function main() {
 		'GOOGLE_CLIENT_ID=REPLACE_WITH_GOOGLE_CLIENT_ID',
 		'GOOGLE_CLIENT_SECRET=REPLACE_WITH_GOOGLE_CLIENT_SECRET',
 		`ALLOWED_EMAILS=${ownerEmail}`,
-		`FLOW_D1_NAME=${d1Name}`,
-		`FLOW_R2_BUCKET=${r2Bucket || 'REPLACE_WITH_R2_BUCKET'}`,
+		`CMS_D1_NAME=${d1Name}`,
+		`CMS_R2_BUCKET=${r2Bucket || 'REPLACE_WITH_R2_BUCKET'}`,
 		`SITE_URL=${siteUrl}`
 	].join('\n') + '\n';
 	writeFileSync(resolve(targetDir, cmsDir, '.env.production'), cmsEnv, 'utf8');
 
 	const webEnv = [
 		`PUBLIC_BASE_URL=${siteUrl}`,
-		`FLOW_API_URL=${cmsUrl}`,
+		`CMS_API_URL=${cmsUrl}`,
 		'PUBLIC_TURNSTILE_SITE_KEY=REPLACE_WITH_TURNSTILE_SITE_KEY',
 		'TURNSTILE_SECRET_KEY=REPLACE_WITH_TURNSTILE_SECRET_KEY',
 		'YOUTUBE_API_KEY=REPLACE_WITH_YOUTUBE_API_KEY'

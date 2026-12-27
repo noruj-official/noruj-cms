@@ -16,19 +16,18 @@ function loadSiteConfig() {
 }
 
 const siteConfig = loadSiteConfig();
-const CMS_DIR_NAME = siteConfig.cmsDir || 'cms';
-const WEB_DIR_NAME = siteConfig.webDir || 'web';
+const CMS_DIR_NAME = siteConfig.cmsDir || 'apps/cms';
+const WEB_DIR_NAME = siteConfig.webDir || 'apps/web';
 const CMS_DIR = resolve(ROOT, CMS_DIR_NAME);
 const WEB_DIR = resolve(ROOT, WEB_DIR_NAME);
-const CMS_ENV = resolve(CMS_DIR, '.env.production');
-const WEB_ENV = resolve(WEB_DIR, '.env.production');
+const ROOT_ENV = resolve(ROOT, '.env');
 
-const FLOW_D1_NAME = process.env.FLOW_D1_NAME || siteConfig.d1Name || 'noruj-cms';
+const CMS_D1_NAME = process.env.CMS_D1_NAME || siteConfig.d1Name || 'noruj-cms';
 const CMS_DOMAIN = (process.env.CMS_DOMAIN || siteConfig.cmsDomain || '').trim();
 const SITE_DOMAIN = (process.env.SITE_DOMAIN || siteConfig.siteDomain || '').trim();
 const CMS_URL = (process.env.CMS_URL || siteConfig.cmsUrl || (CMS_DOMAIN ? `https://${CMS_DOMAIN}` : 'http://localhost:5173')).replace(/\/+$/, '');
 const SITE_URL = (process.env.SITE_URL || siteConfig.siteUrl || (SITE_DOMAIN ? `https://${SITE_DOMAIN}` : 'http://localhost:5174')).replace(/\/+$/, '');
-const FLOW_API_URL = (process.env.FLOW_API_URL || CMS_URL).replace(/\/+$/, '');
+const CMS_API_URL = (process.env.CMS_API_URL || CMS_URL).replace(/\/+$/, '');
 
 const CMS_SECRET_KEYS = [
 	'BETTER_AUTH_SECRET',
@@ -124,36 +123,36 @@ function ensureAuth() {
 }
 
 function ensureD1(cmsVars) {
-	console.log(`2/5 Checking D1 database '${FLOW_D1_NAME}' (cf)...`);
-	if (cmsVars.FLOW_D1_ID && !cmsVars.FLOW_D1_ID.startsWith('REPLACE_')) {
-		console.log(`   Using configured FLOW_D1_ID=${cmsVars.FLOW_D1_ID}`);
-		return cmsVars.FLOW_D1_ID;
+	console.log(`2/5 Checking D1 database '${CMS_D1_NAME}' (cf)...`);
+	if (cmsVars.CMS_D1_ID && !cmsVars.CMS_D1_ID.startsWith('REPLACE_')) {
+		console.log(`   Using configured CMS_D1_ID=${cmsVars.CMS_D1_ID}`);
+		return cmsVars.CMS_D1_ID;
 	}
 	if (DRY_RUN) {
-		console.log(`   [dry-run] Would look up or create D1 '${FLOW_D1_NAME}' via cf`);
+		console.log(`   [dry-run] Would look up or create D1 '${CMS_D1_NAME}' via cf`);
 		return 'REPLACE_WITH_D1_DATABASE_ID';
 	}
-	const listOut = run(CMS_DIR, ['cf', 'd1', 'list', '--name', FLOW_D1_NAME, '-q'], { stdio: 'pipe' });
+	const listOut = run(CMS_DIR, ['cf', 'd1', 'list', '--name', CMS_D1_NAME, '-q'], { stdio: 'pipe' });
 	const list = parseJsonFromCf(listOut);
-	let db = Array.isArray(list) ? list.find((d) => d.name === FLOW_D1_NAME) : undefined;
+	let db = Array.isArray(list) ? list.find((d) => d.name === CMS_D1_NAME) : undefined;
 	if (!db) {
-		console.log(`   Creating D1 database '${FLOW_D1_NAME}'...`);
-		run(CMS_DIR, ['cf', 'd1', 'create', '--name', FLOW_D1_NAME]);
-		const afterOut = run(CMS_DIR, ['cf', 'd1', 'list', '--name', FLOW_D1_NAME, '-q'], { stdio: 'pipe' });
+		console.log(`   Creating D1 database '${CMS_D1_NAME}'...`);
+		run(CMS_DIR, ['cf', 'd1', 'create', '--name', CMS_D1_NAME]);
+		const afterOut = run(CMS_DIR, ['cf', 'd1', 'list', '--name', CMS_D1_NAME, '-q'], { stdio: 'pipe' });
 		const after = parseJsonFromCf(afterOut);
-		db = Array.isArray(after) ? after.find((d) => d.name === FLOW_D1_NAME) : undefined;
+		db = Array.isArray(after) ? after.find((d) => d.name === CMS_D1_NAME) : undefined;
 	}
-	if (!db?.uuid) throw new Error(`Could not resolve D1 UUID for '${FLOW_D1_NAME}'`);
-	console.log(`   Found D1 '${FLOW_D1_NAME}' (${db.uuid})`);
+	if (!db?.uuid) throw new Error(`Could not resolve D1 UUID for '${CMS_D1_NAME}'`);
+	console.log(`   Found D1 '${CMS_D1_NAME}' (${db.uuid})`);
 	return db.uuid;
 }
 
 function deployCms(d1Id, cmsVars) {
 	console.log(`3/5 Migrating D1 & deploying CMS (${CMS_URL})...`);
-	const r2 = cmsVars.FLOW_R2_BUCKET || siteConfig.r2Bucket;
+	const r2 = cmsVars.CMS_R2_BUCKET || siteConfig.r2Bucket;
 	const hasR2 = Boolean(r2 && !r2.startsWith('REPLACE_'));
 	if (!hasR2) {
-		console.warn('   ⚠️  FLOW_R2_BUCKET is not configured yet. Deploying CMS without R2 FILES binding.');
+		console.warn('   ⚠️  CMS_R2_BUCKET is not configured yet. Deploying CMS without R2 FILES binding.');
 	}
 
 	const tmpSecrets = resolve(CMS_DIR, '.env.deploy.tmp');
@@ -162,19 +161,21 @@ function deployCms(d1Id, cmsVars) {
 
 		const openRouterKey = cmsVars.OPENROUTER_API_KEY;
 		const hasOpenRouterKey = Boolean(openRouterKey && !openRouterKey.startsWith('REPLACE_'));
+		const adminEmail = (cmsVars.ADMIN_EMAIL || '').trim();
 		const buildEnv = {
 			CMS_DOMAIN,
 			SITE_DOMAIN,
 			CMS_URL,
 			SITE_URL,
-			FLOW_D1_NAME,
-			FLOW_D1_ID: d1Id,
-			...(hasR2 ? { FLOW_R2_BUCKET: r2 } : {}),
-			...(hasOpenRouterKey ? { OPENROUTER_API_KEY: openRouterKey } : {})
+			CMS_D1_NAME,
+			CMS_D1_ID: d1Id,
+			...(hasR2 ? { CMS_R2_BUCKET: r2 } : {}),
+			...(hasOpenRouterKey ? { OPENROUTER_API_KEY: openRouterKey } : {}),
+			...(adminEmail ? { ADMIN_EMAIL: adminEmail } : {})
 		};
 		run(CMS_DIR, ['vite', 'build', '--mode', 'production'], { env: buildEnv });
 
-		const count = writeFilteredSecrets(CMS_ENV, CMS_SECRET_KEYS, tmpSecrets);
+		const count = writeFilteredSecrets(ROOT_ENV, CMS_SECRET_KEYS, tmpSecrets);
 		console.log(`   Passing ${count} active CMS secrets.`);
 		run(CMS_DIR, ['cf', 'deploy', '--secrets-file', tmpSecrets], { env: buildEnv });
 	} finally {
@@ -183,12 +184,12 @@ function deployCms(d1Id, cmsVars) {
 }
 
 function deployWeb() {
-	console.log(`4/5 Building & deploying public site (${SITE_URL}, FLOW_API_URL=${FLOW_API_URL})...`);
-	const buildEnv = { CMS_DOMAIN, SITE_DOMAIN, FLOW_API_URL };
+	console.log(`4/5 Building & deploying public site (${SITE_URL}, CMS_API_URL=${CMS_API_URL})...`);
+	const buildEnv = { CMS_DOMAIN, SITE_DOMAIN, CMS_API_URL };
 	run(WEB_DIR, ['vite', 'build', '--mode', 'production'], { env: buildEnv });
 	const tmpSecrets = resolve(WEB_DIR, '.env.deploy.tmp');
 	try {
-		const count = writeFilteredSecrets(WEB_ENV, WEB_SECRET_KEYS, tmpSecrets);
+		const count = writeFilteredSecrets(ROOT_ENV, WEB_SECRET_KEYS, tmpSecrets);
 		console.log(`   Passing ${count} active site secrets.`);
 		run(WEB_DIR, ['cf', 'deploy', '--secrets-file', tmpSecrets], { env: buildEnv });
 	} finally {
@@ -205,16 +206,16 @@ try {
 		console.error('so your existing worker names, domains, and URLs are not replaced by defaults.\n');
 		process.exit(1);
 	}
-	if (!DRY_RUN && (CMS_URL.includes('localhost') || SITE_URL.includes('localhost') || FLOW_API_URL.includes('localhost'))) {
-		console.error(`\nRefusing to deploy with localhost URLs (CMS_URL=${CMS_URL}, SITE_URL=${SITE_URL}, FLOW_API_URL=${FLOW_API_URL}).`);
+	if (!DRY_RUN && (CMS_URL.includes('localhost') || SITE_URL.includes('localhost') || CMS_API_URL.includes('localhost'))) {
+		console.error(`\nRefusing to deploy with localhost URLs (CMS_URL=${CMS_URL}, SITE_URL=${SITE_URL}, CMS_API_URL=${CMS_API_URL}).`);
 		console.error('Update site.config.json or run `npm run setup` with your real domains or *.workers.dev subdomain.\n');
 		process.exit(1);
 	}
 
 	ensureAuth();
-	const cmsVars = parseDotEnv(CMS_ENV);
-	const d1Id = ensureD1(cmsVars);
-	deployCms(d1Id, cmsVars);
+	const envVars = parseDotEnv(ROOT_ENV);
+	const d1Id = ensureD1(envVars);
+	deployCms(d1Id, envVars);
 	deployWeb();
 	console.log('\n5/5 Done! Both apps are ready.');
 } catch (err) {

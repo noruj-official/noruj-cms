@@ -1,10 +1,11 @@
 # Self-Hosting & Deployment Guide
 
-Noruj CMS pairs two Cloudflare-native SvelteKit apps backed by a single shared design system (`packages/ui/`):
+Noruj CMS pairs two Cloudflare-native SvelteKit apps under `apps/` backed by shared packages (`packages/ui/`, `packages/mcp/`) and a single root `.env`:
 
-- **CMS & Workspace (`cms/`)** — Owner-only Notion-style docs, Jira-lite boards/tables/calendar/sprints, media storage (R2), AI/RAG, and headless publishing backed by Cloudflare D1 + Better Auth.
-- **Public Website (`web/`)** — Zero-database public site reading published content from the CMS via HTTP (`FLOW_API_URL`).
+- **CMS & Workspace (`apps/cms/`)** — Owner-only Notion-style docs, Jira-lite boards/tables/calendar/sprints, media storage (R2), AI/RAG, and headless publishing backed by Cloudflare D1 + Better Auth.
+- **Public Website (`apps/web/`)** — Zero-database public site reading published content from the CMS via HTTP (`CMS_API_URL`).
 - **Shared Design System (`packages/ui/`)** — Canonical Tailwind v4 tokens, 6 visual templates, 6 accent themes, motion helpers, and Bits UI v2 primitives.
+- **MCP Server (`packages/mcp/`)** — Unified OAuth 2.1 + JSON-RPC 2.0 MCP server (`#mcp`).
 
 ## Option A — Domain-Free (`*.workers.dev`) Setup
 
@@ -32,7 +33,7 @@ npm run setup -- \
   --owner-email you@example.com
 ```
 
-Or simply run `npm run setup` for the interactive wizard. This generates `site.config.json` and scaffolds missing keys in `<cmsDir>/.env.production` and `<webDir>/.env.production` without overwriting existing secrets.
+Or simply run `npm run setup` for the interactive wizard. This generates `site.config.json` and scaffolds missing keys in the unified root `.env` without overwriting existing secrets.
 
 ## Google OAuth & Deployment
 
@@ -40,7 +41,7 @@ Or simply run `npm run setup` for the interactive wizard. This generates `site.c
    ```text
    <CMS_URL>/api/auth/callback/google
    ```
-2. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `<cmsDir>/.env.production`.
+2. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in root `.env` (copied from `.env.example`).
 3. Log in to Cloudflare:
    ```bash
    npx cf auth login
@@ -57,9 +58,9 @@ Or simply run `npm run setup` for the interactive wizard. This generates `site.c
 ## Local Development
 
 ```bash
-npm --prefix cms run db:migrate:local
+npm --prefix apps/cms run db:migrate:local
 npm run dev
 ```
 
 - CMS runs on `http://localhost:5173`
-- Public site runs on `http://localhost:5174` (automatically wired to `FLOW_API_URL=http://localhost:5173`)
+- Public site runs on `http://localhost:5174` (automatically wired to `CMS_API_URL=http://localhost:5173`)

@@ -1,0 +1,17 @@
+{
+	"$schema": "./node_modules/wrangler/config-schema.json",
+	"name": "noruj-cms-site",
+	"main": ".cloudflare/output/v1/workers/default/bundle/index.js",
+	"compatibility_date": "2026-11-01",
+	"compatibility_flags": ["nodejs_compat"],
+	"observability": {
+		"enabled": true
+	},
+	"assets": {
+		"binding": "ASSETS",
+		"directory": ".cloudflare/output/v1/workers/default/assets"
+	},
+	"vars": {
+		"CMS_API_URL": "http://localhost:5173"
+	}
+}

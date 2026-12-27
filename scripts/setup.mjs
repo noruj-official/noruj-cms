@@ -114,10 +114,9 @@ async function main() {
 	const dryRun = Boolean(flags['dry-run']);
 	const current = readExistingConfig();
 
-	const cmsDir = String(flags['cms-dir'] || current.cmsDir || 'cms').trim();
-	const webDir = String(flags['web-dir'] || current.webDir || 'web').trim();
-	const cmsEnvPath = resolve(ROOT, cmsDir, '.env.production');
-	const webEnvPath = resolve(ROOT, webDir, '.env.production');
+	const cmsDir = String(flags['cms-dir'] || current.cmsDir || 'apps/cms').trim();
+	const webDir = String(flags['web-dir'] || current.webDir || 'apps/web').trim();
+	const rootEnvPath = resolve(ROOT, '.env');
 
 	const hasDomainFlags = Boolean(flags['site-domain'] && flags['cms-domain']);
 	const hasWorkersDevFlag = Boolean(flags['workers-dev']);
@@ -235,45 +234,38 @@ async function main() {
 	console.log(`  D1 Database:  ${d1Name}${r2Bucket ? `   R2 Bucket: ${r2Bucket}` : '   (R2 skipped)'}`);
 
 	if (dryRun) {
-		console.log('\n[dry-run] Would write site.config.json and scaffold missing keys in .env.production files.');
+		console.log('\n[dry-run] Would write site.config.json and scaffold missing keys in root .env.');
 		return;
 	}
 
 	writeFileSync(CONFIG_PATH, JSON.stringify(config, null, '\t') + '\n', 'utf8');
 	console.log(`\n✓ Wrote ${CONFIG_PATH}`);
 
-	const cmsAdded = mergeDotEnv(
-		cmsEnvPath,
+	const envAdded = mergeDotEnv(
+		rootEnvPath,
 		{
 			BETTER_AUTH_SECRET: randomBytes(32).toString('base64url'),
 			GOOGLE_CLIENT_ID: 'REPLACE_WITH_GOOGLE_CLIENT_ID',
 			GOOGLE_CLIENT_SECRET: 'REPLACE_WITH_GOOGLE_CLIENT_SECRET',
 			ALLOWED_EMAILS: ownerEmail || 'you@example.com',
-			FLOW_D1_NAME: d1Name,
-			FLOW_R2_BUCKET: r2Bucket || 'REPLACE_WITH_R2_BUCKET',
-			SITE_URL: siteUrl
-		},
-		dryRun
-	);
-	console.log(`✓ Updated ${cmsDir}/.env.production (${cmsAdded} new key(s) added)`);
-
-	const webAdded = mergeDotEnv(
-		webEnvPath,
-		{
+			ADMIN_EMAIL: ownerEmail ? ownerEmail.split(',')[0].trim() : 'you@example.com',
+			CMS_D1_NAME: d1Name,
+			CMS_R2_BUCKET: r2Bucket || 'REPLACE_WITH_R2_BUCKET',
+			SITE_URL: siteUrl,
 			PUBLIC_BASE_URL: siteUrl,
-			FLOW_API_URL: cmsUrl,
+			CMS_API_URL: cmsUrl,
 			PUBLIC_TURNSTILE_SITE_KEY: 'REPLACE_WITH_TURNSTILE_SITE_KEY',
 			TURNSTILE_SECRET_KEY: 'REPLACE_WITH_TURNSTILE_SECRET_KEY',
 			YOUTUBE_API_KEY: 'REPLACE_WITH_YOUTUBE_API_KEY'
 		},
 		dryRun
 	);
-	console.log(`✓ Updated ${webDir}/.env.production (${webAdded} new key(s) added)`);
+	console.log(`✓ Updated .env (${envAdded} new key(s) added)`);
 
 	console.log('\nNext steps:');
 	console.log('  1. Add this Google OAuth redirect URI in Google Cloud Console:');
 	console.log(`     ${cmsUrl}/api/auth/callback/google`);
-	console.log(`  2. Fill in GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in ${cmsDir}/.env.production`);
+	console.log('  2. Fill in GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in root .env');
 	console.log('  3. Run: npx cf auth login');
 	console.log('  4. Preview and deploy:');
 	console.log('     npm run deploy:dry-run');

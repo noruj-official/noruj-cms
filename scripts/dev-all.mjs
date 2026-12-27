@@ -13,8 +13,8 @@ function loadSiteConfig() {
 }
 
 const cfg = loadSiteConfig();
-const cmsDir = cfg.cmsDir || 'cms';
-const webDir = cfg.webDir || 'web';
+const cmsDir = cfg.cmsDir || 'apps/cms';
+const webDir = cfg.webDir || 'apps/web';
 const cmsPort = process.env.CMS_PORT || '5173';
 const webPort = process.env.WEB_PORT || '5174';
 
@@ -46,7 +46,7 @@ for (const app of apps) {
 		cwd: app.cwd,
 		env: {
 			...process.env,
-			FLOW_API_URL: `http://localhost:${cmsPort}`,
+			CMS_API_URL: `http://localhost:${cmsPort}`,
 			SITE_URL: `http://localhost:${webPort}`
 		},
 		stdio: ['ignore', 'pipe', 'pipe']
