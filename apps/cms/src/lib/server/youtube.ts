@@ -197,9 +197,12 @@ async function ytApi(
 	url.search = new URLSearchParams({ ...params, part: 'id,' + params.part }).toString();
 	const response = await fetch(url, {
 		headers: { "X-Goog-Api-Key": apiKey },
-		redirect: "error",
+		redirect: "manual",
 		signal: AbortSignal.timeout(TIMEOUT_MS)
 	}).catch(() => { throw new YouTubeRequestError(`YouTube API ${endpoint}: connection failed or timed out`); });
+	if (response.status >= 300 && response.status < 400) {
+		throw new YouTubeRequestError(`YouTube API ${endpoint}: unexpected redirect (HTTP ${response.status})`);
+	}
 	const body = await response.json().catch(() => null);
 	if (!response.ok) {
 		const failure = z.object({
@@ -380,8 +383,11 @@ export async function getYouTubeCatalog(apiKey: string, channelHandle: string): 
 // unavailable. Keep its entries separate from the full, classified catalog.
 async function youtubeText(path: string): Promise<string> {
 	const res = await fetch('https://www.youtube.com' + path, {
-		redirect: 'error', signal: AbortSignal.timeout(3000)
+		redirect: 'manual', signal: AbortSignal.timeout(3000)
 	});
+	if (res.status >= 300 && res.status < 400) {
+		throw new YouTubeRequestError(`YouTube public feed: unexpected redirect (HTTP ${res.status})`);
+	}
 	if (!res.ok) throw new YouTubeRequestError(`YouTube public feed: HTTP ${res.status}`);
 	return readHeadBytes(res, 512 * 1024);
 }

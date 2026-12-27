@@ -114,3 +114,16 @@ it('reports an uploads permission failure even when the channel lookup succeeds'
 	const result = await testYouTubeChannel('secret', '@preview').catch(youtubeDiagnostic);
 	expect(result).toBe('YouTube API playlistItems: HTTP 403 (quotaExceeded)');
 });
+
+it('uses redirect manual for Workers compatibility and rejects 3xx redirects', async () => {
+	const fetch = vi.fn()
+		.mockResolvedValueOnce(new Response('', { status: 302, headers: { Location: 'https://evil.example' } }))
+		.mockResolvedValueOnce(new Response('', { status: 301, headers: { Location: 'https://evil.example' } }));
+	vi.stubGlobal('fetch', fetch);
+	expect(await testYouTubeChannel('secret', '@redirect').catch(youtubeDiagnostic))
+		.toBe('YouTube API channels: unexpected redirect (HTTP 302)');
+	expect(fetch.mock.calls[0][1].redirect).toBe('manual');
+	expect(await recentYouTubeUploads('@redirect').catch(youtubeDiagnostic))
+		.toBe('YouTube public feed: unexpected redirect (HTTP 301)');
+	expect(fetch.mock.calls[1][1].redirect).toBe('manual');
+});
