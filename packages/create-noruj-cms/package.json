@@ -15,9 +15,14 @@
 	"type": "module",
 	"author": "Shaik Noor (noruj.com)",
 	"bin": {
-		"create-noruj-cms": "./bin/cli.mjs"
+		"create-noruj-cms": "bin/cli.mjs"
 	},
-	"files": ["bin", "scripts", "template", "README.md"],
+	"files": [
+		"bin",
+		"scripts",
+		"template",
+		"README.md"
+	],
 	"engines": {
 		"node": ">=20"
 	},
