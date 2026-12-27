@@ -8,6 +8,7 @@
 	import { cubicOut } from "svelte/easing";
 	import { fly } from "svelte/transition";
 	import Seo from "#lib/components/Seo.svelte";
+	import PageBlocks from "#ui/components/PageBlocks.svelte";
 	import { formatDuration } from "#lib/shared/youtube";
 	import { SOCIAL, SITE, START_HERE, VIDEO_ERAS, YOUTUBE_CHANNEL_HANDLE } from "#lib/shared/site";
 
@@ -154,6 +155,20 @@
 		{/each}
 	</div>
 {:then catalog}
+	{#if data.customVideosPage && data.customVideosPage.blocks.some((b) => !b.hidden)}
+		<PageBlocks
+			blocks={data.customVideosPage.blocks}
+			siteData={{
+				brand: data.brand,
+				navLinks: data.navLinks,
+				youtubeUrl: ytUrl,
+				videos: catalog.videos,
+				shorts: catalog.shorts,
+				playlists: catalog.playlists,
+				videoStats: catalog.stats,
+			}}
+		/>
+	{:else}
 	<section class="page-hero">
 		<div>
 			<p class="eyebrow">{videosEyebrow}</p>
@@ -423,5 +438,6 @@
 				</div>
 			</Tabs.Content>
 		</Tabs.Root>
+	{/if}
 	{/if}
 {/await}

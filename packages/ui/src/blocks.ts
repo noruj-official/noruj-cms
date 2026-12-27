@@ -1,3 +1,10 @@
+import {
+	CUSTOM_BLOCK_SNIPPETS,
+	CUSTOM_CHROME_SLUGS,
+	sanitizeCustomNodes,
+	type CustomNode
+} from './custom-blocks.ts';
+
 export type BlockType =
 	| 'hero'
 	| 'rich_text'
@@ -15,7 +22,15 @@ export type BlockType =
 	| 'timeline'
 	| 'media'
 	| 'embed'
-	| 'spacer';
+	| 'spacer'
+	| 'custom';
+
+export interface CustomBlock extends BaseBlock {
+	type: 'custom';
+	label: string;
+	nodes: CustomNode[];
+	source?: 'manual' | 'mcp';
+}
 
 export type BlockSpacing = 'none' | 'sm' | 'md' | 'lg';
 export type BlockSurface = 'default' | 'muted' | 'elevated' | 'accent' | 'transparent';
@@ -274,7 +289,8 @@ export type PageBlock =
 	| TimelineBlock
 	| MediaBlock
 	| EmbedBlock
-	| SpacerBlock;
+	| SpacerBlock
+	| CustomBlock;
 
 export interface SitePageSeo {
 	title: string;
@@ -332,7 +348,8 @@ export const BLOCK_CATALOG: BlockCatalogEntry[] = [
 	{ type: 'gallery', label: 'Image Gallery', description: 'Responsive multi-column photo grid with captions.', category: 'Media' },
 	{ type: 'media', label: 'Image / Media', description: 'Responsive image with aspect ratio and caption.', category: 'Media' },
 	{ type: 'embed', label: 'YouTube Video', description: 'Privacy-enhanced youtube-nocookie.com embed.', category: 'Media' },
-	{ type: 'spacer', label: 'Spacer / Divider', description: 'Vertical rhythm or subtle hairline divider.', category: 'Layout' }
+	{ type: 'spacer', label: 'Spacer / Divider', description: 'Vertical rhythm or subtle hairline divider.', category: 'Layout' },
+	{ type: 'custom', label: 'Custom Layout', description: 'CSP-safe recursive layout tree with live feeds and chrome.', category: 'Layout' }
 ];
 
 export interface BlockPreset {
@@ -442,6 +459,7 @@ export function slugifyPageTitle(input: string): string {
 
 export function isValidPageSlug(slug: string, opts: { allowSystem?: boolean } = {}): boolean {
 	if (!slug || slug.length > 64) return false;
+	if (opts.allowSystem && CUSTOM_CHROME_SLUGS.has(slug)) return true;
 	if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) return false;
 	if (opts.allowSystem && SYSTEM_PAGE_SLUGS.has(slug)) return true;
 	return !RESERVED_PAGE_SLUGS.has(slug);
@@ -825,6 +843,14 @@ export function sanitizePageBlock(raw: unknown): PageBlock | null {
 				size: oneOf(obj.size, ['sm', 'md', 'lg'] as const, 'md'),
 				showDivider: Boolean(obj.showDivider)
 			};
+		case 'custom':
+			return {
+				...base,
+				type: 'custom',
+				label: str(obj.label, 120).trim() || 'Custom layout',
+				nodes: sanitizeCustomNodes(obj.nodes),
+				source: obj.source === 'mcp' ? 'mcp' : 'manual'
+			};
 	}
 }
 
@@ -1134,6 +1160,16 @@ export function createDefaultBlock(type: BlockType): PageBlock {
 				spacing: 'none',
 				size: 'md',
 				showDivider: true
+			};
+		case 'custom':
+			return {
+				id,
+				type: 'custom',
+				hidden: false,
+				spacing: 'md',
+				label: 'Custom Layout',
+				source: 'manual',
+				nodes: structuredClone(CUSTOM_BLOCK_SNIPPETS[0].nodes)
 			};
 	}
 }

@@ -21,6 +21,11 @@
 		type BlockSurface,
 		type PageBlock
 	} from '#ui/blocks.js';
+	import {
+		CUSTOM_BLOCK_SNIPPETS,
+		countCustomNodes,
+		validateCustomNodes
+	} from '#ui/custom-blocks.js';
 	import { inputClass, labelClass, monoInputClass } from '../content-editor/styles.js';
 
 	interface Props {
@@ -30,6 +35,48 @@
 
 	let { block, onUpdate }: Props = $props();
 	let inspectorTab = $state<'content' | 'style' | 'visibility'>('content');
+	let customJsonDraft = $state('');
+	let customJsonBlockId = $state('');
+	let customJsonError = $state('');
+	let customJsonWarnings = $state<string[]>([]);
+
+	$effect(() => {
+		if (block.type === 'custom' && block.id !== customJsonBlockId) {
+			customJsonBlockId = block.id;
+			customJsonDraft = JSON.stringify(block.nodes, null, 2);
+			customJsonError = '';
+			customJsonWarnings = [];
+		}
+	});
+
+	function applyCustomJson() {
+		if (block.type !== 'custom') return;
+		try {
+			const parsed = JSON.parse(customJsonDraft);
+			if (!Array.isArray(parsed)) {
+				customJsonError = 'Root JSON value must be an array of custom nodes.';
+				return;
+			}
+			const result = validateCustomNodes(parsed);
+			customJsonError = '';
+			customJsonWarnings = result.warnings;
+			customJsonDraft = JSON.stringify(result.nodes, null, 2);
+			patch({ nodes: result.nodes });
+		} catch (cause) {
+			customJsonError = cause instanceof Error ? cause.message : 'Invalid JSON.';
+		}
+	}
+
+	function loadCustomSnippet(snippetId: string) {
+		if (block.type !== 'custom') return;
+		const snippet = CUSTOM_BLOCK_SNIPPETS.find((s) => s.id === snippetId);
+		if (!snippet) return;
+		const cloned = structuredClone(snippet.nodes);
+		customJsonDraft = JSON.stringify(cloned, null, 2);
+		customJsonError = '';
+		customJsonWarnings = [];
+		patch({ label: snippet.label, nodes: cloned, source: 'manual' });
+	}
 
 	const spacingOptions = [
 		{ value: 'none', label: '0' },
@@ -1076,6 +1123,91 @@
 					id="blk-spacer-divider"
 				/>
 			</label>
+		</div>
+
+	{:else if block.type === 'custom'}
+		<div class="space-y-3">
+			<div class="space-y-1">
+				<div class="flex items-center justify-between gap-2">
+					<label for="blk-custom-label" class={labelClass}>Block label</label>
+					{#if block.source === 'mcp'}
+						<span class="rounded-full bg-accent/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-accent">MCP</span>
+					{/if}
+				</div>
+				<input
+					id="blk-custom-label"
+					type="text"
+					value={block.label}
+					oninput={(e) => patch({ label: e.currentTarget.value })}
+					placeholder="Custom layout"
+					class={inputClass}
+				/>
+			</div>
+
+			<div class="space-y-1.5">
+				<span class={labelClass}>Starter templates</span>
+				<div class="flex flex-wrap gap-1.5">
+					{#each CUSTOM_BLOCK_SNIPPETS as snippet (snippet.id)}
+						<button
+							type="button"
+							onclick={() => loadCustomSnippet(snippet.id)}
+							class="cursor-pointer rounded-lg border border-border bg-surface-alt/60 px-2.5 py-1 text-[11px] font-medium text-text transition-colors hover:border-accent/40 hover:bg-surface-alt"
+						>
+							{snippet.label}
+						</button>
+					{/each}
+				</div>
+			</div>
+
+			<div class="space-y-1.5">
+				<div class="flex items-center justify-between gap-2">
+					<label for="blk-custom-json" class={labelClass}>Layout tree JSON</label>
+					<span class="font-mono text-[10px] text-muted">{countCustomNodes(block.nodes)} nodes</span>
+				</div>
+				<textarea
+					id="blk-custom-json"
+					rows={14}
+					bind:value={customJsonDraft}
+					spellcheck="false"
+					class={[monoInputClass, 'min-h-[240px] resize-y text-[11px] leading-relaxed']}
+				></textarea>
+				{#if customJsonError}
+					<p class="flex items-start gap-1.5 rounded-lg border border-danger/30 bg-danger/10 px-2.5 py-1.5 text-[11px] text-danger">
+						<AlertCircle size={13} class="mt-0.5 shrink-0" />
+						<span>{customJsonError}</span>
+					</p>
+				{/if}
+				{#if customJsonWarnings.length > 0}
+					<ul class="space-y-1 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-700 dark:text-amber-300">
+						{#each customJsonWarnings as w, idx (`warn_${idx}`)}
+							<li>{w}</li>
+						{/each}
+					</ul>
+				{/if}
+				<div class="flex items-center justify-end gap-2">
+					<button
+						type="button"
+						onclick={() => {
+							customJsonDraft = JSON.stringify(block.nodes, null, 2);
+							customJsonError = '';
+							customJsonWarnings = [];
+						}}
+						class="cursor-pointer rounded-lg border border-border px-2.5 py-1.5 text-[11px] font-medium text-muted hover:text-text"
+					>
+						Reset
+					</button>
+					<button
+						type="button"
+						onclick={applyCustomJson}
+						class="cursor-pointer rounded-lg bg-accent px-3 py-1.5 text-[11px] font-semibold text-white hover:opacity-90"
+					>
+						Apply JSON
+					</button>
+				</div>
+				<p class="text-[11px] leading-relaxed text-muted">
+					CSP-safe declarative nodes only (no raw HTML/JS). Use MCP tools <code class="font-mono text-[10px]">site_pages_update</code> or <code class="font-mono text-[10px]">site_chrome_set</code> to build custom sections, headers, footers, video hubs, and blog feeds from an LLM.
+				</p>
+			</div>
 		</div>
 	{/if}
 	</Tabs.Content>

@@ -83,7 +83,19 @@
 		noindex={data.customPage.seo.noindex}
 		schema={customPageSchema}
 	/>
-	<PageBlocks blocks={data.customPage.blocks} />
+	<PageBlocks
+		blocks={data.customPage.blocks}
+		siteData={{
+			brand: data.brand,
+			navLinks: data.navLinks,
+			youtubeUrl: data.youtubeUrl,
+			entries: data.entries,
+			videos: data.videoCatalog?.videos ?? [],
+			shorts: data.videoCatalog?.shorts ?? [],
+			playlists: data.videoCatalog?.playlists ?? [],
+			videoStats: data.videoCatalog?.stats ?? null,
+		}}
+	/>
 {:else if data.isVideos}
 	<VideosPage data={data as unknown as Parameters<typeof VideosPage>[1]["data"]} />
 {:else if data.route}

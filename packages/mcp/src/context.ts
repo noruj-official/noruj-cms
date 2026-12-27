@@ -1,4 +1,5 @@
 import { BLOCK_CATALOG, BLOCK_PRESETS } from '#ui/blocks.js';
+import { CUSTOM_BLOCK_SPEC } from '#ui/custom-blocks.js';
 import { SITE_TEMPLATES } from '#ui/templates.js';
 import { ACCENT_OPTIONS, THEME_MODES } from '#ui/theme.js';
 import { env } from 'cloudflare:workers';
@@ -29,7 +30,8 @@ export const SERVER_INSTRUCTIONS = `You are connected to the unified **Noruj CMS
    - Structured brand, SEO, social, header announcement/CTA, footer, home, about, videos, and lab copy.
 2. **Site Page Builder (\`site_pages_*\`)**:
    - Manage the live public pages including system pages (\`home\` → \`/\`, \`about\` → \`/about\`) and custom URL pages (\`/<slug>\`).
-   - 17 structured blocks (\`hero\`, \`split\`, \`features\`, \`cards\`, \`pricing\`, \`testimonials\`, \`logo_cloud\`, \`timeline\`, \`cta\`, \`stats\`, \`rich_text\`, \`quote\`, \`faq\`, \`gallery\`, \`media\`, \`embed\`, \`spacer\`) + 6 one-click presets (\`hero-proof\`, \`features-stats\`, \`pricing-faq\`, \`social-proof\`, \`process-story\`, \`visual-showcase\`).
+   - 18 structured blocks (\`hero\`, \`split\`, \`features\`, \`cards\`, \`pricing\`, \`testimonials\`, \`logo_cloud\`, \`timeline\`, \`cta\`, \`stats\`, \`rich_text\`, \`quote\`, \`faq\`, \`gallery\`, \`media\`, \`embed\`, \`spacer\`, and **\`custom\`** recursive layout AST) + 6 one-click presets (\`hero-proof\`, \`features-stats\`, \`pricing-faq\`, \`social-proof\`, \`process-story\`, \`visual-showcase\`).
+   - **Full Custom Layouts & Chrome (\`custom\` block + \`site_chrome_set\`)**: Build completely custom CSP-safe sections, **custom header (\`_header\`)**, **custom footer (\`_footer\`)**, and **custom videos page (\`_videos\`)** using 24 declarative node primitives including live data feeds (\`videos_feed\`, \`entries_feed\`) and chrome primitives (\`brand\`, \`nav\`, \`theme_toggle\`, \`search_link\`, \`social_links\`). Always call \`site_block_validate\` to dry-run validate complex custom node trees.
    - Full per-block controls (\`hidden\`, \`spacing\`, \`surface\`, \`anchorId\`, \`hideOnMobile\`, \`hideOnDesktop\`) and per-page SEO (\`title\`, \`description\`, \`canonical\`, \`ogImageUrl\`, \`noindex\`, \`schemaType\`).
 3. **Navigation Routes & Redirects (\`site_routes_*\`, \`site_redirects_*\`)**:
    - Add/reorder/hide top-level collection routes (like \`lab\`), built-in routes, and 301/302/308 redirects.
@@ -118,6 +120,7 @@ export async function readMcpResource(uri: string, user: McpUser): Promise<{ mim
 					{
 						blocks: BLOCK_CATALOG,
 						presets: BLOCK_PRESETS,
+						customBlock: CUSTOM_BLOCK_SPEC,
 						baseBlockControls: {
 							id: 'string (optional unique id)',
 							type: 'block type from catalog',
@@ -129,7 +132,7 @@ export async function readMcpResource(uri: string, user: McpUser): Promise<{ mim
 							hideOnDesktop: 'boolean'
 						},
 						howToApply:
-							'Call site_pages_create or site_pages_update with blocks array, or site_pages_apply_preset to append a curated preset.'
+							'Call site_pages_create or site_pages_update with blocks array (including type: "custom" blocks with nodes[]), site_chrome_set for _header/_footer/_videos, or site_pages_apply_preset to append a curated preset.'
 					},
 					null,
 					2

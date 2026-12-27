@@ -156,6 +156,8 @@
 				return block.title || block.youtubeId || 'YouTube embed';
 			case 'spacer':
 				return block.showDivider ? `Divider (${block.size})` : `Spacer (${block.size})`;
+			case 'custom':
+				return block.label || `Custom (${block.nodes.length} nodes)`;
 		}
 	}
 </script>

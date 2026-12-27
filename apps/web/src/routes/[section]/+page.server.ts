@@ -2,24 +2,34 @@ import { error } from "@sveltejs/kit";
 import { fetchFlowLabFeed, fetchFlowSitePage } from "#lib/server/flow-api";
 import { loadVideoPageCatalog } from "#lib/server/youtube";
 import { labCategorySchema } from "#lib/shared/schemas";
+import { CUSTOM_CHROME_SLUGS, treeUsesLiveData } from "#ui/custom-blocks.js";
 import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ params, url, setHeaders, parent }) => {
 	const { routes, youtube, siteContent } = await parent();
 
+	if (CUSTOM_CHROME_SLUGS.has(params.section)) {
+		throw error(404, "Page not found");
+	}
+
 	if (youtube?.enabled !== false && youtube?.routeSlug && params.section === youtube.routeSlug) {
 		setHeaders({
 			"cache-control": "no-cache",
 		});
-		const catalog = loadVideoPageCatalog();
+		const [catalog, customVideosPage] = await Promise.all([
+			loadVideoPageCatalog(),
+			fetchFlowSitePage("_videos").catch(() => null),
+		]);
 		return {
 			isCustomPage: false as const,
 			customPage: null,
 			isVideos: true as const,
 			catalog,
+			customVideosPage,
 			siteContent,
 			route: null,
 			entries: [],
+			videoCatalog: null,
 			category: undefined,
 			categories: [],
 			categoryLabels: { singular: "Category", plural: "Categories" },
@@ -30,6 +40,16 @@ export const load: PageServerLoad = async ({ params, url, setHeaders, parent }) 
 	if (!route) {
 		const customPage = await fetchFlowSitePage(params.section);
 		if (customPage) {
+			const needsVideos = customPage.blocks.some(
+				(b) => !b.hidden && b.type === "custom" && treeUsesLiveData(b.nodes).videos,
+			);
+			const needsEntries = customPage.blocks.some(
+				(b) => !b.hidden && b.type === "custom" && treeUsesLiveData(b.nodes).entries,
+			);
+			const [feed, videoCatalog] = await Promise.all([
+				needsEntries ? fetchFlowLabFeed({ limit: 24 }).catch(() => null) : Promise.resolve(null),
+				needsVideos ? loadVideoPageCatalog() : Promise.resolve(null),
+			]);
 			setHeaders({
 				"cache-control": "public, max-age=0, s-maxage=300, stale-while-revalidate=3600",
 			});
@@ -38,10 +58,11 @@ export const load: PageServerLoad = async ({ params, url, setHeaders, parent }) 
 				customPage,
 				isVideos: false as const,
 				route: null,
-				entries: [],
+				entries: feed?.entries ?? [],
+				videoCatalog,
 				category: undefined,
-				categories: [],
-				categoryLabels: { singular: "Category", plural: "Categories" },
+				categories: feed?.categories ?? [],
+				categoryLabels: feed?.categoryLabels ?? { singular: "Category", plural: "Categories" },
 			};
 		}
 		throw error(404, "Page not found");
@@ -61,6 +82,7 @@ export const load: PageServerLoad = async ({ params, url, setHeaders, parent }) 
 		isVideos: false as const,
 		route,
 		entries,
+		videoCatalog: null,
 		category,
 		categories,
 		categoryLabels,

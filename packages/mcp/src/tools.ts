@@ -3,6 +3,9 @@ import {
 	BLOCK_PRESETS,
 	sanitizePageBlocks
 } from '#ui/blocks.js';
+import {
+	validateCustomNodes
+} from '#ui/custom-blocks.js';
 import { categoryInputSchema, labPublishInputSchema, siteRouteInputSchema } from '#lib/lab.js';
 import { createPageSchema, createRowSchema, movePageSchema, updatePageSchema, updateRowSchema } from '#lib/schemas.js';
 import {
@@ -345,7 +348,7 @@ export const MCP_TOOLS: McpToolDef[] = [
 	},
 	{
 		name: 'site_pages_create',
-		description: 'Create a new custom Site Builder page with structured blocks and SEO metadata. Read `noruj://guide/builder-blocks` for all 17 block schemas.',
+		description: 'Create a new custom Site Builder page with structured blocks (including `type: "custom"` declarative layout trees with live video/blog feeds). Read `noruj://guide/builder-blocks` for all 18 block schemas.',
 		inputSchema: {
 			type: 'object',
 			properties: {
@@ -444,6 +447,91 @@ export const MCP_TOOLS: McpToolDef[] = [
 			const res = await updateSitePage(user.id, page.id, { blocks: nextBlocks });
 			if (!res.ok) throw new Error(res.error);
 			return { page: res.page, presetApplied: preset.id };
+		}
+	},
+	{
+		name: 'site_block_validate',
+		description: 'Dry-run validate a `custom` block node tree (checks node types, depth, count, URLs, and live data bindings) before saving.',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				nodes: { type: 'array', items: { type: 'object' } }
+			},
+			required: ['nodes'],
+			additionalProperties: false
+		},
+		annotations: { readOnlyHint: true, idempotentHint: true },
+		handler: async (args) => {
+			const validation = validateCustomNodes(args.nodes);
+			return {
+				valid: validation.warnings.length === 0,
+				nodeCount: validation.nodeCount,
+				maxDepth: validation.maxDepth,
+				usesVideos: validation.usesVideos,
+				usesEntries: validation.usesEntries,
+				warnings: validation.warnings,
+				sanitizedNodes: validation.nodes
+			};
+		}
+	},
+	{
+		name: 'site_chrome_set',
+		description: 'Create, update, publish, or reset a global site chrome/page slot (`_header`, `_footer`, or `_videos`) using structured or `custom` blocks. Read `noruj://guide/builder-blocks` for chrome and live feed primitives.',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				slot: { type: 'string', enum: ['_header', '_footer', '_videos'] },
+				mode: { type: 'string', enum: ['set', 'reset'], description: 'Default: set. Reset removes custom blocks by setting draft with empty blocks so built-in UI is used.' },
+				status: { type: 'string', enum: ['draft', 'published'], description: 'Default: published' },
+				blocks: { type: 'array', items: { type: 'object' } }
+			},
+			required: ['slot'],
+			additionalProperties: false
+		},
+		annotations: { destructiveHint: false, idempotentHint: true },
+		write: true,
+		handler: async (args, user) => {
+			const slot = asString(args.slot);
+			if (!['_header', '_footer', '_videos'].includes(slot)) {
+				throw new Error('slot must be one of: _header, _footer, _videos');
+			}
+			const titleMap: Record<string, string> = {
+				_header: 'Site Header',
+				_footer: 'Site Footer',
+				_videos: 'Videos Page'
+			};
+			const existing = (await listSitePages(user.id)).find((p) => p.slug === slot);
+			if (args.mode === 'reset') {
+				if (!existing) return { slot, reset: true, page: null };
+				const res = await updateSitePage(user.id, existing.id, { status: 'draft', blocks: [] });
+				if (!res.ok) throw new Error(res.error);
+				return { slot, reset: true, page: res.page };
+			}
+			const status = args.status === 'draft' ? 'draft' : 'published';
+			const rawBlocks = Array.isArray(args.blocks) ? args.blocks : [];
+			const taggedBlocks = rawBlocks.map((b) =>
+				b && typeof b === 'object' && (b as Record<string, unknown>).type === 'custom'
+					? { ...(b as Record<string, unknown>), source: 'mcp' }
+					: b
+			);
+			const sanitized = sanitizePageBlocks(taggedBlocks);
+			if (existing) {
+				const res = await updateSitePage(user.id, existing.id, { status, blocks: sanitized });
+				if (!res.ok) throw new Error(res.error);
+				return { slot, page: res.page };
+			}
+			const res = await createSitePage(user.id, {
+				title: titleMap[slot],
+				slug: slot,
+				description: `Custom ${titleMap[slot]} managed via Builder or MCP.`,
+				status,
+				showInNav: false,
+				sortOrder: 999,
+				seo: {},
+				blocks: sanitized
+			});
+			if (!res.ok) throw new Error(res.error);
+			return { slot, page: res.page };
 		}
 	},
 

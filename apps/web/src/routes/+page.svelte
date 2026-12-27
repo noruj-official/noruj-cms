@@ -159,7 +159,19 @@
 		noindex={data.homePage.seo.noindex}
 		schema={builderHomeSchema}
 	/>
-	<PageBlocks blocks={data.homePage.blocks} />
+	<PageBlocks
+		blocks={data.homePage.blocks}
+		siteData={{
+			brand: data.siteContent?.brand,
+			navLinks: data.navLinks,
+			youtubeUrl: data.youtubeUrl,
+			entries: data.latest,
+			videos: data.videoCatalog?.videos ?? [],
+			shorts: data.videoCatalog?.shorts ?? [],
+			playlists: data.videoCatalog?.playlists ?? [],
+			videoStats: data.videoCatalog?.stats ?? null,
+		}}
+	/>
 {:else}
 <Seo title={seoTitle} description={seoDescription} author={seoAuthor} {schema} />
 

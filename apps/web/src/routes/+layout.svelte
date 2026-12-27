@@ -7,7 +7,9 @@
 	import ArrowUpRight from "@lucide/svelte/icons/arrow-up-right";
 	import { Tooltip } from "bits-ui";
 	import BrandMark from "#ui/components/BrandMark.svelte";
+	import PageBlocks from "#ui/components/PageBlocks.svelte";
 	import Sheet from "#ui/components/Sheet.svelte";
+	import type { CustomSiteDataContext } from "#ui/custom-blocks.js";
 	import { themeColorForMode } from "#ui/theme.js";
 	import AgentBridge from "#lib/components/AgentBridge.svelte";
 	import UiTooltip from "#lib/components/UiTooltip.svelte";
@@ -75,6 +77,30 @@
 			? footer.links
 			: [{ label: "Contact", href: "/about#contact" }],
 	);
+
+	const hasCustomHeader = $derived(
+		Boolean(data.customHeader && data.customHeader.blocks.some((b) => !b.hidden)),
+	);
+	const hasCustomFooter = $derived(
+		Boolean(data.customFooter && data.customFooter.blocks.some((b) => !b.hidden)),
+	);
+	const chromeSiteData = $derived<CustomSiteDataContext>({
+		brand: {
+			name: brand.name,
+			tagline: brand.tagline,
+			logoUrl: brand.logoUrl,
+			logoDarkUrl: brand.logoDarkUrl,
+			logoAlt: brand.logoAlt,
+			logoMode: brand.logoMode,
+			logoVariant: brand.logoVariant,
+			logoTone: brand.logoTone,
+		},
+		navLinks,
+		socialItems,
+		currentPath: page.url.pathname,
+		youtubeUrl: data.youtubeUrl || social.youtube,
+		onToggleTheme: toggleTheme,
+	});
 
 	function isExternalHref(href: string): boolean {
 		return /^https?:\/\//i.test(href);
@@ -176,6 +202,11 @@
 		</div>
 	{/if}
 
+	{#if hasCustomHeader && data.customHeader}
+		<header class="site-header">
+			<PageBlocks blocks={data.customHeader.blocks} siteData={chromeSiteData} />
+		</header>
+	{:else}
 	<header class="site-header">
 		<div class="container header-inner">
 			<a href="/" class="brand" aria-label={brand.name}>
@@ -315,11 +346,17 @@
 			</div>
 		</div>
 	</header>
+	{/if}
 
 	<main id="main-content" class="container">
 		{@render children()}
 	</main>
 
+	{#if hasCustomFooter && data.customFooter}
+		<footer class="site-footer">
+			<PageBlocks blocks={data.customFooter.blocks} siteData={chromeSiteData} />
+		</footer>
+	{:else}
 	<footer class="site-footer">
 		<div class="container footer-inner">
 			<span>{footerCopyright}{footerTagline ? ` · ${footerTagline}` : ""}</span>
@@ -345,6 +382,7 @@
 			</div>
 		</div>
 	</footer>
+	{/if}
 	<AgentBridge />
 </Tooltip.Provider>
 

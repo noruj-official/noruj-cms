@@ -40,9 +40,12 @@
 		type PageBlock
 	} from '../blocks.js';
 	import InlineText from './InlineText.svelte';
+	import CustomBlockRenderer from './CustomBlockRenderer.svelte';
+	import type { CustomSiteDataContext } from '../custom-blocks.js';
 
 	interface Props {
 		blocks: PageBlock[];
+		siteData?: CustomSiteDataContext;
 		previewMode?: boolean;
 		selectedBlockId?: string | null;
 		activeDrag?: BuilderDragPayload | null;
@@ -63,6 +66,7 @@
 
 	let {
 		blocks,
+		siteData = {},
 		previewMode = false,
 		selectedBlockId = null,
 		activeDrag = null,
@@ -1488,6 +1492,11 @@
 					{#if block.showDivider}
 						<hr class="w-full border-t border-[var(--border)]" />
 					{/if}
+				</div>
+
+			{:else if block.type === 'custom'}
+				<div class="mx-auto w-full max-w-[var(--max-w,1200px)] px-5 sm:px-8">
+					<CustomBlockRenderer nodes={block.nodes} {siteData} {previewMode} />
 				</div>
 			{/if}
 		</section>

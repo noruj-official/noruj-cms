@@ -1,4 +1,5 @@
 import { error, redirect } from "@sveltejs/kit";
+import { fetchFlowSitePage } from "#lib/server/flow-api";
 import { loadVideoPageCatalog } from "#lib/server/youtube";
 import type { PageServerLoad } from "./$types";
 
@@ -15,10 +16,14 @@ export const load: PageServerLoad = async ({ setHeaders, parent }) => {
 		"cache-control": "no-cache",
 	});
 
-	const catalog = loadVideoPageCatalog();
+	const [catalog, customVideosPage] = await Promise.all([
+		loadVideoPageCatalog(),
+		fetchFlowSitePage("_videos").catch(() => null),
+	]);
 
 	return {
 		catalog,
+		customVideosPage,
 		siteContent,
 	};
 };

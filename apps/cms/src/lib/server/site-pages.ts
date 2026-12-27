@@ -11,6 +11,7 @@ import {
 	type SitePageRecord,
 	type SitePageSummary
 } from '#ui/blocks.js';
+import { CUSTOM_CHROME_SLUGS } from '#ui/custom-blocks.js';
 import { WEB_PROJECT_SYSTEM_KEY, syncWebProjectRows } from './web-project.js';
 
 export type PublicSitemapPage = {
@@ -218,8 +219,10 @@ export async function createSitePage(
 	db: D1Database = env.DB
 ): Promise<SitePageMutationResult> {
 	const rawSlug = input.slug && input.slug.length > 0 ? input.slug : input.title;
-	const slug = slugifyPageTitle(rawSlug);
-	if (!isValidPageSlug(slug)) {
+	const trimmedRaw = rawSlug.trim().toLowerCase();
+	const isChromeSlug = CUSTOM_CHROME_SLUGS.has(trimmedRaw);
+	const slug = isChromeSlug ? trimmedRaw : slugifyPageTitle(rawSlug);
+	if (!isValidPageSlug(slug, { allowSystem: isChromeSlug })) {
 		return {
 			ok: false,
 			status: 400,
