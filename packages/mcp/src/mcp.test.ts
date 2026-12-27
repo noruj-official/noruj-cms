@@ -46,6 +46,9 @@ describe('MCP OAuth 2.1 helpers', () => {
 		expect(isValidRedirectUri('http://localhost:8080/cb')).toBe(true);
 		expect(isValidRedirectUri('antigravity://oauth/callback')).toBe(true);
 		expect(isValidRedirectUri('http://evil.example.com/cb')).toBe(false);
+		expect(isValidRedirectUri('https://user:pass@example.test/callback')).toBe(false);
+		expect(isValidRedirectUri('about:blank')).toBe(false);
+		expect(isValidRedirectUri('data:text/html,x')).toBe(false);
 		expect(isValidRedirectUri('javascript:alert(1)')).toBe(false);
 		expect(isValidRedirectUri('https://ok.example.com/cb#frag')).toBe(false);
 	});

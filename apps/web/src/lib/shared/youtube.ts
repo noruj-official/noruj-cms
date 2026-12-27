@@ -1,11 +1,5 @@
-const ISO_DURATION = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?$/;
-
-export function parseIsoDuration(value: string): number | null {
-	const match = ISO_DURATION.exec(value);
-	if (!match || value === "P" || value.endsWith("T")) return null;
-	const [, d = "0", h = "0", m = "0", s = "0"] = match;
-	return Number(d) * 86400 + Number(h) * 3600 + Number(m) * 60 + Math.floor(Number(s));
-}
+import { parseIsoDuration } from "../../../../../packages/ui/src/youtube.ts";
+export { parseIsoDuration };
 
 export function formatDuration(value: string): string {
 	const total = parseIsoDuration(value);

@@ -6,11 +6,13 @@
 	let {
 		videos = $bindable(),
 		lab = $bindable(),
-		youtubeHandle = ''
+		youtubeHandle = '',
+		onManageYouTube
 	}: {
 		videos: SiteContent['videos'];
 		lab: SiteContent['lab'];
 		youtubeHandle?: string;
+		onManageYouTube: () => void;
 	} = $props();
 
 	function addVideoEra() {
@@ -29,9 +31,9 @@
 		YouTube channel handle:
 		<span class="font-mono font-medium text-text">{youtubeHandle || 'Not configured'}</span>
 	</div>
-	<p class="text-xs text-muted">
-		Configure your channel handle, route slug, and API key in the YouTube section below.
-	</p>
+	<button type="button" onclick={onManageYouTube} class="cursor-pointer text-xs font-medium text-accent hover:underline">
+		Manage YouTube integration
+	</button>
 </div>
 
 <div class="space-y-4">

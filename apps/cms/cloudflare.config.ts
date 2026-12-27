@@ -49,10 +49,13 @@ const PROD_D1_NAME = process.env.CMS_D1_NAME || cfg.d1Name || 'noruj-cms';
 const PROD_D1_ID = process.env.CMS_D1_ID || 'REPLACE_WITH_D1_DATABASE_ID';
 const PROD_R2_BUCKET = process.env.CMS_R2_BUCKET || cfg.r2Bucket;
 const hasR2Bucket = Boolean(PROD_R2_BUCKET && !PROD_R2_BUCKET.startsWith('REPLACE_'));
-const hasOpenRouterKey = Boolean(
-	process.env.OPENROUTER_API_KEY && !process.env.OPENROUTER_API_KEY.startsWith('REPLACE_')
-);
-const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || '').trim();
+// The deploy script passes only key names to the build. Secret values are
+// supplied directly to Cloudflare through the per-Worker JSON secrets file.
+const secretKeys = process.env.NORUJ_SECRET_KEYS?.split(',');
+function hasSecret(key: string): boolean {
+	const value = process.env[key];
+	return secretKeys?.includes(key) ?? Boolean(value && !value.startsWith('REPLACE_'));
+}
 
 const worker = {
 	name: WORKER_NAME,
@@ -80,9 +83,10 @@ export default defineConfig((ctx) => {
 					GOOGLE_CLIENT_ID: bindings.secret(),
 					GOOGLE_CLIENT_SECRET: bindings.secret(),
 					ALLOWED_EMAILS: bindings.secret(),
-					...(ADMIN_EMAIL ? { ADMIN_EMAIL: bindings.text(ADMIN_EMAIL) } : {}),
+					...(hasSecret('ADMIN_EMAIL') ? { ADMIN_EMAIL: bindings.secret() } : {}),
+					...(hasSecret('YOUTUBE_API_KEY') ? { YOUTUBE_API_KEY: bindings.secret() } : {}),
 					// Optional AI (Settings → AI):
-					...(hasOpenRouterKey ? { OPENROUTER_API_KEY: bindings.secret() } : {}),
+					...(hasSecret('OPENROUTER_API_KEY') ? { OPENROUTER_API_KEY: bindings.secret() } : {}),
 					AI: bindings.ai()
 				}
 			}
@@ -105,7 +109,8 @@ export default defineConfig((ctx) => {
 				// Provided by root .env (git-ignored):
 				BETTER_AUTH_SECRET: bindings.secret(),
 				GOOGLE_CLIENT_ID: bindings.secret(),
-				GOOGLE_CLIENT_SECRET: bindings.secret()
+				GOOGLE_CLIENT_SECRET: bindings.secret(),
+				...(hasSecret('YOUTUBE_API_KEY') ? { YOUTUBE_API_KEY: bindings.secret() } : {})
 			}
 		}
 	};

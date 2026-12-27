@@ -1,5 +1,4 @@
-import { dev } from "$app/env";
-import * as privateEnv from "$app/env/private";
+import { getFlowBaseUrl } from "#lib/server/cms-url";
 import { error, json } from "@sveltejs/kit";
 import { z } from "zod";
 import { contactInputSchema } from "#lib/shared/schemas";
@@ -8,13 +7,6 @@ import type { RequestHandler } from "./$types";
 const proxySchema = contactInputSchema.extend({
 	website: z.string().max(200).optional().default(""),
 });
-
-function getFlowBaseUrl(): string {
-	const raw =
-		(privateEnv as Record<string, string | undefined>).CMS_API_URL ||
-		(dev ? "http://localhost:5173" : "http://localhost:5173");
-	return raw.replace(/\/+$/, "");
-}
 
 export const POST: RequestHandler = async ({ request }) => {
 	const raw = await request.text();

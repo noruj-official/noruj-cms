@@ -1,5 +1,7 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { parseEnv } from 'node:util';
 import { resolve } from 'node:path';
 
 const ROOT = process.cwd();
@@ -11,7 +13,7 @@ function loadSiteConfig() {
 	try {
 		return JSON.parse(readFileSync(SITE_CONFIG_PATH, 'utf8'));
 	} catch {
-		return {};
+		throw new Error('Invalid site.config.json. Run npm run setup to repair deployment configuration.');
 	}
 }
 
@@ -22,44 +24,54 @@ const CMS_DIR = resolve(ROOT, CMS_DIR_NAME);
 const WEB_DIR = resolve(ROOT, WEB_DIR_NAME);
 const ROOT_ENV = resolve(ROOT, '.env');
 
-const CMS_D1_NAME = process.env.CMS_D1_NAME || siteConfig.d1Name || 'noruj-cms';
-const CMS_DOMAIN = (process.env.CMS_DOMAIN || siteConfig.cmsDomain || '').trim();
-const SITE_DOMAIN = (process.env.SITE_DOMAIN || siteConfig.siteDomain || '').trim();
-const CMS_URL = (process.env.CMS_URL || siteConfig.cmsUrl || (CMS_DOMAIN ? `https://${CMS_DOMAIN}` : 'http://localhost:5173')).replace(/\/+$/, '');
-const SITE_URL = (process.env.SITE_URL || siteConfig.siteUrl || (SITE_DOMAIN ? `https://${SITE_DOMAIN}` : 'http://localhost:5174')).replace(/\/+$/, '');
-const CMS_API_URL = (process.env.CMS_API_URL || CMS_URL).replace(/\/+$/, '');
+// Read one snapshot per invocation. Never load app-local dotenv files or pass
+// the entire root environment to either Worker.
+const rootEnv = existsSync(ROOT_ENV) ? parseEnv(readFileSync(ROOT_ENV, 'utf8')) : {};
+const configured = (value) => value?.trim() && !value.trim().startsWith('REPLACE_');
+const vars = Object.fromEntries(Object.entries(rootEnv).filter(([, value]) => configured(value)));
 
-const CMS_SECRET_KEYS = [
-	'BETTER_AUTH_SECRET',
-	'GOOGLE_CLIENT_ID',
-	'GOOGLE_CLIENT_SECRET',
-	'ALLOWED_EMAILS',
-	'OPENROUTER_API_KEY'
-];
-
-const WEB_SECRET_KEYS = [
-	'PUBLIC_BASE_URL',
-	'PUBLIC_TURNSTILE_SITE_KEY',
-	'TURNSTILE_SECRET_KEY',
-	'YOUTUBE_API_KEY'
-];
-
-function parseDotEnv(filePath) {
-	if (!existsSync(filePath)) return {};
-	const vars = {};
-	for (const line of readFileSync(filePath, 'utf8').split(/\r?\n/)) {
-		const trimmed = line.trim();
-		if (!trimmed || trimmed.startsWith('#')) continue;
-		const eq = trimmed.indexOf('=');
-		if (eq <= 0) continue;
-		const key = trimmed.slice(0, eq).trim();
-		let value = trimmed.slice(eq + 1).trim();
-		if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
-			value = value.slice(1, -1);
-		}
-		if (value !== '') vars[key] = value;
+function deploymentUrl(key, fallback) {
+	// Local URLs in the shared .env.example are dev defaults. Prefer configured
+	// production origins in that case, but preserve explicit shell overrides.
+	const fileValue = vars[key];
+	const value = process.env[key] || (fileValue && !isLocal(fileValue) ? fileValue : fallback);
+	if (!URL.canParse(value)) throw new Error(`Invalid ${key}. Expected an HTTP(S) URL.`);
+	const url = new URL(value);
+	if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) {
+		throw new Error(`Invalid ${key}. Use a URL without credentials, query or fragment.`);
 	}
-	return vars;
+	return url.href.replace(/\/+$/, '');
+}
+
+function isLocal(value) {
+	return URL.canParse(value) && /^(localhost|127\..*|0\.0\.0\.0|\[::1\])$/i.test(new URL(value).hostname);
+}
+
+const CMS_D1_NAME = process.env.CMS_D1_NAME || vars.CMS_D1_NAME || siteConfig.d1Name || 'noruj-cms';
+const CMS_DOMAIN = (process.env.CMS_DOMAIN || vars.CMS_DOMAIN || siteConfig.cmsDomain || '').trim();
+const SITE_DOMAIN = (process.env.SITE_DOMAIN || vars.SITE_DOMAIN || siteConfig.siteDomain || '').trim();
+const CMS_URL = deploymentUrl('CMS_URL', siteConfig.cmsUrl || (CMS_DOMAIN ? `https://${CMS_DOMAIN}` : 'http://localhost:5173'));
+const SITE_URL = deploymentUrl('SITE_URL', siteConfig.siteUrl || (SITE_DOMAIN ? `https://${SITE_DOMAIN}` : 'http://localhost:5174'));
+const CMS_API_URL = deploymentUrl('CMS_API_URL', CMS_URL);
+const PUBLIC_BASE_URL = deploymentUrl('PUBLIC_BASE_URL', SITE_URL);
+
+const REQUIRED_CMS_SECRETS = ['BETTER_AUTH_SECRET', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'ALLOWED_EMAILS'];
+function selectSecrets(keys) {
+	return Object.fromEntries(keys.filter((key) => vars[key]).map((key) => [key, vars[key]]));
+}
+const cmsSecrets = selectSecrets([...REQUIRED_CMS_SECRETS, 'ADMIN_EMAIL', 'OPENROUTER_API_KEY', 'YOUTUBE_API_KEY']);
+const webSecrets = {
+	PUBLIC_BASE_URL,
+	...selectSecrets(['PUBLIC_TURNSTILE_SITE_KEY', 'TURNSTILE_SECRET_KEY'])
+};
+
+function validateEnv() {
+	const missing = REQUIRED_CMS_SECRETS.filter((key) => !cmsSecrets[key]);
+	if (missing.length) throw new Error(`Missing required root .env values: ${missing.join(', ')}`);
+	const owners = cmsSecrets.ALLOWED_EMAILS.split(',').map((email) => email.trim().toLowerCase());
+	if (cmsSecrets.ADMIN_EMAIL && !owners.includes(cmsSecrets.ADMIN_EMAIL.trim().toLowerCase())) {
+		throw new Error('Root .env ADMIN_EMAIL must be listed in ALLOWED_EMAILS for MCP authorization.');
+	}
 }
 
 function run(cwd, args, opts = {}) {
@@ -80,15 +92,19 @@ function run(cwd, args, opts = {}) {
 	return result.stdout ?? '';
 }
 
-function writeFilteredSecrets(envPath, allowedKeys, outPath) {
-	const vars = parseDotEnv(envPath);
-	const lines = [];
-	for (const key of allowedKeys) {
-		const val = vars[key];
-		if (val && !val.startsWith('REPLACE_')) lines.push(`${key}=${val}`);
+function deployWorker(cwd, secrets, buildEnv) {
+	console.log(`   Syncing root .env keys: ${Object.keys(secrets).join(', ')}`);
+	run(cwd, ['vite', 'build', '--mode', 'production'], { env: buildEnv });
+	// cf expands dollar signs and inherited variables in dotenv files. JSON
+	// preserves the exact values, including quotes, hashes and dollar signs.
+	const dir = DRY_RUN ? undefined : mkdtempSync(resolve(tmpdir(), 'noruj-deploy-'));
+	const file = dir ? resolve(dir, 'secrets.json') : '<private-temp>/secrets.json';
+	try {
+		if (dir) writeFileSync(file, JSON.stringify(secrets), { mode: 0o600, flag: 'wx' });
+		run(cwd, ['cf', 'deploy', '--secrets-file', file], { env: buildEnv });
+	} finally {
+		if (dir) rmSync(dir, { recursive: true, force: true });
 	}
-	writeFileSync(outPath, lines.join('\n') + '\n', 'utf8');
-	return lines.length;
 }
 
 function parseJsonFromCf(stdout) {
@@ -155,46 +171,30 @@ function deployCms(d1Id, cmsVars) {
 		console.warn('   ⚠️  CMS_R2_BUCKET is not configured yet. Deploying CMS without R2 FILES binding.');
 	}
 
-	const tmpSecrets = resolve(CMS_DIR, '.env.deploy.tmp');
-	try {
-		run(CMS_DIR, ['cf', 'd1', 'migrations', 'apply', d1Id, '--dir', 'migrations']);
-
-		const openRouterKey = cmsVars.OPENROUTER_API_KEY;
-		const hasOpenRouterKey = Boolean(openRouterKey && !openRouterKey.startsWith('REPLACE_'));
-		const adminEmail = (cmsVars.ADMIN_EMAIL || '').trim();
-		const buildEnv = {
-			CMS_DOMAIN,
-			SITE_DOMAIN,
-			CMS_URL,
-			SITE_URL,
-			CMS_D1_NAME,
-			CMS_D1_ID: d1Id,
-			...(hasR2 ? { CMS_R2_BUCKET: r2 } : {}),
-			...(hasOpenRouterKey ? { OPENROUTER_API_KEY: openRouterKey } : {}),
-			...(adminEmail ? { ADMIN_EMAIL: adminEmail } : {})
-		};
-		run(CMS_DIR, ['vite', 'build', '--mode', 'production'], { env: buildEnv });
-
-		const count = writeFilteredSecrets(ROOT_ENV, CMS_SECRET_KEYS, tmpSecrets);
-		console.log(`   Passing ${count} active CMS secrets.`);
-		run(CMS_DIR, ['cf', 'deploy', '--secrets-file', tmpSecrets], { env: buildEnv });
-	} finally {
-		rmSync(tmpSecrets, { force: true });
-	}
+	run(CMS_DIR, ['cf', 'd1', 'migrations', 'apply', d1Id, '--dir', 'migrations']);
+	deployWorker(CMS_DIR, cmsSecrets, {
+		CMS_DOMAIN,
+		SITE_DOMAIN,
+		CMS_URL,
+		SITE_URL,
+		CMS_D1_NAME,
+		CMS_D1_ID: d1Id,
+		...(hasR2 ? { CMS_R2_BUCKET: r2 } : {}),
+		NORUJ_SECRET_KEYS: Object.keys(cmsSecrets).join(',')
+	});
 }
 
 function deployWeb() {
 	console.log(`4/5 Building & deploying public site (${SITE_URL}, CMS_API_URL=${CMS_API_URL})...`);
-	const buildEnv = { CMS_DOMAIN, SITE_DOMAIN, CMS_API_URL };
-	run(WEB_DIR, ['vite', 'build', '--mode', 'production'], { env: buildEnv });
-	const tmpSecrets = resolve(WEB_DIR, '.env.deploy.tmp');
-	try {
-		const count = writeFilteredSecrets(ROOT_ENV, WEB_SECRET_KEYS, tmpSecrets);
-		console.log(`   Passing ${count} active site secrets.`);
-		run(WEB_DIR, ['cf', 'deploy', '--secrets-file', tmpSecrets], { env: buildEnv });
-	} finally {
-		rmSync(tmpSecrets, { force: true });
-	}
+	deployWorker(WEB_DIR, webSecrets, {
+		CMS_DOMAIN,
+		SITE_DOMAIN,
+		SITE_URL,
+		CMS_API_URL,
+		PUBLIC_BASE_URL,
+		PUBLIC_TURNSTILE_SITE_KEY: webSecrets.PUBLIC_TURNSTILE_SITE_KEY || '',
+		NORUJ_SECRET_KEYS: Object.keys(webSecrets).join(',')
+	});
 }
 
 try {
@@ -206,16 +206,21 @@ try {
 		console.error('so your existing worker names, domains, and URLs are not replaced by defaults.\n');
 		process.exit(1);
 	}
-	if (!DRY_RUN && (CMS_URL.includes('localhost') || SITE_URL.includes('localhost') || CMS_API_URL.includes('localhost'))) {
+	if (!DRY_RUN && [CMS_URL, SITE_URL, CMS_API_URL, PUBLIC_BASE_URL].some(isLocal)) {
 		console.error(`\nRefusing to deploy with localhost URLs (CMS_URL=${CMS_URL}, SITE_URL=${SITE_URL}, CMS_API_URL=${CMS_API_URL}).`);
 		console.error('Update site.config.json or run `npm run setup` with your real domains or *.workers.dev subdomain.\n');
 		process.exit(1);
 	}
 
+	try {
+		validateEnv();
+	} catch (err) {
+		if (!DRY_RUN) throw err;
+		console.warn(`   [dry-run] ${err.message}`);
+	}
 	ensureAuth();
-	const envVars = parseDotEnv(ROOT_ENV);
-	const d1Id = ensureD1(envVars);
-	deployCms(d1Id, envVars);
+	const d1Id = ensureD1(vars);
+	deployCms(d1Id, vars);
 	deployWeb();
 	console.log('\n5/5 Done! Both apps are ready.');
 } catch (err) {

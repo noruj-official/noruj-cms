@@ -57,6 +57,10 @@ export default defineConfig(({ command }) => ({
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
 			csp: command === 'build' ? csp : undefined,
+			// Kit's built-in check rejects Origin-less OAuth token exchanges
+			// before hooks run and has no per-route exceptions. hooks.server.ts
+			// enforces the equivalent form check with two stateless exceptions.
+			csrf: { trustedOrigins: ['*'] },
 			adapter: adapter()
 		})
 	],

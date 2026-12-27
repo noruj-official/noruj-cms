@@ -1,3 +1,4 @@
+import { publicSiteOwnerEmail } from './public-owner.js';
 import { env } from 'cloudflare:workers';
 import {
 	DEFAULT_TAXONOMY_LABELS,
@@ -21,6 +22,7 @@ export interface YouTubeSettingsView {
 	channelHandle: string;
 	routeSlug: string;
 	hasApiKey: boolean;
+	hasDeploymentKey?: boolean;
 }
 
 export interface PublicYouTubeConfig {
@@ -53,10 +55,10 @@ export function normalizeYouTubeRouteSlug(raw: string | null | undefined): strin
 }
 
 export function normalizeYouTubeHandle(raw: string): string {
-	const cleaned = raw.trim().replace(/\s+/g, '');
-	if (!cleaned) return '';
-	const withoutUrl = cleaned.replace(/^https?:\/\/(www\.)?youtube\.com\//i, '').replace(/\/.*$/, '');
-	return withoutUrl.startsWith('@') ? withoutUrl : `@${withoutUrl}`;
+	const input = raw.trim();
+	const handle = input.match(/^(?:https?:\/\/)?(?:(?:www|m)\.)?youtube\.com\/@([^/?#]+)(?:[/?#].*)?$/i)?.[1]
+		?? input.replace(/^@/, '');
+	return /^[\p{L}\p{M}\p{N}_.·-]+$/u.test(handle) ? '@' + handle : '';
 }
 
 function rowToLabels(row: SiteSettingsRow | null): TaxonomyLabels {
@@ -101,13 +103,18 @@ export async function getPublicTaxonomyLabels(db: D1Database): Promise<TaxonomyL
 	try {
 		const row = await db
 			.prepare(
-				'SELECT category_label, category_label_plural FROM site_settings ORDER BY updated_at DESC LIMIT 1'
+				'SELECT category_label, category_label_plural FROM site_settings WHERE user_id = (SELECT id FROM "user" WHERE email = ?1 COLLATE NOCASE)'
 			)
+			.bind(publicSiteOwnerEmail())
 			.first<SiteSettingsRow>();
 		return rowToLabels(row);
 	} catch {
 		return { ...DEFAULT_TAXONOMY_LABELS };
 	}
+}
+
+export function deploymentYouTubeKey() {
+	return (env as { YOUTUBE_API_KEY?: string }).YOUTUBE_API_KEY?.trim() || '';
 }
 
 export async function getYouTubeSettings(userId: string): Promise<YouTubeSettingsView> {
@@ -121,7 +128,8 @@ export async function getYouTubeSettings(userId: string): Promise<YouTubeSetting
 			enabled: row?.youtube_enabled === undefined || row?.youtube_enabled === null ? true : Boolean(row.youtube_enabled),
 			channelHandle: row?.youtube_channel_handle?.trim() || '',
 			routeSlug: normalizeYouTubeRouteSlug(row?.youtube_route_slug),
-			hasApiKey: Boolean(row?.youtube_api_key?.trim())
+			hasApiKey: Boolean(row?.youtube_api_key?.trim()),
+			hasDeploymentKey: Boolean(deploymentYouTubeKey())
 		};
 	} catch {
 		return { enabled: true, channelHandle: '', routeSlug: 'videos', hasApiKey: false };
@@ -134,7 +142,7 @@ export async function saveYouTubeSettings(
 ): Promise<YouTubeSettingsView> {
 	const now = Date.now();
 	const channelHandle = normalizeYouTubeHandle(input.channelHandle);
-	const routeSlug = normalizeYouTubeRouteSlug(input.routeSlug);
+	if (input.channelHandle.trim() && !channelHandle) throw new Error('Invalid YouTube channel handle.');
 
 	const existing = await env.DB.prepare(
 		'SELECT youtube_api_key, youtube_enabled, youtube_route_slug FROM site_settings WHERE user_id = ?1'
@@ -142,6 +150,7 @@ export async function saveYouTubeSettings(
 		.bind(userId)
 		.first<{ youtube_api_key?: string; youtube_enabled?: number | null; youtube_route_slug?: string | null }>();
 
+	const routeSlug = normalizeYouTubeRouteSlug(input.routeSlug ?? existing?.youtube_route_slug);
 	const enabled =
 		typeof input.enabled === 'boolean'
 			? input.enabled
@@ -156,56 +165,55 @@ export async function saveYouTubeSettings(
 		nextApiKey = input.apiKey.trim();
 	}
 
-	await env.DB.prepare(
-		`INSERT INTO site_settings (user_id, youtube_channel_handle, youtube_api_key, youtube_enabled, youtube_route_slug, updated_at)
-		 VALUES (?1, ?2, ?3, ?4, ?5, ?6)
-		 ON CONFLICT(user_id) DO UPDATE SET
-		   youtube_channel_handle = excluded.youtube_channel_handle,
-		   youtube_api_key = excluded.youtube_api_key,
-		   youtube_enabled = excluded.youtube_enabled,
-		   youtube_route_slug = excluded.youtube_route_slug,
-		   updated_at = excluded.updated_at`
-	)
-		.bind(userId, channelHandle, nextApiKey, enabled ? 1 : 0, routeSlug, now)
-		.run();
-
-	// Keep the builtin 'videos' navigation route in sync with the social integration toggle and custom slug.
-	try {
-		await env.DB.prepare(
-			'UPDATE site_routes SET slug = ?1, visible_in_nav = ?2, updated_at = ?3 WHERE id = ?4'
-		)
-			.bind(routeSlug, enabled ? 1 : 0, now, 'videos')
-			.run();
-	} catch {
-		/* Ignore if site_routes has a conflicting slug or hasn't been seeded yet */
-	}
+	// The route is global. Only the configured publisher may change it, and a
+	// duplicate route must roll back the settings change as well.
+	await env.DB.batch([
+		env.DB.prepare(
+			`INSERT INTO site_settings (user_id, youtube_channel_handle, youtube_api_key, youtube_enabled, youtube_route_slug, updated_at)
+			 VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+			 ON CONFLICT(user_id) DO UPDATE SET
+			   youtube_channel_handle = excluded.youtube_channel_handle,
+			   youtube_api_key = excluded.youtube_api_key,
+			   youtube_enabled = excluded.youtube_enabled,
+			   youtube_route_slug = excluded.youtube_route_slug,
+			   updated_at = excluded.updated_at`
+		).bind(userId, channelHandle, nextApiKey, enabled ? 1 : 0, routeSlug, now),
+		env.DB.prepare(
+			`UPDATE site_routes SET slug = ?1, visible_in_nav = ?2, updated_at = ?3
+			 WHERE id = 'videos' AND EXISTS (
+				SELECT 1 FROM site_settings s JOIN "user" u ON u.id = s.user_id
+				WHERE s.user_id = ?4 AND u.email = ?5 COLLATE NOCASE
+			 )`
+		).bind(routeSlug, enabled ? 1 : 0, now, userId, publicSiteOwnerEmail())
+	]);
 
 	return {
 		enabled,
 		channelHandle,
 		routeSlug,
-		hasApiKey: Boolean(nextApiKey)
+		hasApiKey: Boolean(nextApiKey),
+		hasDeploymentKey: Boolean(deploymentYouTubeKey())
 	};
 }
 
-export async function getPublicYouTubeHandle(db: D1Database): Promise<string> {
-	const cfg = await getPublicYouTubeConfig(db);
-	return cfg.channelHandle;
+// Use the same public owner as site content. No request parameter can select a tenant or channel.
+export async function readSiteYouTubeSettings(db: D1Database) {
+	const row = await db
+		.prepare(
+			`SELECT youtube_channel_handle, youtube_enabled, youtube_route_slug, youtube_api_key
+			 FROM site_settings
+			 WHERE user_id = (SELECT id FROM "user" WHERE email = ?1 COLLATE NOCASE)`
+		)
+		.bind(publicSiteOwnerEmail())
+		.first<YouTubeSettingsRow>();
+	const config: PublicYouTubeConfig = {
+		enabled: row?.youtube_enabled == null || Boolean(row.youtube_enabled),
+		channelHandle: normalizeYouTubeHandle(row?.youtube_channel_handle || ''),
+		routeSlug: normalizeYouTubeRouteSlug(row?.youtube_route_slug)
+	};
+	return { config, apiKey: row?.youtube_api_key?.trim() || '' };
 }
 
 export async function getPublicYouTubeConfig(db: D1Database): Promise<PublicYouTubeConfig> {
-	try {
-		const row = await db
-			.prepare(
-				'SELECT youtube_channel_handle, youtube_enabled, youtube_route_slug FROM site_settings ORDER BY updated_at DESC LIMIT 1'
-			)
-			.first<{ youtube_channel_handle?: string; youtube_enabled?: number | null; youtube_route_slug?: string | null }>();
-		return {
-			enabled: row?.youtube_enabled === undefined || row?.youtube_enabled === null ? true : Boolean(row.youtube_enabled),
-			channelHandle: row?.youtube_channel_handle?.trim() || '',
-			routeSlug: normalizeYouTubeRouteSlug(row?.youtube_route_slug)
-		};
-	} catch {
-		return { enabled: true, channelHandle: '', routeSlug: 'videos' };
-	}
+	return (await readSiteYouTubeSettings(db)).config;
 }

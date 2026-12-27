@@ -1,3 +1,4 @@
+import { publicSiteOwnerEmail } from './public-owner.js';
 import { env } from 'cloudflare:workers';
 import {
 	cloneDefaultSiteContent,
@@ -75,7 +76,8 @@ export async function saveSiteContent(userId: string, input: unknown): Promise<S
 export async function getPublicSiteContent(db: D1Database): Promise<SiteContent> {
 	try {
 		const row = await db
-			.prepare('SELECT site_content_json FROM site_settings ORDER BY updated_at DESC LIMIT 1')
+			.prepare('SELECT site_content_json FROM site_settings WHERE user_id = (SELECT id FROM "user" WHERE email = ?1 COLLATE NOCASE)')
+			.bind(publicSiteOwnerEmail())
 			.first<SiteContentRow>();
 		return parseContentJson(row?.site_content_json);
 	} catch {

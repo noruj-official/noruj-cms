@@ -4,6 +4,7 @@ import { building } from '$app/env';
 import { svelteKitHandler } from 'better-auth/svelte-kit';
 import { env } from 'cloudflare:workers';
 import { isAllowedEmail } from '#lib/server/allowlist.js';
+import { isForbiddenForm } from '#lib/server/form-origin.js';
 import { createAuth } from '#lib/server/auth.js';
 import { isThemeAccent, THEME_COLOR_DARK, THEME_COLOR_LIGHT } from '#ui/theme.js';
 
@@ -39,6 +40,10 @@ function withSecurityHeaders(
 }
 
 export const handle: Handle = async ({ event, resolve }) => {
+	// Run before any session lookup, including for public endpoints.
+	if (isForbiddenForm(event.request)) {
+		return withSecurityHeaders(new Response('Forbidden', { status: 403 }), { defaultPrivateNoStore: true });
+	}
 	const auth = createAuth();
 	const { pathname } = event.url;
 	const isAuthApi = pathname.startsWith('/api/auth/');

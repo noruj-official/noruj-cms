@@ -21,6 +21,7 @@ function loadSiteConfig(): SiteConfig {
 }
 
 const cfg = loadSiteConfig();
+const secretKeys = process.env.NORUJ_SECRET_KEYS?.split(",");
 const ACCOUNT_ID = process.env.CLOUDFLARE_ACCOUNT_ID || cfg.accountId || "";
 const SITE_DOMAIN = (process.env.SITE_DOMAIN || cfg.siteDomain || "").trim();
 const CMS_DOMAIN = (process.env.CMS_DOMAIN || cfg.cmsDomain || "").trim();
@@ -45,9 +46,10 @@ export default defineConfig((ctx) => ({
 			ASSETS: bindings.assets(),
 			CMS_API_URL: bindings.text(CMS_API_URL),
 			PUBLIC_BASE_URL: bindings.secret(),
-			PUBLIC_TURNSTILE_SITE_KEY: bindings.secret(),
-			TURNSTILE_SECRET_KEY: bindings.secret(),
-			YOUTUBE_API_KEY: bindings.secret(),
+			...(!secretKeys || secretKeys.includes("PUBLIC_TURNSTILE_SITE_KEY")
+				? { PUBLIC_TURNSTILE_SITE_KEY: bindings.secret() } : {}),
+			...(!secretKeys || secretKeys.includes("TURNSTILE_SECRET_KEY")
+				? { TURNSTILE_SECRET_KEY: bindings.secret() } : {}),
 		},
 	},
 }));

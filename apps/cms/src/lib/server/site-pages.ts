@@ -1,3 +1,4 @@
+import { publicSiteOwnerEmail } from './public-owner.js';
 import { env } from 'cloudflare:workers';
 import { z } from 'zod';
 import {
@@ -485,10 +486,11 @@ export async function getPublicSitePageSummaries(db: D1Database): Promise<SitePa
 				        seo_json, COALESCE(json_array_length(blocks_json), 0) AS block_count,
 				        created_at, updated_at, published_at, is_system, source_project_id
 				 FROM site_pages
-				 WHERE status = 'published'
+				 WHERE status = 'published' AND user_id = (SELECT id FROM "user" WHERE email = ?1 COLLATE NOCASE)
 				 ORDER BY sort_order ASC, updated_at DESC
 				 LIMIT 200`
 			)
+			.bind(publicSiteOwnerEmail())
 			.all<SitePageSummaryRow>();
 		return results.map(rowToSummary);
 	} catch {
@@ -510,9 +512,10 @@ export async function getPublicSitePageBySlug(
 				        is_system, source_project_id
 				 FROM site_pages
 				 WHERE status = 'published' AND slug = ?1
+				   AND user_id = (SELECT id FROM "user" WHERE email = ?2 COLLATE NOCASE)
 				 LIMIT 1`
 			)
-			.bind(normalized)
+			.bind(normalized, publicSiteOwnerEmail())
 			.first<SitePageRow>();
 		return row ? rowToRecord(row) : null;
 	} catch {
@@ -526,10 +529,11 @@ export async function getPublicSitemapPages(db: D1Database): Promise<PublicSitem
 			.prepare(
 				`SELECT slug, seo_json, updated_at, published_at
 				 FROM site_pages
-				 WHERE status = 'published'
+				 WHERE status = 'published' AND user_id = (SELECT id FROM "user" WHERE email = ?1 COLLATE NOCASE)
 				 ORDER BY sort_order ASC, updated_at DESC
 				 LIMIT 500`
 			)
+			.bind(publicSiteOwnerEmail())
 			.all<{
 				slug: string;
 				seo_json: string;

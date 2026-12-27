@@ -45,3 +45,9 @@ Because Cloudflare Workers routes and D1 migrations must live inside `apps/cms/`
 - **Type-check & sync**: `npm --prefix apps/cms run check`
 - **Run unit tests**: `npm --prefix apps/cms run test:unit -- --run`
 - **Build CMS worker**: `npm --prefix apps/cms run build`
+
+## Manage access
+
+Open **Settings → MCP** (`/settings#mcp`) to copy the server URL, review authorized clients, refresh usage totals or revoke a client's access. Authorization means at least one unexpired, unrevoked access or refresh token. It does not indicate a live network connection. Revocation applies to all sessions and pending codes for that client and the signed-in user.
+
+Migration `0026_mcp_usage.sql` adds daily counters. Each authenticated POST to `/mcp` counts once, including batches and notifications. A batch with any error counts as one failed request. Discovery, failed authentication, OAuth exchanges and other HTTP methods are excluded. The 7-day and 30-day windows include the current UTC day. Tracking starts after deployment, with no backfill. At most 30 daily buckets are stored per user and client. The counters store no tool arguments, content or credentials.

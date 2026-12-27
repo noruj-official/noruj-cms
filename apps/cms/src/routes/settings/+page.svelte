@@ -10,6 +10,7 @@
 		Moon,
 		Palette,
 		Plus,
+		Plug,
 		Settings as SettingsIcon,
 		Sparkles,
 		Sun
@@ -30,11 +31,12 @@
 	import type { PageProps } from './$types';
 	import AiRagSection from './AiRagSection.svelte';
 	import ExportImportSection from './ExportImportSection.svelte';
+	import McpSection from './McpSection.svelte';
 	import StorageSection from './StorageSection.svelte';
 
 	let { data }: PageProps = $props();
 
-	type SectionId = 'theme' | 'ai' | 'reminders' | 'data' | 'storage';
+	type SectionId = 'theme' | 'ai' | 'reminders' | 'data' | 'storage' | 'mcp';
 	let activeSection = $state<SectionId>('theme');
 	let slideHeights = $state<Partial<Record<SectionId, number>>>({});
 
@@ -43,7 +45,8 @@
 		{ id: 'ai', label: 'AI & RAG', icon: Sparkles },
 		{ id: 'reminders', label: 'Reminders', icon: Bell },
 		{ id: 'data', label: 'Export & Import', icon: Download },
-		{ id: 'storage', label: 'Storage', icon: HardDrive }
+		{ id: 'storage', label: 'Storage', icon: HardDrive },
+		{ id: 'mcp', label: 'MCP', icon: Plug }
 	];
 
 	const activeIndex = $derived(Math.max(0, SECTIONS.findIndex((s) => s.id === activeSection)));
@@ -490,6 +493,22 @@
 						>
 							<div bind:offsetHeight={slideHeights.storage} class="pb-1">
 								<StorageSection storage={data.storage} />
+							</div>
+						</div>
+					{/snippet}
+				</Tabs.Content>
+
+				<!-- Slide 6: MCP -->
+				<Tabs.Content value="mcp">
+					{#snippet child({ props })}
+						<div
+							{...props}
+							hidden={undefined}
+							inert={activeSection !== 'mcp'}
+							class="w-full shrink-0 outline-none transition-opacity duration-350 motion-reduce:transition-none {activeSection === 'mcp' ? 'opacity-100' : 'opacity-25'}"
+						>
+							<div bind:offsetHeight={slideHeights.mcp} class="pb-1">
+								{#if activeSection === 'mcp'}<McpSection />{/if}
 							</div>
 						</div>
 					{/snippet}

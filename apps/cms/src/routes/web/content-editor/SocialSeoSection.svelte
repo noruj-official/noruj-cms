@@ -6,10 +6,12 @@
 	let {
 		social = $bindable(),
 		seo = $bindable(),
+		onManageYouTube,
 		siteUrl
 	}: {
 		social: SiteContent['social'];
 		seo: SiteContent['seo'];
+		onManageYouTube: () => void;
 		siteUrl: string;
 	} = $props();
 </script>
@@ -26,8 +28,12 @@
 			<input id="social-linkedin" type="url" maxlength="1000" bind:value={social.linkedin} placeholder="https://linkedin.com/in/…" class={monoInputClass} />
 		</div>
 		<div class="space-y-1">
-			<label for="social-youtube" class={labelClass}>YouTube URL</label>
+			<label for="social-youtube" class={labelClass}>YouTube URL (fallback)</label>
 			<input id="social-youtube" type="url" maxlength="1000" bind:value={social.youtube} placeholder="https://youtube.com/@…" class={monoInputClass} />
+			<p class="text-xs text-muted">
+				The configured channel takes priority.
+				<button type="button" class="cursor-pointer font-medium text-accent hover:underline" onclick={onManageYouTube}>Manage YouTube</button>
+			</p>
 		</div>
 		<div class="space-y-1">
 			<label for="social-x" class={labelClass}>X / Twitter URL</label>

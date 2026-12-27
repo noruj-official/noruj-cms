@@ -15,9 +15,11 @@
 
 	let {
 		initialRedirects,
+		onSaved,
 		siteHost
 	}: {
 		initialRedirects: SiteRedirectView[];
+		onSaved: (value: SiteRedirectView[]) => void;
 		siteHost: string;
 	} = $props();
 
@@ -30,6 +32,9 @@
 	let pendingDelete = $state<SiteRedirectView | null>(null);
 	let deleting = $state(false);
 	let togglingId = $state<string | null>(null);
+
+	export function hasChanges() { return Boolean(fromPath.trim() || toPath.trim()); }
+	export function isSaving() { return adding || deleting || Boolean(togglingId); }
 
 	async function addRedirect(e: SubmitEvent) {
 		e.preventDefault();
@@ -47,6 +52,7 @@
 				}
 			});
 			redirects = [res.redirect, ...redirects];
+			onSaved(redirects);
 			fromPath = '';
 			toPath = '';
 			statusCode = '308';
@@ -67,6 +73,7 @@
 				json: { id: rule.id, enabled: next }
 			});
 			redirects = redirects.map((r) => (r.id === rule.id ? res.redirect : r));
+			onSaved(redirects);
 		} catch (err) {
 			errorMsg = err instanceof Error ? err.message : 'Could not update redirect.';
 		} finally {
@@ -85,6 +92,7 @@
 				json: { id: target.id }
 			});
 			redirects = redirects.filter((r) => r.id !== target.id);
+			onSaved(redirects);
 			pendingDelete = null;
 		} catch (err) {
 			errorMsg = err instanceof Error ? err.message : 'Could not delete redirect.';
@@ -97,7 +105,7 @@
 <section
 	id="site-redirects"
 	aria-labelledby="site-redirects-title"
-	class="mt-8 rounded-2xl border border-border bg-surface shadow-xs"
+	class="rounded-xl border border-border bg-surface shadow-xs"
 >
 	<div class="border-b border-border px-5 py-4">
 		<h2 id="site-redirects-title" class="text-base font-semibold tracking-tight text-text">

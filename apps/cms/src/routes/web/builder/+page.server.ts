@@ -1,3 +1,4 @@
+import { publicSiteOwnerEmail } from '#lib/server/public-owner.js';
 import { env } from 'cloudflare:workers';
 import { cloneDefaultSiteContent, getSiteContent } from '#lib/server/site-content.js';
 import { listSiteRedirects } from '#lib/server/site-redirects.js';
@@ -112,6 +113,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 
 	if (!locals.user) {
 		return {
+			canManage: false,
 			sitePages: [] as SitePageRecord[],
 			siteTheme: null,
 			webProjectId: null as string | null,
@@ -136,6 +138,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		ensuredProjectId ?? sitePages.find((p) => p.sourceProjectId)?.sourceProjectId ?? null;
 
 	return {
+		canManage: locals.user.email.toLowerCase() === publicSiteOwnerEmail(),
 		sitePages,
 		siteTheme,
 		webProjectId,

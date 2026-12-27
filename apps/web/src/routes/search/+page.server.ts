@@ -1,14 +1,6 @@
-import { dev } from "$app/env";
-import * as privateEnv from "$app/env/private";
+import { getFlowBaseUrl } from "#lib/server/cms-url";
 import type { LabEntrySummary } from "#lib/server/lab";
 import type { PageServerLoad } from "./$types";
-
-function getFlowBaseUrl(): string {
-	const raw =
-		(privateEnv as Record<string, string | undefined>).CMS_API_URL ||
-		(dev ? "http://localhost:5173" : "http://localhost:5173");
-	return raw.replace(/\/+$/, "");
-}
 
 function toSafeDate(value: Date | string | number | null | undefined, fallback?: Date): Date {
 	if (value === null || value === undefined || value === "") return fallback ?? new Date();

@@ -1,17 +1,16 @@
 import { fetchFlowSite } from "#lib/server/flow-api";
-import { YOUTUBE_CHANNEL_HANDLE } from "#lib/shared/site";
+import { youtubeIdentity } from "#lib/server/site-display";
 import type { LayoutServerLoad } from "./$types";
 
 export const load: LayoutServerLoad = async ({ locals }) => {
 	const site = locals.site ?? (await fetchFlowSite());
-	const rawHandle = site.youtube.channelHandle?.trim() || "";
-	const youtubeHandle = rawHandle || YOUTUBE_CHANNEL_HANDLE;
-	const youtubeUrl = rawHandle
-		? `https://www.youtube.com/${rawHandle.startsWith("@") ? rawHandle : `@${rawHandle}`}`
-		: site.content.social.youtube ||
-			(YOUTUBE_CHANNEL_HANDLE
-				? `https://www.youtube.com/${YOUTUBE_CHANNEL_HANDLE.startsWith("@") ? YOUTUBE_CHANNEL_HANDLE : `@${YOUTUBE_CHANNEL_HANDLE}`}`
-				: "https://www.youtube.com");
+	const { youtubeHandle, youtubeUrl } = youtubeIdentity(site.youtube.channelHandle, site.content.social.youtube);
+	const social = { ...site.content.social, youtube: youtubeUrl };
+	const home = { ...site.content.home };
+	if (youtubeUrl && !home.startHereHref) home.startHereHref = youtubeUrl;
+	if (home.secondaryCtaHref === "/videos" && site.youtube.enabled) {
+		home.secondaryCtaHref = `/${site.youtube.routeSlug}`;
+	}
 	const navLinks = [...site.navLinks];
 	const existingHrefs = new Set(navLinks.map((link) => link.href));
 	const navPages = [...site.pages]
@@ -32,10 +31,10 @@ export const load: LayoutServerLoad = async ({ locals }) => {
 		youtube: site.youtube,
 		youtubeHandle,
 		youtubeUrl,
-		siteContent: site.content,
+		siteContent: { ...site.content, social, home },
 		brand: site.content.brand,
 		seo: site.content.seo,
-		social: site.content.social,
+		social,
 		header: site.content.header,
 		footer: site.content.footer,
 	};

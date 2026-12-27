@@ -37,12 +37,16 @@
 		initialContent,
 		siteHost,
 		siteUrl,
-		youtubeHandle = ''
+		youtubeHandle = '',
+		onManageYouTube,
+		onSaved
 	}: {
 		initialContent: SiteContent;
 		siteHost: string;
 		siteUrl: string;
 		youtubeHandle?: string;
+		onManageYouTube: () => void;
+		onSaved: (content: SiteContent) => void;
 	} = $props();
 
 	function cloneContent(c: SiteContent): SiteContent {
@@ -58,6 +62,9 @@
 
 	const isDirty = $derived(JSON.stringify(draft) !== lastSavedJson);
 
+	export function hasChanges() { return isDirty; }
+	export function isSaving() { return saving; }
+
 	async function saveContent() {
 		if (saving) return;
 		saving = true;
@@ -70,6 +77,7 @@
 			});
 			const next = cloneContent(res.content);
 			draft = next;
+			onSaved(next);
 			lastSavedJson = JSON.stringify(next);
 			saveStatus = 'Saved site content & branding.';
 		} catch (err) {
@@ -89,7 +97,7 @@
 <section
 	id="site-content"
 	aria-labelledby="site-content-title"
-	class="mt-8 rounded-2xl border border-border bg-surface shadow-xs"
+	class="rounded-xl border border-border bg-surface shadow-xs"
 >
 	<div class="flex flex-wrap items-start justify-between gap-4 border-b border-border px-5 py-4">
 		<div>
@@ -153,12 +161,12 @@
 
 	<Tabs.Root bind:value={activeTab} class="w-full">
 		<div class="overflow-x-auto border-b border-border px-5 pt-3">
-			<Tabs.List class="flex min-w-max items-center gap-1" aria-label="Site content sections">
+			<Tabs.List class="grid grid-cols-2 items-center gap-1 sm:grid-cols-3" aria-label="Site content sections">
 				{#each TAB_ITEMS as item (item.id)}
 					{const Icon = $derived(item.icon)}
 					<Tabs.Trigger
 						value={item.id}
-						class="inline-flex cursor-pointer items-center gap-1.5 border-b-2 border-transparent px-3 py-2.5 text-xs font-medium text-muted transition-colors hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none data-[state=active]:border-accent data-[state=active]:text-text"
+						class="inline-flex cursor-pointer items-center gap-1.5 border-b-2 border-transparent px-1 sm:px-3 py-2.5 text-xs font-medium text-muted transition-colors hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none data-[state=active]:border-accent data-[state=active]:text-text"
 						data-testid="content-tab-{item.id}"
 					>
 						<Icon size={13} aria-hidden="true" />
@@ -185,11 +193,11 @@
 		</Tabs.Content>
 
 		<Tabs.Content value="videos-lab" class="space-y-6 p-5">
-			<VideosLabSection bind:videos={draft.videos} bind:lab={draft.lab} {youtubeHandle} />
+			<VideosLabSection bind:videos={draft.videos} bind:lab={draft.lab} {youtubeHandle} {onManageYouTube} />
 		</Tabs.Content>
 
 		<Tabs.Content value="social-seo" class="space-y-6 p-5">
-			<SocialSeoSection bind:social={draft.social} bind:seo={draft.seo} {siteUrl} />
+			<SocialSeoSection bind:social={draft.social} bind:seo={draft.seo} {siteUrl} {onManageYouTube} />
 		</Tabs.Content>
 	</Tabs.Root>
 

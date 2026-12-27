@@ -24,7 +24,7 @@ export const GET: RequestHandler = async ({ params, request, setHeaders }) => {
 	const etag = `W/"${hash}"`;
 
 	const headers: Record<string, string> = {
-		'cache-control': 'public, max-age=0, s-maxage=300, stale-while-revalidate=3600',
+		'cache-control': 'no-cache',
 		'cache-tag': 'site-pages',
 		etag,
 		'access-control-allow-origin': '*'

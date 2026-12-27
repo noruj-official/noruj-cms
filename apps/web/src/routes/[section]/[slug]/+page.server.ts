@@ -1,18 +1,10 @@
-import { dev } from "$app/env";
-import * as privateEnv from "$app/env/private";
+import { getFlowBaseUrl } from "#lib/server/cms-url";
 import { error, redirect } from "@sveltejs/kit";
 import { fetchFlowLabEntryBySlug } from "#lib/server/flow-api";
 import type { LabEntryView } from "#lib/server/lab";
 import { renderMarkdown } from "#lib/server/markdown";
 import { getEntryPath, getEntryRouteSlug } from "#lib/shared/seo";
 import type { PageServerLoad } from "./$types";
-
-function getFlowBaseUrl(): string {
-	const raw =
-		(privateEnv as Record<string, string | undefined>).CMS_API_URL ||
-		(dev ? "http://localhost:5173" : "http://localhost:5173");
-	return raw.replace(/\/+$/, "");
-}
 
 function toSafeDate(value: Date | string | number | null | undefined, fallback?: Date): Date {
 	if (value === null || value === undefined || value === "") return fallback ?? new Date();

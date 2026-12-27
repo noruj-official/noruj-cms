@@ -188,6 +188,9 @@ export async function verifyPkceS256(verifier: string, challenge: string): Promi
 	return timingSafeEqual(computed, challenge);
 }
 
+// Desktop MCP integrations use application schemes or reverse-DNS app identifiers.
+const desktopSchemes = new Set(['antigravity:', 'cursor:', 'vscode:', 'vscode-insiders:', 'claude:', 'codex:', 'chatgpt:', 'windsurf:']);
+
 export function isValidRedirectUri(raw: string): boolean {
 	let url: URL;
 	try {
@@ -195,7 +198,7 @@ export function isValidRedirectUri(raw: string): boolean {
 	} catch {
 		return false;
 	}
-	if (url.hash) return false;
+	if (url.hash || url.username || url.password) return false;
 	if (url.protocol === 'https:') return true;
 	// Allow loopback HTTP for native/CLI MCP clients (Antigravity, VS Code, Cursor, Inspector)
 	if (
@@ -204,14 +207,7 @@ export function isValidRedirectUri(raw: string): boolean {
 	) {
 		return true;
 	}
-	// Allow custom-scheme redirects used by desktop OAuth clients (e.g. antigravity://, cursor://)
-	if (
-		/^[a-z][a-z0-9+.-]*:$/.test(url.protocol) &&
-		!['http:', 'https:', 'javascript:', 'data:', 'file:', 'blob:'].includes(url.protocol)
-	) {
-		return true;
-	}
-	return false;
+	return desktopSchemes.has(url.protocol) || /^[a-z][a-z0-9-]*(?:\.[a-z0-9-]+)+:$/.test(url.protocol);
 }
 
 export function sanitizeRequestedScope(raw: string | null | undefined): string {

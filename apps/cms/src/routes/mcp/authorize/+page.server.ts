@@ -44,7 +44,8 @@ function buildErrorRedirect(redirectUri: string, err: string, desc: string, stat
 	return u.toString();
 }
 
-export const load: PageServerLoad = async ({ url, locals }) => {
+export const load: PageServerLoad = async ({ url, locals, setHeaders }) => {
+	setHeaders({ 'cache-control': 'private, no-store' });
 	const user = locals.user;
 	if (!user) redirect(303, '/login');
 
@@ -88,7 +89,9 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 	};
 };
 
-export const actions: Actions = {
+// Finish the form POST here. Production CSP restricts form-action to 'self', so
+// an external 303 can be blocked even after a successful same-origin submission.
+export const actions = {
 	default: async ({ request, url, locals }) => {
 		const user = locals.user;
 		if (!user) redirect(303, '/login');
@@ -105,29 +108,16 @@ export const actions: Actions = {
 			error(400, 'Invalid OAuth client or redirect_uri.');
 		}
 
-		if (decision !== 'approve') {
-			redirect(303, buildErrorRedirect(p.redirectUri, 'access_denied', 'Owner denied access.', p.state), {
-				external: true
-			});
+		function reject(reason: string, description: string) {
+			return { callbackUrl: buildErrorRedirect(p.redirectUri, reason, description, p.state) };
 		}
+
+		if (decision !== 'approve') return reject('access_denied', 'Owner denied access.');
 		if (!isAuthorizedMcpOwner(user.email)) {
-			redirect(
-				303,
-				buildErrorRedirect(
-					p.redirectUri,
-					'access_denied',
-					'Only the configured ADMIN_EMAIL owner may authorize MCP access.',
-					p.state
-				),
-				{ external: true }
-			);
+			return reject('access_denied', 'Only the configured CMS owner may authorize MCP access.');
 		}
-		if (!p.codeChallenge || p.codeChallengeMethod !== 'S256') {
-			redirect(
-				303,
-				buildErrorRedirect(p.redirectUri, 'invalid_request', 'PKCE S256 is required.', p.state),
-				{ external: true }
-			);
+		if (p.responseType !== 'code' || !p.codeChallenge || p.codeChallengeMethod !== 'S256') {
+			return reject('invalid_request', 'Authorization code with PKCE S256 is required.');
 		}
 
 		const code = await createAuthorizationCode({
@@ -142,6 +132,6 @@ export const actions: Actions = {
 		const target = new URL(p.redirectUri);
 		target.searchParams.set('code', code);
 		if (p.state) target.searchParams.set('state', p.state);
-		redirect(303, target.toString(), { external: true });
+		return { callbackUrl: target.toString() };
 	}
-};
+} satisfies Actions;

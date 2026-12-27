@@ -1,8 +1,7 @@
-import { dev } from "$app/env";
-import * as privateEnv from "$app/env/private";
+import { error } from "@sveltejs/kit";
+import { getFlowBaseUrl } from "#lib/server/cms-url";
 import type { LabEntrySummary, LabEntryView, SitemapEntry } from "#lib/server/lab";
 import {
-	cloneDefaultSiteContent,
 	DEFAULT_TAXONOMY_LABELS,
 	NAV_LINKS,
 	sanitizeSiteContent,
@@ -32,13 +31,6 @@ export interface SiteRedirectRule {
 export interface NavLinkItem {
 	href: string;
 	label: string;
-}
-
-function getFlowBaseUrl(): string {
-	const raw =
-		(privateEnv as Record<string, string | undefined>).CMS_API_URL ||
-		(dev ? "http://localhost:5173" : "http://localhost:5173");
-	return raw.replace(/\/+$/, "");
 }
 
 function toSafeDate(value: Date | string | number | null | undefined, fallback?: Date): Date {
@@ -88,12 +80,6 @@ export interface SiteThemeConfig {
 }
 
 const VALID_THEME_ACCENTS = new Set<string>(["terracotta", "blue", "emerald", "violet", "amber", "rose"]);
-const DEFAULT_SITE_THEME: SiteThemeConfig = {
-	accent: "terracotta",
-	defaultMode: "system",
-	template: DEFAULT_SITE_TEMPLATE,
-};
-
 function sanitizeTaxonomyLabels(raw?: Partial<TaxonomyLabels> | null): TaxonomyLabels {
 	return {
 		singular: raw?.singular?.trim() || DEFAULT_TAXONOMY_LABELS.singular,
@@ -144,6 +130,7 @@ function sanitizeSitePageSummary(raw: unknown): SitePageSummary | null {
 			? null
 			: toSafeTimestamp(obj.publishedAt, updatedAt);
 	return {
+		isSystem: obj.isSystem === true,
 		id: typeof obj.id === "string" && obj.id.trim() ? obj.id.trim() : slug,
 		slug,
 		title,
@@ -183,122 +170,76 @@ export type FlowSiteData = {
 	redirects: SiteRedirectRule[];
 };
 
-export type FlowSiteFetchResult = {
-	site: FlowSiteData;
-	ok: boolean;
-};
-
-let inFlightSitePromise: Promise<FlowSiteFetchResult> | null = null;
-let lastSiteFetchOk = false;
-
-export function didLastFlowSiteFetchSucceed(): boolean {
-	return lastSiteFetchOk;
-}
-
-function buildDefaultFlowSite(): FlowSiteData {
-	return {
-		routes: [],
-		navLinks: [...NAV_LINKS],
-		pages: [],
-		categories: [],
-		categoryLabels: { ...DEFAULT_TAXONOMY_LABELS },
-		theme: { ...DEFAULT_SITE_THEME },
-		youtube: { enabled: true, channelHandle: "", routeSlug: "videos" },
-		content: cloneDefaultSiteContent(),
-		redirects: [],
-	};
-}
-
-export function fetchFlowSiteWithStatus(): Promise<FlowSiteFetchResult> {
-	if (inFlightSitePromise) {
-		return inFlightSitePromise;
-	}
-	const baseUrl = getFlowBaseUrl();
-	const request = (async (): Promise<FlowSiteFetchResult> => {
-		try {
-			const res = await fetch(`${baseUrl}/api/public/site`, {
-				signal: AbortSignal.timeout(4000),
-			});
-			if (!res.ok) throw new Error(`Flow Site API ${res.status}`);
-			const data = (await res.json()) as {
-				routes?: SiteRouteItem[];
-				navRoutes?: SiteRouteItem[];
-				pages?: unknown[];
-				categories?: CategoryItem[];
-				categoryLabels?: Partial<TaxonomyLabels>;
-				theme?: { accent?: string; defaultMode?: string; template?: string };
-				youtube?: { enabled?: boolean; channelHandle?: string; routeSlug?: string };
-				content?: unknown;
-				redirects?: SiteRedirectRule[];
-			};
-			const routes = data.routes ?? [];
-			const visible = data.navRoutes ?? routes.filter((r) => r.visibleInNav);
-			const navLinks: NavLinkItem[] = [
-				{ href: "/", label: "Home" },
-				...visible.map((r) => ({ href: `/${r.slug}`, label: r.label })),
-			];
-			const pages = Array.isArray(data.pages)
-				? data.pages.map(sanitizeSitePageSummary).filter((p): p is SitePageSummary => p !== null)
-				: [];
-			const accent: SiteThemeAccent =
-				data.theme?.accent && VALID_THEME_ACCENTS.has(data.theme.accent)
-					? (data.theme.accent as SiteThemeAccent)
-					: "terracotta";
-			const defaultMode: SiteThemeMode =
-				data.theme?.defaultMode === "light" || data.theme?.defaultMode === "dark" || data.theme?.defaultMode === "system"
-					? data.theme.defaultMode
-					: "system";
-			const template: SiteTemplateId = isSiteTemplate(data.theme?.template)
-				? data.theme.template
-				: DEFAULT_SITE_TEMPLATE;
-			const content = resolveSiteContentAssets(sanitizeSiteContent(data.content), baseUrl);
-			const redirects = Array.isArray(data.redirects)
-				? data.redirects.filter(
-						(r): r is SiteRedirectRule =>
-							Boolean(r) &&
-							typeof r.fromPath === "string" &&
-							typeof r.toPath === "string" &&
-							(r.statusCode === 301 || r.statusCode === 302 || r.statusCode === 308),
-					)
-				: [];
-			const ytEnabled = typeof data.youtube?.enabled === "boolean" ? data.youtube.enabled : true;
-			const ytRouteSlug = data.youtube?.routeSlug?.trim().toLowerCase().replace(/^\/+|\/+$/g, "") || "videos";
-			lastSiteFetchOk = true;
-			return {
-				ok: true,
-				site: {
-					routes,
-					navLinks: navLinks.length > 1 ? navLinks : [...NAV_LINKS],
-					pages,
-					categories: data.categories ?? [],
-					categoryLabels: sanitizeTaxonomyLabels(data.categoryLabels),
-					theme: { accent, defaultMode, template },
-					youtube: {
-						enabled: ytEnabled,
-						channelHandle: data.youtube?.channelHandle?.trim() || "",
-						routeSlug: ytRouteSlug,
-					},
-					content,
-					redirects,
-				},
-			};
-		} catch {
-			lastSiteFetchOk = false;
-			return {
-				ok: false,
-				site: buildDefaultFlowSite(),
-			};
-		}
-	})().finally(() => {
-		inFlightSitePromise = null;
-	});
-	inFlightSitePromise = request;
-	return request;
-}
-
 export async function fetchFlowSite(): Promise<FlowSiteData> {
-	const { site } = await fetchFlowSiteWithStatus();
-	return site;
+	const baseUrl = getFlowBaseUrl();
+	try {
+		const res = await fetch(`${baseUrl}/api/public/site`, {
+			cache: "no-store",
+			signal: AbortSignal.timeout(4000),
+		});
+		if (!res.ok) throw new Error(`Flow Site API ${res.status}`);
+		const data = (await res.json()) as {
+			routes?: SiteRouteItem[];
+			navRoutes?: SiteRouteItem[];
+			pages?: unknown[];
+			categories?: CategoryItem[];
+			categoryLabels?: Partial<TaxonomyLabels>;
+			theme?: { accent?: string; defaultMode?: string; template?: string };
+			youtube?: { enabled?: boolean; channelHandle?: string; routeSlug?: string };
+			content?: unknown;
+			redirects?: SiteRedirectRule[];
+		};
+		const routes = data.routes ?? [];
+		const visible = data.navRoutes ?? routes.filter((r) => r.visibleInNav);
+		const navLinks: NavLinkItem[] = [
+			{ href: "/", label: "Home" },
+			...visible.map((r) => ({ href: `/${r.slug}`, label: r.label })),
+		];
+		const pages = Array.isArray(data.pages)
+			? data.pages.map(sanitizeSitePageSummary).filter((p): p is SitePageSummary => p !== null)
+			: [];
+		const accent: SiteThemeAccent =
+			data.theme?.accent && VALID_THEME_ACCENTS.has(data.theme.accent)
+				? (data.theme.accent as SiteThemeAccent)
+				: "terracotta";
+		const defaultMode: SiteThemeMode =
+			data.theme?.defaultMode === "light" || data.theme?.defaultMode === "dark" || data.theme?.defaultMode === "system"
+				? data.theme.defaultMode
+				: "system";
+		const template: SiteTemplateId = isSiteTemplate(data.theme?.template)
+			? data.theme.template
+			: DEFAULT_SITE_TEMPLATE;
+		const content = resolveSiteContentAssets(sanitizeSiteContent(data.content), baseUrl);
+		const redirects = Array.isArray(data.redirects)
+			? data.redirects.filter(
+					(r): r is SiteRedirectRule =>
+						Boolean(r) &&
+						typeof r.fromPath === "string" &&
+						typeof r.toPath === "string" &&
+						(r.statusCode === 301 || r.statusCode === 302 || r.statusCode === 308),
+				)
+			: [];
+		const ytEnabled = typeof data.youtube?.enabled === "boolean" ? data.youtube.enabled : true;
+		const ytRouteSlug = data.youtube?.routeSlug?.trim().toLowerCase().replace(/^\/+|\/+$/g, "") || "videos";
+		return {
+			routes,
+			navLinks: navLinks.length > 1 ? navLinks : [...NAV_LINKS],
+			pages,
+			categories: data.categories ?? [],
+			categoryLabels: sanitizeTaxonomyLabels(data.categoryLabels),
+			theme: { accent, defaultMode, template },
+			youtube: {
+				enabled: ytEnabled,
+				channelHandle: data.youtube?.channelHandle?.trim() || "",
+				routeSlug: ytRouteSlug,
+			},
+			content,
+			redirects,
+		};
+	} catch (cause) {
+		console.error("[web] CMS site configuration unavailable", cause instanceof Error ? cause.name : "unknown");
+		error(503, "Site configuration is temporarily unavailable.");
+	}
 }
 
 export async function fetchFlowSitePages(): Promise<SitePageSummary[]> {
@@ -321,7 +262,7 @@ export async function fetchFlowSitePage(slug: string): Promise<SitePageRecord | 
 	try {
 		const res = await fetch(
 			`${getFlowBaseUrl()}/api/public/pages/${encodeURIComponent(cleanSlug)}`,
-			{ signal: AbortSignal.timeout(4000) },
+			{ cache: "no-store", signal: AbortSignal.timeout(4000) },
 		);
 		if (res.status === 404 || !res.ok) return null;
 		const data = (await res.json()) as { page?: unknown } | Record<string, unknown>;

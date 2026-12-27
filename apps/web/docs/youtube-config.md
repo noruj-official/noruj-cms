@@ -1,21 +1,13 @@
-# YouTube Configuration & Content Specification
+# YouTube configuration
 
-Preserved from `src/lib/config/site.ts`, `src/lib/features/youtube/services/youtube-service.ts`, `src/lib/features/youtube/utils/duration.ts`, `src/lib/features/youtube/types.ts`, `src/routes/videos/+page.server.ts`, and `src/env.ts`.
+In the CMS, open **Web → Integrations** or **Studio → Site settings → Integrations**. Use **Test connection** to verify the channel and key without changing the public site. Enable the integration, enter the channel handle or its YouTube handle URL, and save. The integration handle takes precedence over the social link. The public site reads the current CMS settings and published Home blocks on refresh. A Home page explicitly published from Builder overrides the standard Home layout, including its automatic video feed.
 
----
-
-## Environment & Channel Identity
-
-- **API Key Env Var:** `YOUTUBE_API_KEY` (YouTube Data API v3 key, stored in `.env` / `.env.production` / Cloudflare Secrets)
-- **Channel Handle:** `@noruj-official` (`https://www.youtube.com/@noruj-official`)
-- **API Base URL:** `https://www.googleapis.com/youtube/v3`
-
----
+The CMS uses the API key saved with the channel, falling back to `YOUTUBE_API_KEY` from the root `.env` and CMS Worker secrets. The public web app reads the catalog from `/api/public/videos` over `CMS_API_URL`. Neither the site configuration nor the video response includes the API key.
 
 ## Content Fetched from YouTube
 
 ### 1. Channel Stats (`getChannelStats`)
-- **Endpoint:** `GET /channels?part=snippet,statistics&forHandle=noruj-official`
+- **Endpoint:** `GET /channels?part=snippet,statistics&forHandle=<configured-handle>`
 - **Fields Extracted (`YouTubeChannelStats`):**
   - `channelId` (`channel.id`, e.g. `UC...`)
   - `channelTitle` (`snippet.title`)
@@ -70,18 +62,5 @@ Preserved from `src/lib/config/site.ts`, `src/lib/features/youtube/services/yout
 
 ### 5. Caching & Timeouts
 - **Success Cache TTL:** `30` minutes (`30 * 60 * 1000` ms)
-- **Failure Cache TTL:** `1` minute (`60 * 1000` ms)
+- Failed upstream requests are retried on the next load.
 - **Request Timeout:** `5000` ms
-
----
-
-## Editorial / Era Configuration (from `src/lib/config/site.ts`)
-
-- **`DIARY_START`:** `"2026-01-01"` - The diary starts with the career video; older channel uploads (repair, Hindi) stay on `/videos`.
-- **`VIDEO_ERAS`:**
-  1. From `2026-01-01` - **Recent years**: Support night shifts, honest AI tool tests, and career updates.
-  2. From `2017-01-01` - **Repair-bench years**: Where the channel started: phone, battery, gadget, and PC fixes filmed at the workbench, some in Hindi.
-- **`START_HERE`:**
-  - Title: `"My IT Career is in Danger: The Reality of 6 Years in Support"`
-  - URL: `https://www.youtube.com/watch?v=GGVKcAL6mmQ`
-  - Note: `"15-min video · the honest story behind this site"`

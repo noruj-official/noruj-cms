@@ -8,12 +8,12 @@ export const SITE = {
 	url: "https://example.com",
 } as const;
 
-export const YOUTUBE_CHANNEL_HANDLE = "@your-channel";
+export const YOUTUBE_CHANNEL_HANDLE = "YouTube";
 
 export const SOCIAL = {
 	github: "https://github.com/your-username",
 	linkedin: "https://www.linkedin.com/in/your-username/",
-	youtube: `https://www.youtube.com/${YOUTUBE_CHANNEL_HANDLE}`,
+	youtube: "https://www.youtube.com/",
 } as const;
 
 export const DIARY_START = "2026-01-01";
@@ -34,7 +34,7 @@ export const VIDEO_ERAS = [
 export const START_HERE = {
 	title: "Welcome — start here",
 	href: "https://www.youtube.com/",
-	note: "Replace this link in src/lib/shared/site.ts",
+	note: "",
 } as const;
 
 export interface CategoryItem {

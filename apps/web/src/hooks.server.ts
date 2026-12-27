@@ -1,8 +1,8 @@
 import { building } from "$app/env";
 import { redirect } from "@sveltejs/kit";
 import type { Handle, HandleServerError } from "@sveltejs/kit/hooks";
-import { env } from "cloudflare:workers";
-import { fetchFlowSiteWithStatus, type SiteRedirectRule } from "#lib/server/flow-api";
+import { getFlowBaseUrl } from "#lib/server/cms-url";
+import { fetchFlowSite, type SiteRedirectRule } from "#lib/server/flow-api";
 
 const REDIRECT_CACHE_TTL_MS = 60_000;
 const REDIRECT_FAILURE_BACKOFF_MS = 5_000;
@@ -45,42 +45,20 @@ async function getCmsRedirects(locals: App.Locals): Promise<SiteRedirectRule[]> 
 		return cachedRedirects.rules;
 	}
 	try {
-		const { site, ok } = await fetchFlowSiteWithStatus();
+		const site = await fetchFlowSite();
 		locals.site = site;
-		if (ok) {
-			const rules = site.redirects ?? [];
-			cachedRedirects = { rules, expiresAt: now + REDIRECT_CACHE_TTL_MS };
-			return rules;
-		}
-		const fallbackRules = cachedRedirects?.rules ?? [];
-		cachedRedirects = { rules: fallbackRules, expiresAt: now + REDIRECT_FAILURE_BACKOFF_MS };
-		return fallbackRules;
+		const rules = site.redirects ?? [];
+		cachedRedirects = { rules, expiresAt: now + REDIRECT_CACHE_TTL_MS };
+		return rules;
 	} catch {
 		const fallbackRules = cachedRedirects?.rules ?? [];
 		cachedRedirects = { rules: fallbackRules, expiresAt: now + REDIRECT_FAILURE_BACKOFF_MS };
 		return fallbackRules;
-	}
-}
-
-function getFlowOrigin(): string {
-	let raw: string | undefined;
-	if (!building) {
-		try {
-			raw = (env as { CMS_API_URL?: string } | undefined)?.CMS_API_URL;
-		} catch {
-			// Prerendered routes cannot read cloudflare:workers env
-		}
-	}
-	raw = raw || process.env.CMS_API_URL || "http://localhost:5173";
-	try {
-		return new URL(raw).origin;
-	} catch {
-		return "http://localhost:5173";
 	}
 }
 
 function buildSecurityHeaders(): Record<string, string> {
-	const flowOrigin = getFlowOrigin();
+	const flowOrigin = new URL(getFlowBaseUrl()).origin;
 	return {
 		"x-content-type-options": "nosniff",
 		"referrer-policy": "strict-origin-when-cross-origin",
@@ -120,6 +98,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 
 	const response = await resolve(event);
 	const headers = buildSecurityHeaders();
+	if (response.status >= 500) response.headers.set("cache-control", "no-store");
 	if (event.url.protocol === "https:") {
 		headers["strict-transport-security"] = "max-age=31536000; includeSubDomains";
 	}

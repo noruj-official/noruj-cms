@@ -1,3 +1,5 @@
+import { env } from 'cloudflare:workers';
+import { recordMcpRequest } from '#lib/server/mcp-usage.js';
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import {
@@ -46,44 +48,58 @@ export const OPTIONS: RequestHandler = () => {
 	return new Response(null, { status: 204, headers: CORS_HEADERS });
 };
 
+function isFailure(response: Awaited<ReturnType<typeof handleJsonRpcMessage>>) {
+	const result = response?.result;
+	return Boolean(response?.error || (result && typeof result === 'object' && 'isError' in result && result.isError));
+}
+
 export const POST: RequestHandler = async ({ request }) => {
 	const user = await resolveMcpBearerUser(request);
 	if (!user) return unauthorized(request, 'Valid OAuth Bearer token required for Noruj CMS MCP.');
 
-	let body: unknown;
+	let failed = true;
 	try {
-		body = await request.json();
-	} catch {
-		return json(
-			{ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error: invalid JSON' } },
-			{ status: 400, headers: { ...CORS_HEADERS, 'cache-control': 'no-store' } }
-		);
-	}
+		let body: unknown;
+		try {
+			body = await request.json();
+		} catch {
+			return json(
+				{ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error: invalid JSON' } },
+				{ status: 400, headers: { ...CORS_HEADERS, 'cache-control': 'no-store' } }
+			);
+		}
 
-	const sessionId = request.headers.get('mcp-session-id') || crypto.randomUUID();
-	const headers = {
-		...CORS_HEADERS,
-		'content-type': 'application/json',
-		'cache-control': 'no-store',
-		'mcp-session-id': sessionId,
-		'mcp-protocol-version': request.headers.get('mcp-protocol-version') || DEFAULT_PROTOCOL_VERSION
-	};
+		const sessionId = request.headers.get('mcp-session-id') || crypto.randomUUID();
+		const headers = {
+			...CORS_HEADERS,
+			'content-type': 'application/json',
+			'cache-control': 'no-store',
+			'mcp-session-id': sessionId,
+			'mcp-protocol-version': request.headers.get('mcp-protocol-version') || DEFAULT_PROTOCOL_VERSION
+		};
 
-	if (Array.isArray(body)) {
-		const responses = (await Promise.all(body.map((item) => handleJsonRpcMessage(item, user)))).filter(
-			(r): r is NonNullable<typeof r> => r !== null
-		);
-		if (responses.length === 0) {
+		if (Array.isArray(body)) {
+			const responses = (await Promise.all(body.map((item) => handleJsonRpcMessage(item, user)))).filter(
+				(r): r is NonNullable<typeof r> => r !== null
+			);
+			failed = responses.some(isFailure);
+			if (responses.length === 0) {
+				return new Response(null, { status: 202, headers: CORS_HEADERS });
+			}
+			return new Response(JSON.stringify(responses), { status: 200, headers });
+		}
+
+		const result = await handleJsonRpcMessage(body, user);
+		failed = isFailure(result);
+		if (result === null) {
 			return new Response(null, { status: 202, headers: CORS_HEADERS });
 		}
-		return new Response(JSON.stringify(responses), { status: 200, headers });
+		return new Response(JSON.stringify(result), { status: 200, headers });
+	} finally {
+		await recordMcpRequest(env.DB, user.id, user.clientId, failed).catch(() => {
+			console.warn('MCP usage counter unavailable');
+		});
 	}
-
-	const result = await handleJsonRpcMessage(body, user);
-	if (result === null) {
-		return new Response(null, { status: 202, headers: CORS_HEADERS });
-	}
-	return new Response(JSON.stringify(result), { status: 200, headers });
 };
 
 export const GET: RequestHandler = async ({ request }) => {

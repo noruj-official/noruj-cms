@@ -55,6 +55,15 @@ Or simply run `npm run setup` for the interactive wizard. This generates `site.c
    npm run deploy
    ```
 
+## Deployment configuration
+
+Each `npm run deploy` reads the repository root `.env` once. The script validates required CMS keys before migrations, builds each app and sends a separate private JSON file to Cloudflare for each Worker. It removes each file after deployment, including failed uploads. The dry run lists key names and target URLs without creating secret files or contacting Cloudflare.
+
+- The CMS requires `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `ALLOWED_EMAILS`. If set, `ADMIN_EMAIL` must match an entry in `ALLOWED_EMAILS`. Optional CMS keys include `OPENROUTER_API_KEY` and `YOUTUBE_API_KEY`.
+- The public Worker receives `PUBLIC_BASE_URL` and configured Turnstile keys. The CMS serves the YouTube catalog, so the public Worker does not need the API key.
+- `CMS_URL` controls the CMS login and OAuth origin. `CMS_API_URL` defaults to that origin. `PUBLIC_BASE_URL` defaults to `SITE_URL`. Shell URL overrides take priority, followed by non-local root `.env` URLs and then `site.config.json` defaults. Check these origins in `npm run deploy:dry-run` when changing domains.
+- Quote values containing `#` in `.env`. Blank or `REPLACE_` values are omitted. Omitting a key does not explicitly delete an existing remote secret.
+
 ## Local Development
 
 ```bash

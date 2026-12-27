@@ -8,7 +8,8 @@
 		Command,
 		Copy,
 		ExternalLink,
-		Globe,
+		Settings,
+		Video,
 		Keyboard,
 		LayoutTemplate,
 		Loader2,
@@ -30,7 +31,7 @@
 	import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
 	import Select from '#lib/components/ui/Select.svelte';
 	import Sheet from '#lib/components/ui/Sheet.svelte';
-	import Switch from '#lib/components/ui/Switch.svelte';
+	import YouTubeSettings from '../YouTubeSettings.svelte';
 	import ToggleGroup from '#lib/components/ui/ToggleGroup.svelte';
 	import Tooltip from '#lib/components/ui/Tooltip.svelte';
 	import {
@@ -112,67 +113,33 @@
 	let pendingSwitchPageId = $state<string | null>(null);
 	let discardConfirmOpen = $state(false);
 	let selectedBlockId = $state<string | null>(null);
-	let siteSettingsOpen = $state(initialPanel === 'settings');
+	type SettingsTab = 'content' | 'integrations' | 'redirects';
+	const initialSettingsTab = initialPanel === 'youtube' ? 'integrations' : initialPanel;
+	let siteSettingsOpen = $state(['settings', 'content', 'integrations', 'redirects'].includes(initialSettingsTab ?? ''));
+	let settingsTab = $state<SettingsTab>(initialSettingsTab === 'integrations' || initialSettingsTab === 'redirects' ? initialSettingsTab : 'content');
+	let youtube = $state(untrack(() => data.youtube));
+	let content = $state(untrack(() => data.siteContent));
+	let redirects = $state(untrack(() => data.redirects));
+	let youtubeDirty = $state(false);
+	let youtubeBusy = $state(false);
+	let discardSettings = $state(false);
+	let contentEditor = $state<SiteContentEditor>();
+	let redirectEditor = $state<RedirectsEditor>();
 
-	// YouTube integration state (unified inside Site Settings sheet)
-	let ytEnabled = $state(untrack(() => data.youtube.enabled));
-	let ytHandle = $state(untrack(() => data.youtube.channelHandle));
-	let ytRouteSlug = $state(untrack(() => data.youtube.routeSlug));
-	let ytApiKey = $state('');
-	let ytHasApiKey = $state(untrack(() => data.youtube.hasApiKey));
-	let ytSaving = $state(false);
-	let ytStatus = $state('');
-	let ytError = $state('');
-
-	async function saveYouTube(e: SubmitEvent) {
-		e.preventDefault();
-		ytSaving = true;
-		ytStatus = '';
-		ytError = '';
-		try {
-			const res = await api<{ enabled: boolean; channelHandle: string; routeSlug: string; hasApiKey: boolean }>('/api/site/youtube', {
-				method: 'PUT',
-				json: {
-					enabled: ytEnabled,
-					channelHandle: ytHandle,
-					routeSlug: ytRouteSlug,
-					...(ytApiKey.trim() ? { apiKey: ytApiKey.trim() } : {})
-				}
-			});
-			ytEnabled = res.enabled;
-			ytHandle = res.channelHandle;
-			ytRouteSlug = res.routeSlug;
-			ytHasApiKey = res.hasApiKey;
-			ytApiKey = '';
-			ytStatus = res.enabled
-				? `Saved YouTube integration (live at /${res.routeSlug}).`
-				: 'YouTube integration disabled and hidden from your site.';
-		} catch (err) {
-			ytError = err instanceof Error ? err.message : 'Could not save YouTube settings';
-		} finally {
-			ytSaving = false;
-		}
+	function openSettings(tab: SettingsTab) {
+		settingsTab = tab;
+		siteSettingsOpen = true;
 	}
 
-	async function clearYouTubeKey() {
-		ytSaving = true;
-		ytStatus = '';
-		ytError = '';
-		try {
-			const res = await api<{ enabled: boolean; channelHandle: string; routeSlug: string; hasApiKey: boolean }>('/api/site/youtube', {
-				method: 'PUT',
-				json: { enabled: ytEnabled, channelHandle: ytHandle, routeSlug: ytRouteSlug, clearApiKey: true }
-			});
-			ytEnabled = res.enabled;
-			ytRouteSlug = res.routeSlug;
-			ytHasApiKey = res.hasApiKey;
-			ytApiKey = '';
-			ytStatus = 'Removed stored YouTube API key.';
-		} catch (err) {
-			ytError = err instanceof Error ? err.message : 'Could not clear YouTube API key';
-		} finally {
-			ytSaving = false;
+	function changeSettingsOpen(open: boolean) {
+		if (!open) {
+			if (youtubeBusy || contentEditor?.isSaving() || redirectEditor?.isSaving()) return;
+			if (youtubeDirty || contentEditor?.hasChanges() || redirectEditor?.hasChanges()) {
+				discardSettings = true;
+				return;
+			}
 		}
+		siteSettingsOpen = open;
 	}
 
 	// Dialog & feedback state
@@ -556,6 +523,7 @@
 	}
 
 	function handleKeydown(e: KeyboardEvent) {
+		if (siteSettingsOpen) return;
 		const mod = e.metaKey || e.ctrlKey;
 		if (mod && e.key.toLowerCase() === 'k') {
 			e.preventDefault();
@@ -596,7 +564,7 @@
 		} else if ((e.key === 'Backspace' || e.key === 'Delete') && selectedBlockId) {
 			e.preventDefault();
 			deleteBlock(selectedBlockId);
-		} else if (e.key === 'Escape' && selectedBlockId && !commandOpen && !shortcutsOpen && !newPageOpen && !siteSettingsOpen) {
+		} else if (e.key === 'Escape' && selectedBlockId && !commandOpen && !shortcutsOpen && !newPageOpen) {
 			selectedBlockId = null;
 		} else if (e.key === '?' && !mod) {
 			e.preventDefault();
@@ -843,6 +811,11 @@
 				{/if}
 			{/if}
 		</div>
+
+		<button type="button" onclick={() => openSettings('content')} data-testid="builder-site-settings"
+			class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-medium hover:bg-surface-alt">
+			<Settings size={14} aria-hidden="true" /> Site settings
+		</button>
 
 		<!-- Center: Viewport & Preview Mode -->
 		<div class="flex items-center gap-2">
@@ -1129,6 +1102,19 @@
 
 				<!-- Site Theme & Brand Settings Tab -->
 				<Tabs.Content value="site" class="min-h-0 flex-1 overflow-y-auto outline-none">
+					<div class="space-y-2 border-b border-border p-3">
+						<button type="button" onclick={() => openSettings('content')} data-testid="builder-open-site-settings-btn"
+							class="flex w-full cursor-pointer items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs font-medium hover:bg-surface-alt">
+							<Settings size={14} aria-hidden="true" /> Site content &amp; SEO
+						</button>
+						<button type="button" onclick={() => openSettings('integrations')} data-testid="builder-open-youtube"
+							class="flex w-full cursor-pointer items-center gap-2 rounded-lg border border-border px-3 py-2 text-left hover:bg-surface-alt">
+							<Video size={14} class="shrink-0 text-accent" aria-hidden="true" />
+							<span class="min-w-0 text-xs font-medium">YouTube integration
+								<span class="block truncate text-[11px] font-normal text-muted">{!youtube.enabled ? 'Disabled' : youtube.channelHandle || 'Set up channel'}</span>
+							</span>
+						</button>
+					</div>
 					<ThemeCustomizerPanel
 						theme={siteTheme}
 						{previewDark}
@@ -1138,31 +1124,8 @@
 						}}
 						onSaved={flashStatus}
 						onError={flashError}
-						onOpenSettings={() => (siteSettingsOpen = true)}
+						onOpenSettings={() => openSettings('content')}
 					/>
-					<div class="border-t border-border p-4">
-						<div class="rounded-xl border border-border bg-surface-alt/55 p-3.5">
-							<div class="flex items-start gap-2.5">
-								<span class="grid size-7 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent">
-									<Globe size={14} aria-hidden="true" />
-								</span>
-								<div class="min-w-0">
-									<h3 class="text-xs font-semibold text-text">Brand, Header, Footer &amp; SEO</h3>
-									<p class="mt-0.5 text-[11px] leading-snug text-muted">
-										Edit logo, navigation chrome, social links, SEO defaults, and URL redirects in one drawer.
-									</p>
-								</div>
-							</div>
-							<button
-								type="button"
-								onclick={() => (siteSettingsOpen = true)}
-								class="mt-3 inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-2 text-xs font-semibold text-text transition-colors hover:border-border-strong hover:bg-surface-alt"
-								data-testid="builder-open-site-settings-btn"
-							>
-								<span>Open Site Settings</span>
-							</button>
-						</div>
-					</div>
 				</Tabs.Content>
 			</Tabs.Root>
 		</aside>
@@ -1255,11 +1218,11 @@
 						</div>
 					{:else if showChrome}
 						<CanvasChromeFrame
-							siteName={data.siteContent?.brand?.name || data.siteHost}
+							siteName={content?.brand?.name || data.siteHost}
 							{pages}
 							activeSlug={activePage.slug}
-							announcement={data.siteContent?.header?.announcementEnabled
-								? data.siteContent?.header?.announcementText || ''
+							announcement={content?.header?.announcementEnabled
+								? content?.header?.announcementText || ''
 								: ''}
 						>
 							<div class="p-4 sm:p-6">
@@ -1409,137 +1372,42 @@
 	onCreate={(payload) => void createPage(payload)}
 />
 
-<!-- Site Settings Sheet (Brand, Header, Footer, SEO & Redirects) -->
-<Sheet bind:open={siteSettingsOpen} side="right" widthClass="w-[min(96vw,780px)]" ariaLabel="Brand, Header, Footer & SEO settings">
-	<div class="flex shrink-0 items-center justify-between border-b border-border bg-surface px-6 py-4">
+<Sheet bind:open={() => siteSettingsOpen, changeSettingsOpen} side="right" widthClass="w-[min(96vw,800px)]" ariaLabel="Site settings">
+	<div class="flex shrink-0 items-center justify-between px-4 pt-5 sm:px-6">
 		<div>
-			<h2 class="text-base font-semibold text-text">Brand, Header, Footer &amp; SEO</h2>
-			<p class="text-xs text-muted">Shared site identity and redirect rules for <span class="font-mono text-text">{data.siteHost}</span>.</p>
+			<h2 class="text-base font-semibold text-text">Site settings</h2>
+			<p class="text-xs text-muted">{data.siteHost}</p>
 		</div>
-		<button
-			type="button"
-			onclick={() => (siteSettingsOpen = false)}
-			aria-label="Close site settings"
-			class="cursor-pointer rounded-lg p-1.5 text-muted hover:bg-surface-alt hover:text-text"
-		>
+		<button type="button" onclick={() => changeSettingsOpen(false)} aria-label="Close site settings" class="cursor-pointer rounded-lg p-2 text-muted hover:bg-surface-alt hover:text-text">
 			<X size={18} aria-hidden="true" />
 		</button>
 	</div>
-	<div class="min-h-0 flex-1 overflow-y-auto px-6 pb-8">
-		<SiteContentEditor
-			initialContent={data.siteContent}
-			siteHost={data.siteHost}
-			siteUrl={data.siteUrl}
-			youtubeHandle={ytHandle}
-		/>
-		<RedirectsEditor initialRedirects={data.redirects} siteHost={data.siteHost} />
-
-		<section
-			aria-labelledby="youtube-config-title"
-			class="mt-8 rounded-2xl border border-border bg-surface p-5 shadow-xs"
-		>
-			<div class="flex flex-wrap items-start justify-between gap-3">
-				<div>
-					<div class="flex flex-wrap items-center gap-2">
-						<h2 id="youtube-config-title" class="text-sm font-semibold tracking-tight text-text">
-							YouTube Integration
-						</h2>
-						<span class="rounded-full bg-surface-alt px-2 py-0.5 text-[10.5px] font-medium text-muted">
-							Social feature
-						</span>
-					</div>
-					<p class="mt-0.5 text-xs text-muted">
-						Optionally show your YouTube videos at a custom route on <span class="font-mono text-text">{data.siteHost}</span>. Disable to hide the Videos link and homepage feed.
-					</p>
-				</div>
-				<div class="flex items-center gap-3">
-					{#if ytHasApiKey}
-						<span class="rounded-full bg-emerald-600/10 px-2.5 py-0.5 font-mono text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
-							API key saved
-						</span>
-					{/if}
-					<label for="yt-enabled" class="flex cursor-pointer items-center gap-2 text-xs font-medium text-text">
-						<span>{ytEnabled ? 'Enabled' : 'Disabled'}</span>
-						<Switch id="yt-enabled" bind:checked={ytEnabled} ariaLabel="Enable YouTube integration" />
-					</label>
-				</div>
-			</div>
-
-			<form class="mt-4 grid gap-3 sm:grid-cols-3" onsubmit={saveYouTube}>
-				<div class={['space-y-1', !ytEnabled && 'opacity-60']}>
-					<label for="yt-handle" class="text-xs font-medium text-muted">Channel handle</label>
-					<input
-						id="yt-handle"
-						type="text"
-						maxlength="120"
-						placeholder="@your-channel"
-						bind:value={ytHandle}
-						class="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text"
-					/>
-				</div>
-				<div class={['space-y-1', !ytEnabled && 'opacity-60']}>
-					<label for="yt-route-slug" class="text-xs font-medium text-muted">Videos route path</label>
-					<div class="flex items-center rounded-lg border border-border bg-surface focus-within:border-accent">
-						<span class="select-none pl-3 font-mono text-sm text-muted">/</span>
-						<input
-							id="yt-route-slug"
-							type="text"
-							maxlength="50"
-							placeholder="videos"
-							bind:value={ytRouteSlug}
-							class="min-w-0 flex-1 border-0 bg-transparent px-1.5 py-2 font-mono text-sm text-text focus:ring-0"
-						/>
-					</div>
-				</div>
-				<div class={['space-y-1', !ytEnabled && 'opacity-60']}>
-					<label for="yt-api-key" class="text-xs font-medium text-muted">
-						YouTube Data API key {ytHasApiKey ? '(leave blank to keep)' : '(optional)'}
-					</label>
-					<input
-						id="yt-api-key"
-						type="password"
-						autocomplete="off"
-						maxlength="300"
-						placeholder={ytHasApiKey ? '••••••••••••••••' : 'AIza...'}
-						bind:value={ytApiKey}
-						class="w-full rounded-lg border border-border bg-surface px-3 py-2 font-mono text-sm text-text"
-					/>
-				</div>
-
-				{#if ytError}
-					<p role="alert" class="rounded-lg bg-red-600/10 px-3 py-2 text-xs text-red-700 sm:col-span-3 dark:text-red-400">
-						{ytError}
-					</p>
-				{/if}
-				{#if ytStatus}
-					<p class="rounded-lg bg-emerald-600/10 px-3 py-2 text-xs text-emerald-700 sm:col-span-3 dark:text-emerald-400">
-						{ytStatus}
-					</p>
-				{/if}
-
-				<div class="flex flex-wrap items-center justify-end gap-2 pt-1 sm:col-span-3">
-					{#if ytHasApiKey}
-						<button
-							type="button"
-							disabled={ytSaving}
-							class="cursor-pointer rounded-lg border border-border px-3 py-2 text-xs font-medium text-muted hover:text-red-600 disabled:opacity-50"
-							onclick={() => void clearYouTubeKey()}
-						>
-							Clear API key
-						</button>
-					{/if}
-					<button
-						type="submit"
-						disabled={ytSaving}
-						class="cursor-pointer rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
-					>
-						{ytSaving ? 'Saving…' : 'Save YouTube settings'}
-					</button>
-				</div>
-			</form>
-		</section>
-	</div>
+	<Tabs.Root bind:value={settingsTab} class="flex min-h-0 flex-1 flex-col">
+		<Tabs.List aria-label="Site settings" class="mt-3 flex shrink-0 gap-1 overflow-x-auto border-b border-border px-2 sm:px-5">
+			{#each [{ id: 'content', label: 'Content & SEO' }, { id: 'integrations', label: 'Integrations' }, { id: 'redirects', label: 'Redirects' }] as tab (tab.id)}
+				<Tabs.Trigger value={tab.id} class="shrink-0 cursor-pointer border-b-2 border-transparent px-2 py-3 text-xs font-medium text-muted hover:text-text data-[state=active]:border-accent data-[state=active]:text-text sm:px-4">
+					{tab.label}
+				</Tabs.Trigger>
+			{/each}
+		</Tabs.List>
+		<Tabs.Content value="content" class="min-h-0 flex-1 overflow-y-auto p-3 sm:p-5">
+			<SiteContentEditor bind:this={contentEditor} initialContent={content} siteHost={data.siteHost} siteUrl={data.siteUrl}
+				youtubeHandle={youtube.channelHandle} onManageYouTube={() => settingsTab = 'integrations'} onSaved={(value) => content = value} />
+		</Tabs.Content>
+		<Tabs.Content value="integrations" class="min-h-0 flex-1 overflow-y-auto p-3 sm:p-5">
+			<YouTubeSettings initial={youtube} siteUrl={data.siteUrl} canManage={data.canManage}
+				bind:dirty={youtubeDirty} bind:busy={youtubeBusy} onSaved={(value) => youtube = value} />
+		</Tabs.Content>
+		<Tabs.Content value="redirects" class="min-h-0 flex-1 overflow-y-auto p-3 sm:p-5">
+			<RedirectsEditor bind:this={redirectEditor} initialRedirects={redirects} siteHost={data.siteHost} onSaved={(value) => redirects = value} />
+		</Tabs.Content>
+	</Tabs.Root>
 </Sheet>
+
+<ConfirmDialog bind:open={discardSettings} title="Discard site changes?"
+	message="You have unsaved edits in site settings." confirmLabel="Discard changes" danger
+	onconfirm={() => { discardSettings = false; youtubeDirty = false; siteSettingsOpen = false; }}
+	oncancel={() => discardSettings = false} />
 
 <!-- Unsaved Changes Switch Guard -->
 <ConfirmDialog
