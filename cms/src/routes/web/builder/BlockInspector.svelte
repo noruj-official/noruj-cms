@@ -1,8 +1,10 @@
 <script lang="ts">
+	import { Tabs } from 'bits-ui';
 	import {
 		ArrowDown,
 		ArrowUp,
 		CheckCircle2,
+		Hash,
 		Plus,
 		Trash2,
 		AlertCircle
@@ -14,7 +16,9 @@
 		FEATURE_ICON_NAMES,
 		extractYouTubeId,
 		makeBlockId,
+		sanitizeAnchorId,
 		type BlockSpacing,
+		type BlockSurface,
 		type PageBlock
 	} from '#ui/blocks.js';
 	import { inputClass, labelClass, monoInputClass } from '../content-editor/styles.js';
@@ -25,12 +29,21 @@
 	}
 
 	let { block, onUpdate }: Props = $props();
+	let inspectorTab = $state<'content' | 'style' | 'visibility'>('content');
 
 	const spacingOptions = [
 		{ value: 'none', label: '0' },
 		{ value: 'sm', label: 'S' },
 		{ value: 'md', label: 'M' },
 		{ value: 'lg', label: 'L' }
+	];
+
+	const surfaceOptions: Array<{ value: BlockSurface; label: string; hint: string }> = [
+		{ value: 'default', label: 'Default', hint: 'Page background' },
+		{ value: 'muted', label: 'Muted', hint: 'Subtle tint band' },
+		{ value: 'elevated', label: 'Elevated', hint: 'Surface with borders' },
+		{ value: 'accent', label: 'Accent', hint: 'Soft accent wash' },
+		{ value: 'transparent', label: 'Transparent', hint: 'No background fill' }
 	];
 
 	const iconOptions = FEATURE_ICON_NAMES.map((name) => ({
@@ -52,7 +65,29 @@
 	}
 </script>
 
-<div class="flex flex-col gap-5 p-4">
+<Tabs.Root bind:value={inspectorTab} class="flex flex-col">
+	<Tabs.List class="sticky top-0 z-10 grid grid-cols-3 border-b border-border bg-surface px-3 pt-2">
+		<Tabs.Trigger
+			value="content"
+			class="cursor-pointer border-b-2 border-transparent py-2 text-xs font-medium text-muted transition-colors outline-none hover:text-text data-[state=active]:border-accent data-[state=active]:text-text"
+		>
+			Content
+		</Tabs.Trigger>
+		<Tabs.Trigger
+			value="style"
+			class="cursor-pointer border-b-2 border-transparent py-2 text-xs font-medium text-muted transition-colors outline-none hover:text-text data-[state=active]:border-accent data-[state=active]:text-text"
+		>
+			Style
+		</Tabs.Trigger>
+		<Tabs.Trigger
+			value="visibility"
+			class="cursor-pointer border-b-2 border-transparent py-2 text-xs font-medium text-muted transition-colors outline-none hover:text-text data-[state=active]:border-accent data-[state=active]:text-text"
+		>
+			Visibility
+		</Tabs.Trigger>
+	</Tabs.List>
+
+	<Tabs.Content value="content" class="flex flex-col gap-5 p-4 outline-none">
 	<!-- Block-specific editors -->
 	{#if block.type === 'hero'}
 		<div class="space-y-3">
@@ -607,6 +642,331 @@
 			</div>
 		</div>
 
+	{:else if block.type === 'pricing'}
+		<div class="space-y-3">
+			<div class="space-y-1">
+				<label for="blk-price-eyebrow" class={labelClass}>Eyebrow</label>
+				<input id="blk-price-eyebrow" type="text" value={block.eyebrow} oninput={(e) => patch({ eyebrow: e.currentTarget.value })} class={inputClass} />
+			</div>
+			<div class="space-y-1">
+				<label for="blk-price-heading" class={labelClass}>Heading</label>
+				<input id="blk-price-heading" type="text" value={block.heading} oninput={(e) => patch({ heading: e.currentTarget.value })} class={inputClass} />
+			</div>
+			<div class="space-y-1">
+				<label for="blk-price-sub" class={labelClass}>Subtitle</label>
+				<textarea id="blk-price-sub" rows={2} value={block.subtitle} oninput={(e) => patch({ subtitle: e.currentTarget.value })} class={[inputClass, 'resize-y']}></textarea>
+			</div>
+			<div class="space-y-1">
+				<span class={labelClass}>Columns</span>
+				<ToggleGroup
+					value={String(block.columns)}
+					options={[
+						{ value: '2', label: '2 Columns' },
+						{ value: '3', label: '3 Columns' }
+					]}
+					ariaLabel="Pricing columns"
+					onValueChange={(v) => patch({ columns: Number(v) === 2 ? 2 : 3 })}
+					class="w-full"
+				/>
+			</div>
+			<div class="space-y-2 pt-1">
+				<div class="flex items-center justify-between">
+					<span class={labelClass}>Plans ({block.items.length})</span>
+					<button
+						type="button"
+						disabled={block.items.length >= 6}
+						onclick={() =>
+							patch({
+								items: [
+									...block.items,
+									{
+										id: makeBlockId('tier'),
+										badge: '',
+										name: 'New plan',
+										price: '$29',
+										period: '/mo',
+										description: 'Plan summary.',
+										features: ['Feature one', 'Feature two'],
+										ctaLabel: 'Choose plan',
+										ctaHref: '/about',
+										highlighted: false
+									}
+								]
+							})}
+						class="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-accent hover:bg-accent-soft disabled:opacity-40"
+					>
+						<Plus size={12} aria-hidden="true" />
+						Add
+					</button>
+				</div>
+				{#each block.items as tier, idx (tier.id)}
+					<div class="space-y-2 rounded-xl border border-border bg-surface-alt/40 p-2.5">
+						<div class="flex items-center justify-between gap-1">
+							<span class="font-mono text-[10px] text-muted">Plan #{idx + 1}</span>
+							<div class="flex items-center gap-0.5">
+								<button type="button" aria-label="Move up" disabled={idx === 0} onclick={() => patch({ items: moveItem(block.items, idx, -1) })} class="cursor-pointer rounded p-1 text-muted hover:bg-surface hover:text-text disabled:opacity-30"><ArrowUp size={12} aria-hidden="true" /></button>
+								<button type="button" aria-label="Move down" disabled={idx === block.items.length - 1} onclick={() => patch({ items: moveItem(block.items, idx, 1) })} class="cursor-pointer rounded p-1 text-muted hover:bg-surface hover:text-text disabled:opacity-30"><ArrowDown size={12} aria-hidden="true" /></button>
+								<button type="button" aria-label="Remove plan" onclick={() => patch({ items: block.items.filter((x) => x.id !== tier.id) })} class="cursor-pointer rounded p-1 text-muted hover:bg-red-500/10 hover:text-red-600"><Trash2 size={12} aria-hidden="true" /></button>
+							</div>
+						</div>
+						<div class="grid grid-cols-2 gap-1.5">
+							<input type="text" value={tier.name} placeholder="Name" oninput={(e) => { const val = e.currentTarget.value; patch({ items: block.items.map((x) => (x.id === tier.id ? { ...x, name: val } : x)) }); }} class={inputClass} />
+							<input type="text" value={tier.badge} placeholder="Badge" oninput={(e) => { const val = e.currentTarget.value; patch({ items: block.items.map((x) => (x.id === tier.id ? { ...x, badge: val } : x)) }); }} class={inputClass} />
+						</div>
+						<div class="grid grid-cols-2 gap-1.5">
+							<input type="text" value={tier.price} placeholder="$19" oninput={(e) => { const val = e.currentTarget.value; patch({ items: block.items.map((x) => (x.id === tier.id ? { ...x, price: val } : x)) }); }} class={inputClass} />
+							<input type="text" value={tier.period} placeholder="/mo" oninput={(e) => { const val = e.currentTarget.value; patch({ items: block.items.map((x) => (x.id === tier.id ? { ...x, period: val } : x)) }); }} class={inputClass} />
+						</div>
+						<input type="text" value={tier.description} placeholder="Description" oninput={(e) => { const val = e.currentTarget.value; patch({ items: block.items.map((x) => (x.id === tier.id ? { ...x, description: val } : x)) }); }} class={inputClass} />
+						<textarea
+							rows={3}
+							value={tier.features.join('\n')}
+							placeholder="One feature per line"
+							oninput={(e) => {
+								const feats = e.currentTarget.value.split('\n').map((s) => s.trim()).filter(Boolean);
+								patch({ items: block.items.map((x) => (x.id === tier.id ? { ...x, features: feats } : x)) });
+							}}
+							class={[monoInputClass, 'resize-y text-xs']}
+						></textarea>
+						<div class="grid grid-cols-2 gap-1.5">
+							<input type="text" value={tier.ctaLabel} placeholder="Button label" oninput={(e) => { const val = e.currentTarget.value; patch({ items: block.items.map((x) => (x.id === tier.id ? { ...x, ctaLabel: val } : x)) }); }} class={inputClass} />
+							<input type="text" value={tier.ctaHref} placeholder="/about" oninput={(e) => { const val = e.currentTarget.value; patch({ items: block.items.map((x) => (x.id === tier.id ? { ...x, ctaHref: val } : x)) }); }} class={monoInputClass} />
+						</div>
+						<label class="flex cursor-pointer items-center justify-between text-[11px] text-text">
+							<span>Highlight featured tier</span>
+							<Switch
+								id={`blk-tier-hi-${tier.id}`}
+								ariaLabel="Highlight tier"
+								bind:checked={() => tier.highlighted, (v) => patch({ items: block.items.map((x) => (x.id === tier.id ? { ...x, highlighted: v } : x)) })}
+							/>
+						</label>
+					</div>
+				{/each}
+			</div>
+		</div>
+
+	{:else if block.type === 'testimonials'}
+		<div class="space-y-3">
+			<div class="space-y-1">
+				<label for="blk-test-eyebrow" class={labelClass}>Eyebrow</label>
+				<input id="blk-test-eyebrow" type="text" value={block.eyebrow} oninput={(e) => patch({ eyebrow: e.currentTarget.value })} class={inputClass} />
+			</div>
+			<div class="space-y-1">
+				<label for="blk-test-heading" class={labelClass}>Heading</label>
+				<input id="blk-test-heading" type="text" value={block.heading} oninput={(e) => patch({ heading: e.currentTarget.value })} class={inputClass} />
+			</div>
+			<div class="space-y-1">
+				<span class={labelClass}>Columns</span>
+				<ToggleGroup
+					value={String(block.columns)}
+					options={[
+						{ value: '2', label: '2 Columns' },
+						{ value: '3', label: '3 Columns' }
+					]}
+					ariaLabel="Testimonial columns"
+					onValueChange={(v) => patch({ columns: Number(v) === 2 ? 2 : 3 })}
+					class="w-full"
+				/>
+			</div>
+			<div class="space-y-2 pt-1">
+				<div class="flex items-center justify-between">
+					<span class={labelClass}>Quotes ({block.items.length})</span>
+					<button
+						type="button"
+						onclick={() =>
+							patch({
+								items: [
+									...block.items,
+									{ id: makeBlockId('test'), quote: 'Share a short customer quote.', author: 'Alex Rivera', role: 'Founder', avatarUrl: '' }
+								]
+							})}
+						class="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-accent hover:bg-accent-soft"
+					>
+						<Plus size={12} aria-hidden="true" />
+						Add
+					</button>
+				</div>
+				{#each block.items as item, idx (item.id)}
+					<div class="space-y-2 rounded-xl border border-border bg-surface-alt/40 p-2.5">
+						<div class="flex items-center justify-between gap-1">
+							<span class="font-mono text-[10px] text-muted">#{idx + 1}</span>
+							<div class="flex items-center gap-0.5">
+								<button type="button" aria-label="Move up" disabled={idx === 0} onclick={() => patch({ items: moveItem(block.items, idx, -1) })} class="cursor-pointer rounded p-1 text-muted hover:bg-surface hover:text-text disabled:opacity-30"><ArrowUp size={12} aria-hidden="true" /></button>
+								<button type="button" aria-label="Move down" disabled={idx === block.items.length - 1} onclick={() => patch({ items: moveItem(block.items, idx, 1) })} class="cursor-pointer rounded p-1 text-muted hover:bg-surface hover:text-text disabled:opacity-30"><ArrowDown size={12} aria-hidden="true" /></button>
+								<button type="button" aria-label="Remove quote" onclick={() => patch({ items: block.items.filter((x) => x.id !== item.id) })} class="cursor-pointer rounded p-1 text-muted hover:bg-red-500/10 hover:text-red-600"><Trash2 size={12} aria-hidden="true" /></button>
+							</div>
+						</div>
+						<textarea rows={3} value={item.quote} placeholder="Quote" oninput={(e) => { const val = e.currentTarget.value; patch({ items: block.items.map((x) => (x.id === item.id ? { ...x, quote: val } : x)) }); }} class={[inputClass, 'resize-y text-xs']}></textarea>
+						<div class="grid grid-cols-2 gap-1.5">
+							<input type="text" value={item.author} placeholder="Author" oninput={(e) => { const val = e.currentTarget.value; patch({ items: block.items.map((x) => (x.id === item.id ? { ...x, author: val } : x)) }); }} class={inputClass} />
+							<input type="text" value={item.role} placeholder="Role" oninput={(e) => { const val = e.currentTarget.value; patch({ items: block.items.map((x) => (x.id === item.id ? { ...x, role: val } : x)) }); }} class={inputClass} />
+						</div>
+						<input type="text" value={item.avatarUrl} placeholder="Avatar URL (optional)" oninput={(e) => { const val = e.currentTarget.value; patch({ items: block.items.map((x) => (x.id === item.id ? { ...x, avatarUrl: val } : x)) }); }} class={monoInputClass} />
+					</div>
+				{/each}
+			</div>
+		</div>
+
+	{:else if block.type === 'logo_cloud'}
+		<div class="space-y-3">
+			<div class="space-y-1">
+				<label for="blk-logo-label" class={labelClass}>Label</label>
+				<input id="blk-logo-label" type="text" value={block.label} oninput={(e) => patch({ label: e.currentTarget.value })} class={inputClass} />
+			</div>
+			<div class="space-y-2 pt-1">
+				<div class="flex items-center justify-between">
+					<span class={labelClass}>Logos ({block.items.length})</span>
+					<button
+						type="button"
+						disabled={block.items.length >= 16}
+						onclick={() =>
+							patch({
+								items: [...block.items, { id: makeBlockId('logo'), name: 'Partner', imageUrl: '', href: '' }]
+							})}
+						class="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-accent hover:bg-accent-soft disabled:opacity-40"
+					>
+						<Plus size={12} aria-hidden="true" />
+						Add
+					</button>
+				</div>
+				{#each block.items as logo, idx (logo.id)}
+					<div class="space-y-1.5 rounded-xl border border-border bg-surface-alt/40 p-2.5">
+						<div class="flex items-center justify-between gap-1">
+							<span class="font-mono text-[10px] text-muted">#{idx + 1}</span>
+							<div class="flex items-center gap-0.5">
+								<button type="button" aria-label="Move up" disabled={idx === 0} onclick={() => patch({ items: moveItem(block.items, idx, -1) })} class="cursor-pointer rounded p-1 text-muted hover:bg-surface hover:text-text disabled:opacity-30"><ArrowUp size={12} aria-hidden="true" /></button>
+								<button type="button" aria-label="Move down" disabled={idx === block.items.length - 1} onclick={() => patch({ items: moveItem(block.items, idx, 1) })} class="cursor-pointer rounded p-1 text-muted hover:bg-surface hover:text-text disabled:opacity-30"><ArrowDown size={12} aria-hidden="true" /></button>
+								<button type="button" aria-label="Remove logo" onclick={() => patch({ items: block.items.filter((x) => x.id !== logo.id) })} class="cursor-pointer rounded p-1 text-muted hover:bg-red-500/10 hover:text-red-600"><Trash2 size={12} aria-hidden="true" /></button>
+							</div>
+						</div>
+						<input type="text" value={logo.name} placeholder="Name" oninput={(e) => { const val = e.currentTarget.value; patch({ items: block.items.map((x) => (x.id === logo.id ? { ...x, name: val } : x)) }); }} class={inputClass} />
+						<input type="text" value={logo.imageUrl} placeholder="Logo image URL (optional)" oninput={(e) => { const val = e.currentTarget.value; patch({ items: block.items.map((x) => (x.id === logo.id ? { ...x, imageUrl: val } : x)) }); }} class={monoInputClass} />
+						<input type="text" value={logo.href} placeholder="Link URL (optional)" oninput={(e) => { const val = e.currentTarget.value; patch({ items: block.items.map((x) => (x.id === logo.id ? { ...x, href: val } : x)) }); }} class={monoInputClass} />
+					</div>
+				{/each}
+			</div>
+		</div>
+
+	{:else if block.type === 'gallery'}
+		<div class="space-y-3">
+			<div class="space-y-1">
+				<label for="blk-gal-eyebrow" class={labelClass}>Eyebrow</label>
+				<input id="blk-gal-eyebrow" type="text" value={block.eyebrow} oninput={(e) => patch({ eyebrow: e.currentTarget.value })} class={inputClass} />
+			</div>
+			<div class="space-y-1">
+				<label for="blk-gal-heading" class={labelClass}>Heading</label>
+				<input id="blk-gal-heading" type="text" value={block.heading} oninput={(e) => patch({ heading: e.currentTarget.value })} class={inputClass} />
+			</div>
+			<div class="grid grid-cols-2 gap-2">
+				<div class="space-y-1">
+					<span class={labelClass}>Columns</span>
+					<ToggleGroup
+						value={String(block.columns)}
+						options={[
+							{ value: '2', label: '2' },
+							{ value: '3', label: '3' },
+							{ value: '4', label: '4' }
+						]}
+						ariaLabel="Gallery columns"
+						onValueChange={(v) => patch({ columns: Number(v) as 2 | 3 | 4 })}
+						class="w-full"
+					/>
+				</div>
+				<div class="space-y-1">
+					<span class={labelClass}>Aspect</span>
+					<ToggleGroup
+						value={block.aspect}
+						options={[
+							{ value: '16/9', label: '16:9' },
+							{ value: '4/3', label: '4:3' },
+							{ value: '1/1', label: '1:1' }
+						]}
+						ariaLabel="Gallery aspect"
+						onValueChange={(v) => patch({ aspect: v as '16/9' | '4/3' | '1/1' })}
+						class="w-full"
+					/>
+				</div>
+			</div>
+			<div class="space-y-2 pt-1">
+				<div class="flex items-center justify-between">
+					<span class={labelClass}>Images ({block.items.length})</span>
+					<button
+						type="button"
+						onclick={() =>
+							patch({
+								items: [...block.items, { id: makeBlockId('gal'), imageUrl: '', alt: 'Gallery image', caption: '' }]
+							})}
+						class="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-accent hover:bg-accent-soft"
+					>
+						<Plus size={12} aria-hidden="true" />
+						Add
+					</button>
+				</div>
+				{#each block.items as item, idx (item.id)}
+					<div class="space-y-1.5 rounded-xl border border-border bg-surface-alt/40 p-2.5">
+						<div class="flex items-center justify-between gap-1">
+							<span class="font-mono text-[10px] text-muted">#{idx + 1}</span>
+							<div class="flex items-center gap-0.5">
+								<button type="button" aria-label="Move up" disabled={idx === 0} onclick={() => patch({ items: moveItem(block.items, idx, -1) })} class="cursor-pointer rounded p-1 text-muted hover:bg-surface hover:text-text disabled:opacity-30"><ArrowUp size={12} aria-hidden="true" /></button>
+								<button type="button" aria-label="Move down" disabled={idx === block.items.length - 1} onclick={() => patch({ items: moveItem(block.items, idx, 1) })} class="cursor-pointer rounded p-1 text-muted hover:bg-surface hover:text-text disabled:opacity-30"><ArrowDown size={12} aria-hidden="true" /></button>
+								<button type="button" aria-label="Remove image" onclick={() => patch({ items: block.items.filter((x) => x.id !== item.id) })} class="cursor-pointer rounded p-1 text-muted hover:bg-red-500/10 hover:text-red-600"><Trash2 size={12} aria-hidden="true" /></button>
+							</div>
+						</div>
+						<input type="text" value={item.imageUrl} placeholder="https://..." oninput={(e) => { const val = e.currentTarget.value; patch({ items: block.items.map((x) => (x.id === item.id ? { ...x, imageUrl: val } : x)) }); }} class={monoInputClass} />
+						<input type="text" value={item.alt} placeholder="Alt text" oninput={(e) => { const val = e.currentTarget.value; patch({ items: block.items.map((x) => (x.id === item.id ? { ...x, alt: val } : x)) }); }} class={inputClass} />
+						<input type="text" value={item.caption} placeholder="Caption" oninput={(e) => { const val = e.currentTarget.value; patch({ items: block.items.map((x) => (x.id === item.id ? { ...x, caption: val } : x)) }); }} class={inputClass} />
+					</div>
+				{/each}
+			</div>
+		</div>
+
+	{:else if block.type === 'timeline'}
+		<div class="space-y-3">
+			<div class="space-y-1">
+				<label for="blk-tl-eyebrow" class={labelClass}>Eyebrow</label>
+				<input id="blk-tl-eyebrow" type="text" value={block.eyebrow} oninput={(e) => patch({ eyebrow: e.currentTarget.value })} class={inputClass} />
+			</div>
+			<div class="space-y-1">
+				<label for="blk-tl-heading" class={labelClass}>Heading</label>
+				<input id="blk-tl-heading" type="text" value={block.heading} oninput={(e) => patch({ heading: e.currentTarget.value })} class={inputClass} />
+			</div>
+			<div class="space-y-1">
+				<label for="blk-tl-sub" class={labelClass}>Subtitle</label>
+				<textarea id="blk-tl-sub" rows={2} value={block.subtitle} oninput={(e) => patch({ subtitle: e.currentTarget.value })} class={[inputClass, 'resize-y']}></textarea>
+			</div>
+			<div class="space-y-2 pt-1">
+				<div class="flex items-center justify-between">
+					<span class={labelClass}>Steps ({block.items.length})</span>
+					<button
+						type="button"
+						onclick={() =>
+							patch({
+								items: [...block.items, { id: makeBlockId('step'), label: `Step 0${block.items.length + 1}`, title: 'New milestone', description: 'Describe what happens here.' }]
+							})}
+						class="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-accent hover:bg-accent-soft"
+					>
+						<Plus size={12} aria-hidden="true" />
+						Add
+					</button>
+				</div>
+				{#each block.items as step, idx (step.id)}
+					<div class="space-y-1.5 rounded-xl border border-border bg-surface-alt/40 p-2.5">
+						<div class="flex items-center justify-between gap-1">
+							<span class="font-mono text-[10px] text-muted">#{idx + 1}</span>
+							<div class="flex items-center gap-0.5">
+								<button type="button" aria-label="Move up" disabled={idx === 0} onclick={() => patch({ items: moveItem(block.items, idx, -1) })} class="cursor-pointer rounded p-1 text-muted hover:bg-surface hover:text-text disabled:opacity-30"><ArrowUp size={12} aria-hidden="true" /></button>
+								<button type="button" aria-label="Move down" disabled={idx === block.items.length - 1} onclick={() => patch({ items: moveItem(block.items, idx, 1) })} class="cursor-pointer rounded p-1 text-muted hover:bg-surface hover:text-text disabled:opacity-30"><ArrowDown size={12} aria-hidden="true" /></button>
+								<button type="button" aria-label="Remove step" onclick={() => patch({ items: block.items.filter((x) => x.id !== step.id) })} class="cursor-pointer rounded p-1 text-muted hover:bg-red-500/10 hover:text-red-600"><Trash2 size={12} aria-hidden="true" /></button>
+							</div>
+						</div>
+						<input type="text" value={step.label} placeholder="Step 01" oninput={(e) => { const val = e.currentTarget.value; patch({ items: block.items.map((x) => (x.id === step.id ? { ...x, label: val } : x)) }); }} class={monoInputClass} />
+						<input type="text" value={step.title} placeholder="Title" oninput={(e) => { const val = e.currentTarget.value; patch({ items: block.items.map((x) => (x.id === step.id ? { ...x, title: val } : x)) }); }} class={inputClass} />
+						<textarea rows={2} value={step.description} placeholder="Description" oninput={(e) => { const val = e.currentTarget.value; patch({ items: block.items.map((x) => (x.id === step.id ? { ...x, description: val } : x)) }); }} class={[inputClass, 'resize-y text-xs']}></textarea>
+					</div>
+				{/each}
+			</div>
+		</div>
+
 	{:else if block.type === 'media'}
 		<div class="space-y-3">
 			<div class="space-y-1">
@@ -718,16 +1078,11 @@
 			</label>
 		</div>
 	{/if}
+	</Tabs.Content>
 
-	<hr class="border-border" />
-
-	<!-- Common block controls -->
-	<section class="space-y-3">
-		<span class="block font-mono text-[10px] font-semibold tracking-wider text-muted uppercase">
-			Layout &amp; Visibility
-		</span>
+	<Tabs.Content value="style" class="space-y-4 p-4 outline-none">
 		{#if block.type !== 'spacer'}
-			<div class="space-y-1">
+			<div class="space-y-1.5">
 				<span class={labelClass}>Vertical spacing</span>
 				<ToggleGroup
 					value={block.spacing}
@@ -738,13 +1093,104 @@
 				/>
 			</div>
 		{/if}
+
+		<div class="space-y-1.5">
+			<span class={labelClass}>Section background</span>
+			<div class="space-y-1.5">
+				{#each surfaceOptions as opt (opt.value)}
+					{const active = $derived((block.surface ?? 'default') === opt.value)}
+					<button
+						type="button"
+						onclick={() => patch({ surface: opt.value })}
+						class={[
+							'flex w-full cursor-pointer items-center justify-between rounded-xl border px-3 py-2 text-left transition-colors',
+							active
+								? 'border-accent bg-accent-soft/45 ring-1 ring-accent/25'
+								: 'border-border bg-surface hover:border-border-strong'
+						]}
+					>
+						<span>
+							<span class="block text-xs font-semibold text-text">{opt.label}</span>
+							<span class="block text-[10.5px] text-muted">{opt.hint}</span>
+						</span>
+						<span
+							class={[
+								'size-4 rounded-full border border-border',
+								opt.value === 'muted'
+									? 'bg-surface-alt'
+									: opt.value === 'elevated'
+										? 'bg-surface shadow-xs'
+										: opt.value === 'accent'
+											? 'bg-accent-soft'
+											: opt.value === 'transparent'
+												? 'bg-transparent border-dashed'
+												: 'bg-bg'
+							]}
+							aria-hidden="true"
+						></span>
+					</button>
+				{/each}
+			</div>
+		</div>
+
+		<div class="space-y-1.5 border-t border-border pt-4">
+			<label for="blk-anchor-id" class={labelClass}>Section anchor ID</label>
+			<div class="flex items-center overflow-hidden rounded-lg border border-border bg-surface focus-within:border-accent">
+				<span class="border-r border-border bg-surface-alt px-2.5 py-2 text-muted">
+					<Hash size={13} aria-hidden="true" />
+				</span>
+				<input
+					id="blk-anchor-id"
+					type="text"
+					value={block.anchorId ?? ''}
+					placeholder="pricing"
+					oninput={(e) => patch({ anchorId: sanitizeAnchorId(e.currentTarget.value) })}
+					class={[monoInputClass, 'rounded-none border-0 focus:border-0']}
+				/>
+			</div>
+			{#if block.anchorId}
+				<p class="font-mono text-[10.5px] text-accent">Link target: #{block.anchorId}</p>
+			{:else}
+				<p class="text-[10.5px] text-muted">Optional HTML id for deep-linking buttons or menus to this section.</p>
+			{/if}
+		</div>
+	</Tabs.Content>
+
+	<Tabs.Content value="visibility" class="space-y-3 p-4 outline-none">
 		<label class="flex cursor-pointer items-center justify-between gap-2 rounded-xl border border-border bg-surface-alt/50 px-3 py-2.5 text-xs text-text">
-			<span>Hide block on live site</span>
+			<span>
+				<span class="block font-medium">Hide block on live site</span>
+				<span class="block text-[10.5px] text-muted">Keep in editor without publishing</span>
+			</span>
 			<Switch
 				bind:checked={() => block.hidden, (v) => patch({ hidden: v })}
 				ariaLabel="Hide block on live site"
 				id="blk-hidden"
 			/>
 		</label>
-	</section>
-</div>
+
+		<label class="flex cursor-pointer items-center justify-between gap-2 rounded-xl border border-border bg-surface-alt/50 px-3 py-2.5 text-xs text-text">
+			<span>
+				<span class="block font-medium">Hide on mobile</span>
+				<span class="block text-[10.5px] text-muted">Hidden below 640px viewport width</span>
+			</span>
+			<Switch
+				bind:checked={() => Boolean(block.hideOnMobile), (v) => patch({ hideOnMobile: v })}
+				ariaLabel="Hide block on mobile screens"
+				id="blk-hide-mobile"
+			/>
+		</label>
+
+		<label class="flex cursor-pointer items-center justify-between gap-2 rounded-xl border border-border bg-surface-alt/50 px-3 py-2.5 text-xs text-text">
+			<span>
+				<span class="block font-medium">Hide on desktop</span>
+				<span class="block text-[10.5px] text-muted">Visible only below 640px width</span>
+			</span>
+			<Switch
+				bind:checked={() => Boolean(block.hideOnDesktop), (v) => patch({ hideOnDesktop: v })}
+				ariaLabel="Hide block on desktop screens"
+				id="blk-hide-desktop"
+			/>
+		</label>
+	</Tabs.Content>
+</Tabs.Root>

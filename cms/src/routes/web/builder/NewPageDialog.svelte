@@ -10,7 +10,7 @@
 	} from '#ui/blocks.js';
 	import { inputClass, labelClass, monoInputClass } from '../content-editor/styles.js';
 
-	type PresetId = 'blank' | 'landing' | 'about' | 'faq';
+	type PresetId = 'blank' | 'landing' | 'pricing' | 'about' | 'showcase' | 'faq';
 
 	interface PresetOption {
 		id: PresetId;
@@ -20,8 +20,10 @@
 
 	const PRESETS: PresetOption[] = [
 		{ id: 'blank', label: 'Blank', description: 'Start from a clean canvas' },
-		{ id: 'landing', label: 'Landing Page', description: 'Hero, features, stats & CTA' },
-		{ id: 'about', label: 'About / Studio', description: 'Hero, split, quote & CTA' },
+		{ id: 'landing', label: 'Landing Page', description: 'Hero, logos, features, stats & CTA' },
+		{ id: 'pricing', label: 'Pricing Page', description: 'Hero, pricing tiers, FAQ & CTA' },
+		{ id: 'about', label: 'About / Studio', description: 'Hero, split, timeline & quote' },
+		{ id: 'showcase', label: 'Showcase', description: 'Hero, gallery, testimonials & CTA' },
 		{ id: 'faq', label: 'FAQ Page', description: 'Minimal hero, FAQ accordion & CTA' }
 	];
 
@@ -36,8 +38,26 @@
 				}
 				return [
 					hero,
+					{ ...createDefaultBlock('logo_cloud'), surface: 'muted' },
 					createDefaultBlock('features'),
-					createDefaultBlock('stats'),
+					{ ...createDefaultBlock('stats'), surface: 'muted' },
+					createDefaultBlock('testimonials'),
+					createDefaultBlock('cta')
+				];
+			}
+			case 'pricing': {
+				const hero = createDefaultBlock('hero');
+				if (hero.type === 'hero') {
+					hero.variant = 'minimal';
+					hero.headline = cleanTitle;
+					hero.eyebrow = 'Plans';
+					hero.primaryLabel = '';
+					hero.secondaryLabel = '';
+				}
+				return [
+					hero,
+					{ ...createDefaultBlock('pricing'), anchorId: 'pricing' },
+					{ ...createDefaultBlock('faq'), surface: 'muted', anchorId: 'faq' },
 					createDefaultBlock('cta')
 				];
 			}
@@ -51,7 +71,21 @@
 				return [
 					hero,
 					createDefaultBlock('split'),
+					{ ...createDefaultBlock('timeline'), surface: 'muted' },
 					createDefaultBlock('quote'),
+					createDefaultBlock('cta')
+				];
+			}
+			case 'showcase': {
+				const hero = createDefaultBlock('hero');
+				if (hero.type === 'hero') {
+					hero.headline = cleanTitle;
+					hero.eyebrow = 'Selected Work';
+				}
+				return [
+					hero,
+					createDefaultBlock('gallery'),
+					{ ...createDefaultBlock('testimonials'), surface: 'muted' },
 					createDefaultBlock('cta')
 				];
 			}
@@ -94,18 +128,32 @@
 		localError = null;
 	}
 
+	const liveSlugError = $derived.by(() => {
+		const clean = slug.trim();
+		if (!clean) return null;
+		if (RESERVED_PAGE_SLUGS.has(clean)) {
+			return `“${clean}” is a reserved route. Choose a different slug.`;
+		}
+		if (!isValidPageSlug(clean)) {
+			return 'Slug must use lowercase letters, numbers, and single hyphens.';
+		}
+		return null;
+	});
+
 	function handleTitleInput(value: string) {
 		title = value;
 		if (!slugTouched) {
 			slug = slugifyPageTitle(value);
 		}
 		localError = null;
+		error = null;
 	}
 
 	function handleSlugInput(value: string) {
 		slugTouched = true;
 		slug = slugifyPageTitle(value);
 		localError = null;
+		error = null;
 	}
 
 	function handleSubmit(e: SubmitEvent) {
@@ -219,9 +267,9 @@
 					</div>
 				</div>
 
-				{#if localError || error}
+				{#if localError || liveSlugError || error}
 					<p role="alert" class="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-medium text-red-700 dark:text-red-300">
-						{localError ?? error}
+						{localError ?? liveSlugError ?? error}
 					</p>
 				{/if}
 
@@ -235,7 +283,7 @@
 					</Dialog.Close>
 					<button
 						type="submit"
-						disabled={busy}
+						disabled={busy || Boolean(liveSlugError)}
 						class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
 						data-testid="new-page-submit"
 					>

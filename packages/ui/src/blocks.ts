@@ -8,20 +8,35 @@ export type BlockType =
 	| 'stats'
 	| 'quote'
 	| 'faq'
+	| 'pricing'
+	| 'testimonials'
+	| 'logo_cloud'
+	| 'gallery'
+	| 'timeline'
 	| 'media'
 	| 'embed'
 	| 'spacer';
 
 export type BlockSpacing = 'none' | 'sm' | 'md' | 'lg';
+export type BlockSurface = 'default' | 'muted' | 'elevated' | 'accent' | 'transparent';
 export type BlockCategory = 'Sections' | 'Content' | 'Media' | 'Layout';
 export type PageStatus = 'draft' | 'published';
 export type PageSchemaType = 'WebPage' | 'AboutPage' | 'ContactPage' | 'FAQPage' | 'CollectionPage';
+
+export type BuilderDragPayload =
+	| { kind: 'block'; type: BlockType }
+	| { kind: 'preset'; presetId: string }
+	| { kind: 'move'; fromIndex: number };
 
 export interface BaseBlock {
 	id: string;
 	type: BlockType;
 	hidden: boolean;
 	spacing: BlockSpacing;
+	surface?: BlockSurface;
+	anchorId?: string;
+	hideOnMobile?: boolean;
+	hideOnDesktop?: boolean;
 }
 
 export interface HeroBlock extends BaseBlock {
@@ -137,6 +152,88 @@ export interface FaqBlock extends BaseBlock {
 	items: FaqItem[];
 }
 
+export interface PricingTier {
+	id: string;
+	badge: string;
+	name: string;
+	price: string;
+	period: string;
+	description: string;
+	features: string[];
+	ctaLabel: string;
+	ctaHref: string;
+	highlighted: boolean;
+}
+
+export interface PricingBlock extends BaseBlock {
+	type: 'pricing';
+	eyebrow: string;
+	heading: string;
+	subtitle: string;
+	columns: 2 | 3;
+	items: PricingTier[];
+}
+
+export interface TestimonialItem {
+	id: string;
+	quote: string;
+	author: string;
+	role: string;
+	avatarUrl: string;
+}
+
+export interface TestimonialsBlock extends BaseBlock {
+	type: 'testimonials';
+	eyebrow: string;
+	heading: string;
+	columns: 2 | 3;
+	items: TestimonialItem[];
+}
+
+export interface LogoCloudItem {
+	id: string;
+	name: string;
+	imageUrl: string;
+	href: string;
+}
+
+export interface LogoCloudBlock extends BaseBlock {
+	type: 'logo_cloud';
+	label: string;
+	items: LogoCloudItem[];
+}
+
+export interface GalleryItem {
+	id: string;
+	imageUrl: string;
+	alt: string;
+	caption: string;
+}
+
+export interface GalleryBlock extends BaseBlock {
+	type: 'gallery';
+	eyebrow: string;
+	heading: string;
+	columns: 2 | 3 | 4;
+	aspect: '16/9' | '4/3' | '1/1';
+	items: GalleryItem[];
+}
+
+export interface TimelineItem {
+	id: string;
+	label: string;
+	title: string;
+	description: string;
+}
+
+export interface TimelineBlock extends BaseBlock {
+	type: 'timeline';
+	eyebrow: string;
+	heading: string;
+	subtitle: string;
+	items: TimelineItem[];
+}
+
 export interface MediaBlock extends BaseBlock {
 	type: 'media';
 	imageUrl: string;
@@ -170,6 +267,11 @@ export type PageBlock =
 	| StatsBlock
 	| QuoteBlock
 	| FaqBlock
+	| PricingBlock
+	| TestimonialsBlock
+	| LogoCloudBlock
+	| GalleryBlock
+	| TimelineBlock
 	| MediaBlock
 	| EmbedBlock
 	| SpacerBlock;
@@ -218,15 +320,28 @@ export const BLOCK_CATALOG: BlockCatalogEntry[] = [
 	{ type: 'split', label: 'Split Feature', description: 'Side-by-side media and editorial copy.', category: 'Sections' },
 	{ type: 'features', label: 'Feature Grid', description: 'Highlight pillars, services, or principles.', category: 'Sections' },
 	{ type: 'cards', label: 'Link Cards', description: 'Curated cards with badges and outbound links.', category: 'Sections' },
+	{ type: 'pricing', label: 'Pricing Table', description: 'Tiered plans with feature lists and highlighted tier.', category: 'Sections' },
+	{ type: 'testimonials', label: 'Testimonials', description: 'Multi-column customer quotes with attribution.', category: 'Sections' },
+	{ type: 'logo_cloud', label: 'Logo Cloud', description: 'Partner, client, or tech stack logo strip.', category: 'Sections' },
+	{ type: 'timeline', label: 'Timeline', description: 'Numbered steps, roadmap phases, or process flow.', category: 'Sections' },
 	{ type: 'cta', label: 'Call to Action', description: 'Focused banner with primary and secondary actions.', category: 'Sections' },
 	{ type: 'stats', label: 'Stats Strip', description: 'Key metrics in tabular display numerals.', category: 'Sections' },
 	{ type: 'rich_text', label: 'Rich Text', description: 'Long-form Markdown paragraphs, lists, and code.', category: 'Content' },
 	{ type: 'quote', label: 'Pull Quote', description: 'Editorial serif quote with attribution.', category: 'Content' },
 	{ type: 'faq', label: 'FAQ Accordion', description: 'Expandable Q&A with automatic FAQPage SEO schema.', category: 'Content' },
+	{ type: 'gallery', label: 'Image Gallery', description: 'Responsive multi-column photo grid with captions.', category: 'Media' },
 	{ type: 'media', label: 'Image / Media', description: 'Responsive image with aspect ratio and caption.', category: 'Media' },
 	{ type: 'embed', label: 'YouTube Video', description: 'Privacy-enhanced youtube-nocookie.com embed.', category: 'Media' },
 	{ type: 'spacer', label: 'Spacer / Divider', description: 'Vertical rhythm or subtle hairline divider.', category: 'Layout' }
 ];
+
+export interface BlockPreset {
+	id: string;
+	label: string;
+	description: string;
+	badge: string;
+	build: () => PageBlock[];
+}
 
 export const FEATURE_ICON_NAMES = [
 	'sparkles',
@@ -295,8 +410,19 @@ export const PAGE_SCHEMA_TYPES: PageSchemaType[] = [
 
 export const VALID_BLOCK_TYPES = new Set<string>(BLOCK_CATALOG.map((b) => b.type));
 const VALID_SPACING = new Set<BlockSpacing>(['none', 'sm', 'md', 'lg']);
+const VALID_SURFACE = new Set<BlockSurface>(['default', 'muted', 'elevated', 'accent', 'transparent']);
 const VALID_SCHEMA_TYPES = new Set<PageSchemaType>(PAGE_SCHEMA_TYPES);
 const YOUTUBE_ID_RE = /^[a-zA-Z0-9_-]{11}$/;
+
+export function sanitizeAnchorId(raw: unknown): string {
+	if (typeof raw !== 'string') return '';
+	return raw
+		.toLowerCase()
+		.trim()
+		.replace(/[^a-z0-9-]+/g, '-')
+		.replace(/^-+|-+$/g, '')
+		.slice(0, 48);
+}
 
 export function makeBlockId(prefix = 'blk'): string {
 	if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -390,6 +516,12 @@ function safeSpacing(val: unknown): BlockSpacing {
 		: 'md';
 }
 
+function safeSurface(val: unknown): BlockSurface {
+	return typeof val === 'string' && VALID_SURFACE.has(val as BlockSurface)
+		? (val as BlockSurface)
+		: 'default';
+}
+
 export function sanitizePageSeo(raw: unknown): SitePageSeo {
 	const obj = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
 	return {
@@ -414,14 +546,25 @@ export function sanitizePageBlock(raw: unknown): PageBlock | null {
 	const id = str(obj.id, 64).trim() || makeBlockId(type.slice(0, 4));
 	const hidden = Boolean(obj.hidden);
 	const spacing = safeSpacing(obj.spacing);
+	const surface = safeSurface(obj.surface);
+	const anchorId = sanitizeAnchorId(obj.anchorId);
+	const hideOnMobile = Boolean(obj.hideOnMobile);
+	const hideOnDesktop = Boolean(obj.hideOnDesktop);
+	const base = {
+		id,
+		hidden,
+		spacing,
+		...(surface !== 'default' ? { surface } : {}),
+		...(anchorId ? { anchorId } : {}),
+		...(hideOnMobile ? { hideOnMobile: true } : {}),
+		...(hideOnDesktop ? { hideOnDesktop: true } : {})
+	};
 
 	switch (type as BlockType) {
 		case 'hero':
 			return {
-				id,
+				...base,
 				type: 'hero',
-				hidden,
-				spacing,
 				variant: oneOf(obj.variant, ['centered', 'split', 'minimal'] as const, 'centered'),
 				eyebrow: str(obj.eyebrow, 80),
 				headline: str(obj.headline, 220),
@@ -435,10 +578,8 @@ export function sanitizePageBlock(raw: unknown): PageBlock | null {
 			};
 		case 'rich_text':
 			return {
-				id,
+				...base,
 				type: 'rich_text',
-				hidden,
-				spacing,
 				heading: str(obj.heading, 160),
 				body: str(obj.body, 20000),
 				maxWidth: oneOf(obj.maxWidth, ['narrow', 'normal', 'wide'] as const, 'normal')
@@ -447,10 +588,8 @@ export function sanitizePageBlock(raw: unknown): PageBlock | null {
 			const rawItems = Array.isArray(obj.items) ? obj.items.slice(0, MAX_ITEMS_PER_BLOCK) : [];
 			const cols = obj.columns === 2 || obj.columns === 4 ? obj.columns : 3;
 			return {
-				id,
+				...base,
 				type: 'features',
-				hidden,
-				spacing,
 				eyebrow: str(obj.eyebrow, 80),
 				heading: str(obj.heading, 160),
 				subtitle: str(obj.subtitle, 320),
@@ -469,10 +608,8 @@ export function sanitizePageBlock(raw: unknown): PageBlock | null {
 			const rawItems = Array.isArray(obj.items) ? obj.items.slice(0, MAX_ITEMS_PER_BLOCK) : [];
 			const cols = obj.columns === 2 ? 2 : 3;
 			return {
-				id,
+				...base,
 				type: 'cards',
-				hidden,
-				spacing,
 				eyebrow: str(obj.eyebrow, 80),
 				heading: str(obj.heading, 160),
 				subtitle: str(obj.subtitle, 320),
@@ -491,10 +628,8 @@ export function sanitizePageBlock(raw: unknown): PageBlock | null {
 		}
 		case 'split':
 			return {
-				id,
+				...base,
 				type: 'split',
-				hidden,
-				spacing,
 				mediaPosition: oneOf(obj.mediaPosition, ['left', 'right'] as const, 'right'),
 				eyebrow: str(obj.eyebrow, 80),
 				heading: str(obj.heading, 180),
@@ -506,10 +641,8 @@ export function sanitizePageBlock(raw: unknown): PageBlock | null {
 			};
 		case 'cta':
 			return {
-				id,
+				...base,
 				type: 'cta',
-				hidden,
-				spacing,
 				style: oneOf(obj.style, ['surface', 'accent', 'outline'] as const, 'surface'),
 				eyebrow: str(obj.eyebrow, 80),
 				heading: str(obj.heading, 180),
@@ -522,10 +655,8 @@ export function sanitizePageBlock(raw: unknown): PageBlock | null {
 		case 'stats': {
 			const rawItems = Array.isArray(obj.items) ? obj.items.slice(0, 8) : [];
 			return {
-				id,
+				...base,
 				type: 'stats',
-				hidden,
-				spacing,
 				heading: str(obj.heading, 120),
 				items: rawItems
 					.filter((it): it is Record<string, unknown> => Boolean(it && typeof it === 'object'))
@@ -539,10 +670,8 @@ export function sanitizePageBlock(raw: unknown): PageBlock | null {
 		}
 		case 'quote':
 			return {
-				id,
+				...base,
 				type: 'quote',
-				hidden,
-				spacing,
 				style: oneOf(obj.style, ['editorial', 'card'] as const, 'editorial'),
 				text: str(obj.text, 800),
 				author: str(obj.author, 100),
@@ -551,10 +680,8 @@ export function sanitizePageBlock(raw: unknown): PageBlock | null {
 		case 'faq': {
 			const rawItems = Array.isArray(obj.items) ? obj.items.slice(0, MAX_ITEMS_PER_BLOCK) : [];
 			return {
-				id,
+				...base,
 				type: 'faq',
-				hidden,
-				spacing,
 				eyebrow: str(obj.eyebrow, 80),
 				heading: str(obj.heading, 160),
 				items: rawItems
@@ -566,12 +693,112 @@ export function sanitizePageBlock(raw: unknown): PageBlock | null {
 					}))
 			};
 		}
+		case 'pricing': {
+			const rawItems = Array.isArray(obj.items) ? obj.items.slice(0, 6) : [];
+			const cols = obj.columns === 2 ? 2 : 3;
+			return {
+				...base,
+				type: 'pricing',
+				eyebrow: str(obj.eyebrow, 80),
+				heading: str(obj.heading, 160),
+				subtitle: str(obj.subtitle, 320),
+				columns: cols,
+				items: rawItems
+					.filter((it): it is Record<string, unknown> => Boolean(it && typeof it === 'object'))
+					.map((it) => ({
+						id: str(it.id, 64).trim() || makeBlockId('tier'),
+						badge: str(it.badge, 40),
+						name: str(it.name, 80),
+						price: str(it.price, 32),
+						period: str(it.period, 32),
+						description: str(it.description, 220),
+						features: Array.isArray(it.features)
+							? it.features.slice(0, 16).map((f) => str(f, 120)).filter(Boolean)
+							: [],
+						ctaLabel: str(it.ctaLabel, 48),
+						ctaHref: sanitizeBlockUrl(it.ctaHref, { allowMailto: true }),
+						highlighted: Boolean(it.highlighted)
+					}))
+			};
+		}
+		case 'testimonials': {
+			const rawItems = Array.isArray(obj.items) ? obj.items.slice(0, MAX_ITEMS_PER_BLOCK) : [];
+			const cols = obj.columns === 2 ? 2 : 3;
+			return {
+				...base,
+				type: 'testimonials',
+				eyebrow: str(obj.eyebrow, 80),
+				heading: str(obj.heading, 160),
+				columns: cols,
+				items: rawItems
+					.filter((it): it is Record<string, unknown> => Boolean(it && typeof it === 'object'))
+					.map((it) => ({
+						id: str(it.id, 64).trim() || makeBlockId('test'),
+						quote: str(it.quote, 600),
+						author: str(it.author, 100),
+						role: str(it.role, 120),
+						avatarUrl: sanitizeBlockUrl(it.avatarUrl)
+					}))
+			};
+		}
+		case 'logo_cloud': {
+			const rawItems = Array.isArray(obj.items) ? obj.items.slice(0, 16) : [];
+			return {
+				...base,
+				type: 'logo_cloud',
+				label: str(obj.label, 120),
+				items: rawItems
+					.filter((it): it is Record<string, unknown> => Boolean(it && typeof it === 'object'))
+					.map((it) => ({
+						id: str(it.id, 64).trim() || makeBlockId('logo'),
+						name: str(it.name, 80),
+						imageUrl: sanitizeBlockUrl(it.imageUrl),
+						href: sanitizeBlockUrl(it.href, { allowMailto: false })
+					}))
+			};
+		}
+		case 'gallery': {
+			const rawItems = Array.isArray(obj.items) ? obj.items.slice(0, MAX_ITEMS_PER_BLOCK) : [];
+			const cols = obj.columns === 2 || obj.columns === 4 ? obj.columns : 3;
+			return {
+				...base,
+				type: 'gallery',
+				eyebrow: str(obj.eyebrow, 80),
+				heading: str(obj.heading, 160),
+				columns: cols,
+				aspect: oneOf(obj.aspect, ['16/9', '4/3', '1/1'] as const, '4/3'),
+				items: rawItems
+					.filter((it): it is Record<string, unknown> => Boolean(it && typeof it === 'object'))
+					.map((it) => ({
+						id: str(it.id, 64).trim() || makeBlockId('gal'),
+						imageUrl: sanitizeBlockUrl(it.imageUrl),
+						alt: str(it.alt, 200),
+						caption: str(it.caption, 200)
+					}))
+			};
+		}
+		case 'timeline': {
+			const rawItems = Array.isArray(obj.items) ? obj.items.slice(0, MAX_ITEMS_PER_BLOCK) : [];
+			return {
+				...base,
+				type: 'timeline',
+				eyebrow: str(obj.eyebrow, 80),
+				heading: str(obj.heading, 160),
+				subtitle: str(obj.subtitle, 320),
+				items: rawItems
+					.filter((it): it is Record<string, unknown> => Boolean(it && typeof it === 'object'))
+					.map((it) => ({
+						id: str(it.id, 64).trim() || makeBlockId('step'),
+						label: str(it.label, 48),
+						title: str(it.title, 120),
+						description: str(it.description, 400)
+					}))
+			};
+		}
 		case 'media':
 			return {
-				id,
+				...base,
 				type: 'media',
-				hidden,
-				spacing,
 				imageUrl: sanitizeBlockUrl(obj.imageUrl),
 				alt: str(obj.alt, 200),
 				caption: str(obj.caption, 240),
@@ -582,10 +809,8 @@ export function sanitizePageBlock(raw: unknown): PageBlock | null {
 			const url = str(obj.youtubeUrl, 300);
 			const idFromUrl = extractYouTubeId(url) || extractYouTubeId(str(obj.youtubeId, 32));
 			return {
-				id,
+				...base,
 				type: 'embed',
-				hidden,
-				spacing,
 				youtubeUrl: url,
 				youtubeId: idFromUrl,
 				title: str(obj.title, 160),
@@ -594,9 +819,8 @@ export function sanitizePageBlock(raw: unknown): PageBlock | null {
 		}
 		case 'spacer':
 			return {
-				id,
+				...base,
 				type: 'spacer',
-				hidden,
 				spacing: 'none',
 				size: oneOf(obj.size, ['sm', 'md', 'lg'] as const, 'md'),
 				showDivider: Boolean(obj.showDivider)
@@ -751,6 +975,134 @@ export function createDefaultBlock(type: BlockType): PageBlock {
 					}
 				]
 			};
+		case 'pricing':
+			return {
+				id,
+				type: 'pricing',
+				hidden: false,
+				spacing: 'md',
+				eyebrow: 'Pricing',
+				heading: 'Simple, transparent plans',
+				subtitle: 'Start small and scale as your audience grows.',
+				columns: 3,
+				items: [
+					{
+						id: makeBlockId('tier'),
+						badge: '',
+						name: 'Starter',
+						price: '$0',
+						period: '/mo',
+						description: 'For personal sites and early experiments.',
+						features: ['Core block builder', 'Responsive previews', 'SEO metadata'],
+						ctaLabel: 'Start free',
+						ctaHref: '/about',
+						highlighted: false
+					},
+					{
+						id: makeBlockId('tier'),
+						badge: 'Popular',
+						name: 'Pro',
+						price: '$19',
+						period: '/mo',
+						description: 'For creators and growing product studios.',
+						features: ['Unlimited pages', 'Custom domains & redirects', 'Priority edge caching', 'Section presets'],
+						ctaLabel: 'Get started',
+						ctaHref: '/about',
+						highlighted: true
+					},
+					{
+						id: makeBlockId('tier'),
+						badge: '',
+						name: 'Studio',
+						price: '$49',
+						period: '/mo',
+						description: 'For teams managing multi-brand publishing.',
+						features: ['Everything in Pro', 'Custom templates', 'Dedicated support'],
+						ctaLabel: 'Contact us',
+						ctaHref: '/about',
+						highlighted: false
+					}
+				]
+			};
+		case 'testimonials':
+			return {
+				id,
+				type: 'testimonials',
+				hidden: false,
+				spacing: 'md',
+				eyebrow: 'Kind words',
+				heading: 'Loved by builders and writers',
+				columns: 3,
+				items: [
+					{
+						id: makeBlockId('test'),
+						quote: 'The fastest publishing workflow we have ever used. Pages look sharp on every screen without fighting CSS.',
+						author: 'Maya Lin',
+						role: 'Design Director',
+						avatarUrl: ''
+					},
+					{
+						id: makeBlockId('test'),
+						quote: 'Clean JSON blocks, strict security, and instant theme switching made migrating our site effortless.',
+						author: 'Devon Brooks',
+						role: 'Principal Engineer',
+						avatarUrl: ''
+					},
+					{
+						id: makeBlockId('test'),
+						quote: 'Our team goes from rough draft to live landing page in minutes instead of waiting on a sprint.',
+						author: 'Samira Patel',
+						role: 'Head of Content',
+						avatarUrl: ''
+					}
+				]
+			};
+		case 'logo_cloud':
+			return {
+				id,
+				type: 'logo_cloud',
+				hidden: false,
+				spacing: 'sm',
+				label: 'Trusted by thoughtful teams',
+				items: [
+					{ id: makeBlockId('logo'), name: 'Acme Studio', imageUrl: '', href: '' },
+					{ id: makeBlockId('logo'), name: 'Northstar', imageUrl: '', href: '' },
+					{ id: makeBlockId('logo'), name: 'Loomworks', imageUrl: '', href: '' },
+					{ id: makeBlockId('logo'), name: 'Kestrel', imageUrl: '', href: '' },
+					{ id: makeBlockId('logo'), name: 'Paperline', imageUrl: '', href: '' }
+				]
+			};
+		case 'gallery':
+			return {
+				id,
+				type: 'gallery',
+				hidden: false,
+				spacing: 'md',
+				eyebrow: 'Gallery',
+				heading: 'Selected frames',
+				columns: 3,
+				aspect: '4/3',
+				items: [
+					{ id: makeBlockId('gal'), imageUrl: '', alt: 'Gallery item 1', caption: 'Add an image URL' },
+					{ id: makeBlockId('gal'), imageUrl: '', alt: 'Gallery item 2', caption: 'Add an image URL' },
+					{ id: makeBlockId('gal'), imageUrl: '', alt: 'Gallery item 3', caption: 'Add an image URL' }
+				]
+			};
+		case 'timeline':
+			return {
+				id,
+				type: 'timeline',
+				hidden: false,
+				spacing: 'md',
+				eyebrow: 'How it works',
+				heading: 'From idea to live site',
+				subtitle: 'Three focused steps to ship a polished, fast website.',
+				items: [
+					{ id: makeBlockId('step'), label: 'Step 01', title: 'Compose with blocks', description: 'Pick sections and presets tailored to your active theme and accent color.' },
+					{ id: makeBlockId('step'), label: 'Step 02', title: 'Refine responsively', description: 'Switch between desktop, tablet, and mobile viewports with live chrome preview.' },
+					{ id: makeBlockId('step'), label: 'Step 03', title: 'Publish to the edge', description: 'Ship clean, CSP-safe HTML with automatic SEO schema and fast SWR caching.' }
+				]
+			};
 		case 'media':
 			return {
 				id,
@@ -785,6 +1137,54 @@ export function createDefaultBlock(type: BlockType): PageBlock {
 			};
 	}
 }
+
+export const BLOCK_PRESETS: BlockPreset[] = [
+	{
+		id: 'hero-proof',
+		label: 'Hero + Logo Cloud',
+		description: 'Centered hero headline paired with a subtle trust bar.',
+		badge: 'Conversion',
+		build: () => [createDefaultBlock('hero'), { ...createDefaultBlock('logo_cloud'), surface: 'muted' }]
+	},
+	{
+		id: 'features-stats',
+		label: 'Features + Metrics',
+		description: 'Three-column feature grid followed by proof stats.',
+		badge: 'Product',
+		build: () => [createDefaultBlock('features'), { ...createDefaultBlock('stats'), surface: 'muted' }]
+	},
+	{
+		id: 'pricing-faq',
+		label: 'Pricing + FAQ',
+		description: 'Tiered pricing table paired with common questions.',
+		badge: 'SaaS',
+		build: () => [
+			{ ...createDefaultBlock('pricing'), anchorId: 'pricing' },
+			{ ...createDefaultBlock('faq'), surface: 'muted', anchorId: 'faq' }
+		]
+	},
+	{
+		id: 'social-proof',
+		label: 'Testimonials + CTA',
+		description: 'Customer quote wall leading into a focused call to action.',
+		badge: 'Trust',
+		build: () => [createDefaultBlock('testimonials'), createDefaultBlock('cta')]
+	},
+	{
+		id: 'process-story',
+		label: 'Process Timeline',
+		description: 'Split overview followed by a numbered roadmap.',
+		badge: 'Editorial',
+		build: () => [createDefaultBlock('split'), { ...createDefaultBlock('timeline'), surface: 'muted' }]
+	},
+	{
+		id: 'visual-showcase',
+		label: 'Gallery Showcase',
+		description: 'Responsive image grid paired with an editorial pull quote.',
+		badge: 'Media',
+		build: () => [createDefaultBlock('gallery'), createDefaultBlock('quote')]
+	}
+];
 
 export function buildFaqJsonLd(blocks: PageBlock[]): Record<string, unknown> | null {
 	const qa: Array<{ '@type': 'Question'; name: string; acceptedAnswer: { '@type': 'Answer'; text: string } }> = [];

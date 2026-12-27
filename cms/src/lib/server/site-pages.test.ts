@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+	BLOCK_PRESETS,
 	buildFaqJsonLd,
+	createDefaultBlock,
 	extractYouTubeId,
+	sanitizeAnchorId,
 	sanitizeBlockUrl,
 	sanitizePageBlocks,
 	type FaqBlock
@@ -418,5 +421,69 @@ describe('block sanitizers & SEO helpers', () => {
 			]
 		});
 		expect(buildFaqJsonLd([hiddenFaq])).toBeNull();
+	});
+
+	it('sanitizes new block types, surface bands, anchors, responsive flags, and presets', () => {
+		expect(sanitizeAnchorId(' Pricing Plan #1! ')).toBe('pricing-plan-1');
+		expect(sanitizeAnchorId('___')).toBe('');
+
+		const raw = [
+			{
+				...createDefaultBlock('pricing'),
+				surface: 'muted',
+				anchorId: 'Pricing Tier!',
+				hideOnMobile: true,
+				items: [
+					{
+						id: 't1',
+						name: 'Pro',
+						price: '$19',
+						period: '/mo',
+						ctaHref: 'javascript:alert(1)',
+						features: ['A', 'B'],
+						highlighted: true
+					}
+				]
+			},
+			{
+				...createDefaultBlock('testimonials'),
+				hideOnDesktop: true,
+				items: [{ id: 'tm1', quote: 'Great', author: 'Lee', avatarUrl: '//evil.com/a.png' }]
+			},
+			{
+				...createDefaultBlock('logo_cloud'),
+				items: [{ id: 'lg1', name: 'Acme', imageUrl: 'https://example.com/logo.svg', href: 'mailto:a@b.com' }]
+			},
+			{
+				...createDefaultBlock('gallery'),
+				items: [{ id: 'g1', imageUrl: 'https://example.com/img.jpg', alt: 'Photo', caption: 'Cap' }]
+			},
+			{
+				...createDefaultBlock('timeline'),
+				surface: 'invalid-surface'
+			}
+		];
+
+		const clean = sanitizePageBlocks(raw);
+		expect(clean).toHaveLength(5);
+		expect(clean[0].surface).toBe('muted');
+		expect(clean[0].anchorId).toBe('pricing-tier');
+		expect(clean[0].hideOnMobile).toBe(true);
+		if (clean[0].type === 'pricing') {
+			expect(clean[0].items[0].ctaHref).toBe('');
+		}
+		expect(clean[1].hideOnDesktop).toBe(true);
+		if (clean[1].type === 'testimonials') {
+			expect(clean[1].items[0].avatarUrl).toBe('');
+		}
+		if (clean[2].type === 'logo_cloud') {
+			expect(clean[2].items[0].href).toBe('');
+		}
+		expect(clean[4].surface).toBeUndefined();
+
+		for (const preset of BLOCK_PRESETS) {
+			const built = sanitizePageBlocks(preset.build());
+			expect(built.length).toBeGreaterThan(0);
+		}
 	});
 });
