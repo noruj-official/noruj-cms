@@ -35,6 +35,7 @@ export interface YouTubePlaylist {
 
 export interface YouTubeCatalog {
 	configured: boolean;
+	recentOnly?: boolean;
 	stats: YouTubeChannelStats | null;
 	videos: YouTubeVideo[];
 	shorts: YouTubeVideo[];

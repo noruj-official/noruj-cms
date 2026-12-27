@@ -1,5 +1,5 @@
 import { error, redirect } from "@sveltejs/kit";
-import { getYouTubeCatalog } from "#lib/server/youtube";
+import { loadVideoPageCatalog } from "#lib/server/youtube";
 import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ setHeaders, parent }) => {
@@ -15,16 +15,7 @@ export const load: PageServerLoad = async ({ setHeaders, parent }) => {
 		"cache-control": "no-cache",
 	});
 
-	const catalog = getYouTubeCatalog().catch((err) => {
-		console.error("[videos] failed:", err);
-		return {
-			configured: true,
-			stats: null,
-			videos: [],
-			shorts: [],
-			playlists: [],
-		};
-	});
+	const catalog = loadVideoPageCatalog();
 
 	return {
 		catalog,

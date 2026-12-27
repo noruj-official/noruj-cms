@@ -7,7 +7,7 @@ The CMS uses the API key saved with the channel, falling back to `YOUTUBE_API_KE
 ## Content Fetched from YouTube
 
 ### 1. Channel Stats (`getChannelStats`)
-- **Endpoint:** `GET /channels?part=snippet,statistics&forHandle=<configured-handle>`
+- **Endpoint:** `GET /channels?part=id,snippet,statistics,contentDetails&forHandle=<configured-handle>`
 - **Fields Extracted (`YouTubeChannelStats`):**
   - `channelId` (`channel.id`, e.g. `UC...`)
   - `channelTitle` (`snippet.title`)
@@ -19,9 +19,9 @@ The CMS uses the API key saved with the channel, falling back to `YOUTUBE_API_KE
   - `viewCount` (`statistics.viewCount`)
 
 ### 2. Channel Uploads (`uploadsPage` -> `getChannelVideos` / `getAllChannelVideos`)
-- **Uploads Playlist ID:** Derived from `channelId` by replacing leading `UC` with `UU` (`UU${channelId.slice(2)}`).
-- **Step 1 (Playlist Items):** `GET /playlistItems?part=contentDetails&playlistId=UU...&maxResults=50` (+ `pageToken` for pagination)
-- **Step 2 (Video Details):** `GET /videos?part=snippet,statistics,contentDetails&id=<comma-separated-ids>`
+- **Uploads Playlist ID:** Read from `contentDetails.relatedPlaylists.uploads`, with a derived ID for older responses.
+- **Step 1 (Playlist Items):** `GET /playlistItems?part=id,contentDetails&playlistId=UU...&maxResults=50` (+ `pageToken` for pagination)
+- **Step 2 (Video Details):** `GET /videos?part=id,snippet,statistics,contentDetails&id=<comma-separated-ids>`
 - **Fields Extracted (`YouTubeVideo`):**
   - `id`
   - `title` (`snippet.title`)
@@ -64,3 +64,10 @@ The CMS uses the API key saved with the channel, falling back to `YOUTUBE_API_KE
 - **Success Cache TTL:** `30` minutes (`30 * 60 * 1000` ms)
 - Failed upstream requests are retried on the next load.
 - **Request Timeout:** `5000` ms
+
+
+## Troubleshooting a missing catalog
+
+**Test connection** checks the proposed key against YouTube and tests the uploads playlist and first video when available. It neither saves settings nor uses cached results. Check the CMS Worker logs for the failing API operation and HTTP status. The public response omits upstream error details.
+
+A playlist-list failure or a failed later uploads page leaves earlier uploads visible. If a configured channel fails to load, the CMS tries its public Atom feed. This fallback groups recent uploads together because the feed lacks duration and playlist metadata. If both sources fail, the CMS returns HTTP 502 and the public page links directly to the channel.

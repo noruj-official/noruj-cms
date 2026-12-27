@@ -1,6 +1,6 @@
 import { error } from "@sveltejs/kit";
 import { fetchFlowLabFeed, fetchFlowSitePage } from "#lib/server/flow-api";
-import { getYouTubeCatalog } from "#lib/server/youtube";
+import { loadVideoPageCatalog } from "#lib/server/youtube";
 import { labCategorySchema } from "#lib/shared/schemas";
 import type { PageServerLoad } from "./$types";
 
@@ -11,16 +11,7 @@ export const load: PageServerLoad = async ({ params, url, setHeaders, parent }) 
 		setHeaders({
 			"cache-control": "no-cache",
 		});
-		const catalog = getYouTubeCatalog().catch((err) => {
-			console.error("[videos] failed:", err);
-			return {
-				configured: true,
-				stats: null,
-				videos: [],
-				shorts: [],
-				playlists: [],
-			};
-		});
+		const catalog = loadVideoPageCatalog();
 		return {
 			isCustomPage: false as const,
 			customPage: null,

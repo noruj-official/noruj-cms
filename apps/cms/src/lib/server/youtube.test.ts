@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { publicSiteOwnerEmail } from './public-owner.js';
 import { getPublicYouTubeConfig, normalizeYouTubeHandle, readSiteYouTubeSettings } from './site-settings.js';
-import { getYouTubeCatalog, testYouTubeChannel } from './youtube.js';
+import { getYouTubeCatalog, testYouTubeChannel, recentYouTubeUploads, youtubeDiagnostic } from './youtube.js';
 
 vi.mock('cloudflare:workers', () => ({
 	env: { ADMIN_EMAIL: 'owner@example.test', ALLOWED_EMAILS: 'editor@example.test,owner@example.test' }
@@ -66,4 +66,51 @@ it('tests each proposed key without using cached channel data or exposing creden
 	expect(await testYouTubeChannel('sample-key', '@missing')).toBeNull();
 	expect(fetch.mock.calls[1][1].headers['X-Goog-Api-Key']).toBe('replacement-key');
 	expect(fetch.mock.calls[1][0].href).not.toContain('replacement-key');
+});
+
+it('keeps uploads when playlists or a later page fail and accepts video IDs without playlist item IDs', async () => {
+	const fetch = vi.fn(async (url: URL) => {
+		const endpoint = url.pathname.split('/').at(-1);
+		expect(url.searchParams.get('part')?.split(',')).toContain('id');
+		if (endpoint === 'channels') return Response.json({ items: [{
+			id: 'UCfull', contentDetails: { relatedPlaylists: { uploads: 'actualUploads' } }, statistics: { videoCount: '45' }
+		}] });
+		if (endpoint === 'playlistItems' && !url.searchParams.has('pageToken')) {
+			expect(url.searchParams.get('playlistId')).toBe('actualUploads');
+			return Response.json({ items: [{ contentDetails: { videoId: 'abc' } }, { contentDetails: { videoId: 'def' } }], nextPageToken: 'next' });
+		}
+		if (endpoint === 'videos') {
+			expect(url.searchParams.get('id')).toBe('abc,def');
+			return Response.json({ items: [
+				{ id: 'abc', contentDetails: { duration: 'PT10M' } },
+				{ id: 'def', contentDetails: { duration: 'PT20S' } }
+			] });
+		}
+		return new Response('', { status: 503 });
+	});
+	vi.stubGlobal('fetch', fetch);
+	const catalog = await getYouTubeCatalog('test-key', '@full');
+	expect(catalog.videos.map(v => v.id)).toEqual(['abc']);
+	expect(catalog.shorts.map(v => v.id)).toEqual(['def']);
+	expect(catalog.playlists).toEqual([]);
+});
+
+it('recovers public recent uploads without passing credentials to the feed', async () => {
+	const id = 'UC' + 'a'.repeat(22);
+	const fetch = vi.fn().mockResolvedValueOnce(new Response(`<link rel="alternate" href="https://www.youtube.com/feeds/videos.xml?channel_id=${id}">`))
+		.mockResolvedValueOnce(new Response('<feed><entry><yt:videoId>abc12345678</yt:videoId><title>Build &amp; test</title><published>2026-01-01</published><media:statistics views="123"/></entry></feed>'));
+	vi.stubGlobal('fetch', fetch);
+	const catalog = await recentYouTubeUploads('@feed');
+	expect(catalog.recentOnly).toBe(true);
+	expect(catalog.videos[0]).toMatchObject({ id: 'abc12345678', title: 'Build & test', viewCount: 123 });
+	expect(fetch.mock.calls[1][0]).toBe('https://www.youtube.com/feeds/videos.xml?channel_id=' + id);
+	expect(fetch.mock.calls[1][1].headers).toBeUndefined();
+});
+
+it('reports an uploads permission failure even when the channel lookup succeeds', async () => {
+	vi.stubGlobal('fetch', vi.fn()
+		.mockResolvedValueOnce(Response.json({ items: [{ id: 'UCtest', contentDetails: { relatedPlaylists: { uploads: 'UUtest' } } }] }))
+		.mockResolvedValueOnce(Response.json({ error: { message: 'sensitive', errors: [{ reason: 'quotaExceeded' }] } }, { status: 403 })));
+	const result = await testYouTubeChannel('secret', '@preview').catch(youtubeDiagnostic);
+	expect(result).toBe('YouTube API playlistItems: HTTP 403 (quotaExceeded)');
 });

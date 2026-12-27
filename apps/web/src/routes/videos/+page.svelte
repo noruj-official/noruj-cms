@@ -208,7 +208,7 @@
 		</a>
 	</div>
 
-	{#if !catalog.configured}
+	{#if !catalog.configured || (!catalog.stats && !catalog.videos.length && !catalog.shorts.length && !catalog.playlists.length)}
 		<div class="lab-panel" style="text-align: center; padding: 2.5rem 1.5rem;">
 			<p style="margin: 0;">
 				The video library is temporarily unavailable. Visit
@@ -218,6 +218,9 @@
 			</p>
 		</div>
 	{:else}
+		{#if catalog.recentOnly}
+			<p role="status" class="mb-4 text-sm text-muted">Showing recent uploads while the full YouTube library is unavailable.</p>
+		{/if}
 		<Tabs.Root bind:value={tab}>
 			<div class="videos-toolbar">
 				<Tabs.List
@@ -228,20 +231,22 @@
 						value="videos"
 						class="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[0.87rem] font-medium text-muted transition-all duration-180 hover:text-text data-[state=active]:bg-surface data-[state=active]:font-semibold data-[state=active]:text-text data-[state=active]:shadow-[0_2px_8px_color-mix(in_srgb,var(--text)_8%,transparent)]"
 					>
-						Videos <span class="pill-count tabular">{catalog.videos.length}</span>
+						{catalog.recentOnly ? "Recent uploads" : "Videos"} <span class="pill-count tabular">{catalog.videos.length}</span>
 					</Tabs.Trigger>
-					<Tabs.Trigger
-						value="shorts"
-						class="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[0.87rem] font-medium text-muted transition-all duration-180 hover:text-text data-[state=active]:bg-surface data-[state=active]:font-semibold data-[state=active]:text-text data-[state=active]:shadow-[0_2px_8px_color-mix(in_srgb,var(--text)_8%,transparent)]"
-					>
-						Shorts <span class="pill-count tabular">{catalog.shorts.length}</span>
-					</Tabs.Trigger>
-					<Tabs.Trigger
-						value="playlists"
-						class="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[0.87rem] font-medium text-muted transition-all duration-180 hover:text-text data-[state=active]:bg-surface data-[state=active]:font-semibold data-[state=active]:text-text data-[state=active]:shadow-[0_2px_8px_color-mix(in_srgb,var(--text)_8%,transparent)]"
-					>
-						Playlists <span class="pill-count tabular">{catalog.playlists.length}</span>
-					</Tabs.Trigger>
+					{#if !catalog.recentOnly}
+						<Tabs.Trigger
+							value="shorts"
+							class="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[0.87rem] font-medium text-muted transition-all duration-180 hover:text-text data-[state=active]:bg-surface data-[state=active]:font-semibold data-[state=active]:text-text data-[state=active]:shadow-[0_2px_8px_color-mix(in_srgb,var(--text)_8%,transparent)]"
+						>
+							Shorts <span class="pill-count tabular">{catalog.shorts.length}</span>
+						</Tabs.Trigger>
+						<Tabs.Trigger
+							value="playlists"
+							class="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[0.87rem] font-medium text-muted transition-all duration-180 hover:text-text data-[state=active]:bg-surface data-[state=active]:font-semibold data-[state=active]:text-text data-[state=active]:shadow-[0_2px_8px_color-mix(in_srgb,var(--text)_8%,transparent)]"
+						>
+							Playlists <span class="pill-count tabular">{catalog.playlists.length}</span>
+						</Tabs.Trigger>
+					{/if}
 				</Tabs.List>
 
 				{#if tab === "videos"}
@@ -306,7 +311,15 @@
 							{/each}
 						</div>
 					{/if}
-					{#if matchedVideos.length === 0}
+					{#if matchedVideos.length === 0 && !search.trim()}
+						<p class="lab-panel" role="status">
+							{#if catalog.shorts.length}
+								<button type="button" class="btn" onclick={() => tab = "shorts"}>Watch {catalog.shorts.length} Shorts</button>
+							{:else}
+								No public videos are available yet.
+							{/if}
+						</p>
+					{:else if matchedVideos.length === 0}
 						<div class="lab-panel" role="status" style="text-align: center; padding: 2.5rem 1.5rem;">
 							<p style="margin: 0 0 1rem; color: var(--text-muted);">No videos match “{search.trim()}”.</p>
 							<button type="button" class="btn" onclick={() => { search = ""; visibleCount = PAGE_STEP; }}>Clear search</button>

@@ -9,3 +9,12 @@ export async function getYouTubeCatalog(): Promise<YouTubeCatalog> {
 	if (!response.ok) throw new Error(`CMS video catalog HTTP ${response.status}`);
 	return (await response.json()) as YouTubeCatalog;
 }
+
+export async function loadVideoPageCatalog(): Promise<YouTubeCatalog> {
+	try {
+		return await getYouTubeCatalog();
+	} catch (cause) {
+		console.error("[videos] CMS catalog unavailable", cause instanceof Error ? cause.message : "Unknown error");
+		return { configured: false, stats: null, videos: [], shorts: [], playlists: [] };
+	}
+}

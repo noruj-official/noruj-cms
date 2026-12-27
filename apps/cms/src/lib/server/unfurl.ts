@@ -117,7 +117,7 @@ const ENTITIES: Record<string, string> = {
 	'&apos;': "'"
 };
 
-function decodeEntities(s: string): string {
+export function decodeEntities(s: string): string {
 	return s
 		.replace(/&#(\d{1,7});/g, (_, n) => {
 			const code = Number(n);
@@ -149,7 +149,7 @@ export function extractPreviewMeta(html: string, finalUrl: string): LinkPreview 
 	return { url: finalUrl, title, description, siteName };
 }
 
-async function readHeadBytes(res: Response, maxBytes: number): Promise<string> {
+export async function readHeadBytes(res: Response, maxBytes: number): Promise<string> {
 	if (!res.body) return '';
 	const reader = res.body.getReader();
 	const chunks: Uint8Array[] = [];

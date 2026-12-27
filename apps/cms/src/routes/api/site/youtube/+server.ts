@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { parseBody, requireUser } from '#lib/server/http.js';
 import { env } from 'cloudflare:workers';
 import { publicSiteOwnerEmail } from '#lib/server/public-owner.js';
-import { testYouTubeChannel } from '#lib/server/youtube.js';
+import { testYouTubeChannel, youtubeDiagnostic } from '#lib/server/youtube.js';
 import {
 	deploymentYouTubeKey, getYouTubeSettings, normalizeYouTubeHandle, normalizeYouTubeRouteSlug,
 	readSiteYouTubeSettings, saveYouTubeSettings
@@ -65,8 +65,8 @@ export const POST: RequestHandler = async (event) => {
 	const stored = data.clearApiKey ? '' : (await readSiteYouTubeSettings(env.DB)).apiKey;
 	const key = data.apiKey || stored || deploymentYouTubeKey();
 	if (!key) error(400, 'Add a YouTube Data API key to test the connection.');
-	const channel = await testYouTubeChannel(key, handle).catch(() =>
-		error(502, 'YouTube could not verify this channel. Check your API key, API access and quota.')
+	const channel = await testYouTubeChannel(key, handle).catch((cause) =>
+		error(502, youtubeDiagnostic(cause))
 	);
 	if (!channel) error(404, 'No channel found. Check the YouTube handle.');
 	return json(channel, { headers: { 'cache-control': 'private, no-store' } });

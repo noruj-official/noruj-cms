@@ -13,8 +13,8 @@ export const GET: RequestHandler = async ({ setHeaders }) => {
 		console.error("[api/videos] failed:", err);
 		setHeaders({ "cache-control": "no-store" });
 		return json(
-			{ configured: true, stats: null, videos: [], shorts: [], playlists: [], error: "YouTube fetch failed" },
-			{ status: 200 },
+			{ configured: false, stats: null, videos: [], shorts: [], playlists: [], error: "YouTube fetch failed" },
+			{ status: 502 },
 		);
 	}
 };
