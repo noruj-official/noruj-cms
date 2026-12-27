@@ -172,4 +172,30 @@ describe('callOpenRouter', () => {
 		const fetchMock = vi.fn<typeof fetch>(async () => new Response(JSON.stringify({ choices: [] }), { status: 200 }));
 		await expectHttpStatus(() => callOpenRouter('sk-test', 'm', buildMessages('hi'), fetchMock), 502);
 	});
+
+	it('rejects private/loopback/metadata endpoints before calling fetch (SSRF defence)', async () => {
+		const fetchMock = vi.fn<typeof fetch>();
+		const blocked = [
+			'http://127.0.0.1/v1/chat/completions',
+			'http://localhost/v1/chat/completions',
+			'http://169.254.169.254/latest/meta-data/',
+			'http://10.0.0.5/v1/chat/completions',
+			'https://user:pass@api.openai.com/v1/chat/completions'
+		];
+		for (const url of blocked) {
+			await expectHttpStatus(() => callOpenRouter('sk-test', 'm', buildMessages('hi'), fetchMock, url), 400);
+		}
+		expect(fetchMock).not.toHaveBeenCalled();
+	});
+
+	it('uses manual redirect mode and rejects 3xx responses', async () => {
+		const fetchMock = vi.fn<typeof fetch>(async (_url, init) => {
+			expect(init?.redirect).toBe('manual');
+			return new Response(null, { status: 302, headers: { location: 'http://127.0.0.1/secret' } });
+		});
+		await expectHttpStatus(
+			() => callOpenRouter('sk-test', 'm', buildMessages('hi'), fetchMock, 'https://api.openai.com/v1/chat/completions'),
+			502
+		);
+	});
 });

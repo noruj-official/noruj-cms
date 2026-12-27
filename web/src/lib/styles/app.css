@@ -109,7 +109,7 @@ img {
 	gap: .55rem;
 	font-size: 1.48rem;
 	font-weight: 800;
-	letter-spacing: -.06em;
+	letter-spacing: -0.02em;
 }
 .actions, .social-links { display:flex; gap:.4rem; align-items:center; }
 .social-links { flex-wrap: wrap; gap: 1rem; }
@@ -176,7 +176,7 @@ h1,
 h2,
 h3 {
 	line-height: 1.15;
-	letter-spacing: -0.02em;
+	letter-spacing: -0.015em;
 	margin: 0 0 0.75rem;
 }
 
@@ -390,15 +390,15 @@ h2 em {
 	background: var(--accent-bright);
 	flex: none;
 }
-h1 { letter-spacing: -.05em; text-wrap: balance; }
+h1 { letter-spacing: -0.025em; text-wrap: balance; }
 .hero h1 {
 	font-size: clamp(2.8rem, 5.6vw, 4.9rem);
-	letter-spacing: -.067em;
+	letter-spacing: -0.03em;
 	line-height: 1.04;
 	margin: 1.4rem 0;
 	text-wrap: initial;
 }
-.hero em { color: var(--accent); letter-spacing: -.025em; font-size: 1.12em; }
+.hero em { color: var(--accent); letter-spacing: -0.01em; font-size: 1.12em; }
 .hero .lead { max-width: 47ch; margin-bottom: 1.5rem; line-height: 1.65; }
 .hero .btn { min-height: 40px; padding: 0.5rem 1rem; font-size: 0.88rem; }
 .hero .btn:not(.btn-primary) svg { color: var(--accent-bright); }
@@ -469,7 +469,7 @@ h1 { letter-spacing: -.05em; text-wrap: balance; }
 .cover-preview { max-height:220px; border-radius:var(--radius); }
 .latest { margin-top: 2.2rem; }
 .section-head { border: 0; padding: 0; align-items: center; }
-.section-head h2 { margin: 0; font-size: clamp(1.4rem, 2.4vw, 2rem); letter-spacing: -.045em; }
+.section-head h2 { margin: 0; font-size: clamp(1.4rem, 2.4vw, 2rem); letter-spacing: -0.02em; }
 .section-head a { display:flex; align-items:center; gap:.4rem; padding-inline:0; white-space: nowrap; }
 .section-head a svg { transition: transform 0.18s var(--ease-out); }
 .section-head a:hover svg { transform: translateX(2px); }
@@ -588,7 +588,7 @@ h1 { letter-spacing: -.05em; text-wrap: balance; }
 
 .prose :is(h1, h2, h3, h4) {
 	color: var(--text);
-	letter-spacing: -0.025em;
+	letter-spacing: -0.01em;
 	scroll-margin-top: 6rem;
 }
 
@@ -1177,7 +1177,7 @@ main { overflow-wrap:anywhere; }
 .page-hero h1 {
 	margin: 0 0 0.5rem;
 	font-size: clamp(2.2rem, 4.8vw, 3.5rem);
-	letter-spacing: -0.055em;
+	letter-spacing: -0.02em;
 }
 
 .page-hero .lead {
@@ -1205,7 +1205,7 @@ main { overflow-wrap:anywhere; }
 .page-stat strong {
 	font-size: 1.2rem;
 	font-weight: 700;
-	letter-spacing: -0.03em;
+	letter-spacing: -0.012em;
 	line-height: 1.2;
 }
 
@@ -1266,7 +1266,7 @@ main { overflow-wrap:anywhere; }
 .spotlight-body h2 {
 	margin: 0;
 	font-size: clamp(1.35rem, 2.5vw, 1.85rem);
-	letter-spacing: -0.035em;
+	letter-spacing: -0.015em;
 	line-height: 1.18;
 }
 
@@ -1648,7 +1648,7 @@ main { overflow-wrap:anywhere; }
 .path-content h3 {
 	margin: 0;
 	font-size: 1.12rem;
-	letter-spacing: -0.02em;
+	letter-spacing: -0.015em;
 }
 
 .path-item.is-current .path-content h3 {
@@ -2083,7 +2083,7 @@ main { overflow-wrap:anywhere; }
 
 .prose :is(h1, h2, h3, h4) {
 	color: var(--text);
-	letter-spacing: -0.025em;
+	letter-spacing: -0.01em;
 	scroll-margin-top: 6rem;
 }
 

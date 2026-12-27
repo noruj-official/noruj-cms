@@ -6,7 +6,7 @@
 	import { workspace } from '#lib/workspace.svelte.js';
 	import { untrack } from 'svelte';
 	import type { PageProps } from './$types';
-	import ConfirmBox from './ConfirmBox.svelte';
+	import ConfirmDialog from '#ui/components/ConfirmDialog.svelte';
 
 	type Item = {
 		id: string;
@@ -222,8 +222,9 @@
 	</ul>
 </div>
 
-<ConfirmBox
+<ConfirmDialog
 	open={pending !== null}
+	testid="trash-dialog"
 	danger={pending?.kind !== 'restore-all'}
 	title={pending?.kind === 'all' ? 'Empty the trash?' : pending?.kind === 'restore-all' ? 'Restore everything?' : 'Delete forever?'}
 	message={pending?.kind === 'all'

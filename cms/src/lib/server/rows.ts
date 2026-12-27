@@ -759,6 +759,7 @@ export async function planRowCopyWithRemap(userId: string, tree: { id: string; k
 		const bySubset = new Map<string, Record<string, unknown>>();
 		for (const pr of page.properties) {
 			if (pr.type !== 'relation' || pr.config?.databaseId === undefined || !databaseMap.has(pr.config.databaseId)) continue;
+			if (!/^[a-zA-Z0-9_-]+$/.test(pr.id)) continue;
 			const { results } = await db()
 				.prepare(`SELECT id, json_extract(props, '$."${pr.id}"') AS v FROM db_rows WHERE user_id = ?1 AND page_id = ?2 AND json_type(props, '$."${pr.id}"') = 'array'`)
 				.bind(userId, page.id)

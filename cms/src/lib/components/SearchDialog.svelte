@@ -98,7 +98,7 @@
 		if (action === 'doc' || action === 'project') {
 			await workspace.create(action);
 		} else if (action === 'site') {
-			await goto('/site');
+			await goto('/web');
 		} else {
 			await goto('/settings');
 		}
@@ -193,7 +193,7 @@
 												class="flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2 text-left text-sm transition-colors outline-none data-[selected]:bg-surface-alt"
 											>
 												<span class="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"><Globe size={14} aria-hidden="true" /></span>
-												<span class="flex-1 font-medium text-text">Open Publishing</span>
+												<span class="flex-1 font-medium text-text">Open Web</span>
 											</Command.Item>
 											<Command.Item
 												value="action:settings"

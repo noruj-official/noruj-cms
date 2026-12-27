@@ -1,5 +1,5 @@
 <script lang="ts">
-	import UiConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
+	import UiConfirmDialog from '#ui/components/ConfirmDialog.svelte';
 
 	let {
 		title,

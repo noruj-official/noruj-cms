@@ -1,12 +1,3 @@
-<script module lang="ts">
-	export const SITE_TAB_ORDER = ['/site', '/site/design', '/lab', '/categories', '/media', '/inbox'] as const;
-
-	export function siteTabIndex(pathname: string): number {
-		if (pathname === '/site/design' || pathname.startsWith('/site/design/')) return 1;
-		return SITE_TAB_ORDER.findIndex((href) => href !== '/site/design' && (pathname === href || pathname.startsWith(`${href}/`)));
-	}
-</script>
-
 <script lang="ts">
 	import { Globe, Image as ImageIcon, Inbox, Layers, Palette, Tag } from '@lucide/svelte';
 	import { page } from '$app/state';
@@ -17,20 +8,20 @@
 	);
 
 	const TABS = $derived([
-		{ href: '/site', label: 'Routes', icon: Layers, testId: 'site-tab-routes' },
-		{ href: '/site/design', label: 'Design', icon: Palette, testId: 'site-tab-design' },
-		{ href: '/lab', label: 'Content', icon: Globe, testId: 'site-tab-content' },
-		{ href: '/categories', label: categoriesLabel, icon: Tag, testId: 'site-tab-categories' },
-		{ href: '/media', label: 'Media', icon: ImageIcon, testId: 'site-tab-media' },
-		{ href: '/inbox', label: 'Inbox', icon: Inbox, testId: 'site-tab-inbox' }
+		{ href: '/web', label: 'Routes', icon: Layers, testId: 'web-tab-routes' },
+		{ href: '/web/design', label: 'Design', icon: Palette, testId: 'web-tab-design' },
+		{ href: '/web/content', label: 'Content', icon: Globe, testId: 'web-tab-content' },
+		{ href: '/web/categories', label: categoriesLabel, icon: Tag, testId: 'web-tab-categories' },
+		{ href: '/web/media', label: 'Media', icon: ImageIcon, testId: 'web-tab-media' },
+		{ href: '/web/inbox', label: 'Inbox', icon: Inbox, testId: 'web-tab-inbox' }
 	]);
 
 	const path = $derived(page.url.pathname);
 </script>
 
-<nav aria-label="Publishing sections" class="mb-6 flex items-center gap-0.5 overflow-x-auto border-b border-border" data-testid="site-tabs">
+<nav aria-label="Web sections" class="mb-6 flex items-center gap-0.5 overflow-x-auto border-b border-border" data-testid="web-tabs">
 	{#each TABS as tab (tab.href)}
-		{const active = $derived(tab.href === '/site' ? path === '/site' : path === tab.href || path.startsWith(`${tab.href}/`))}
+		{const active = $derived(tab.href === '/web' ? path === '/web' : path === tab.href || path.startsWith(`${tab.href}/`))}
 		{const Icon = $derived(tab.icon)}
 		<a
 			href={tab.href}

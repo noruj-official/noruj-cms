@@ -4,12 +4,14 @@ import { getYouTubeCatalog } from "#lib/server/youtube";
 import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ setHeaders, parent }) => {
-	const { siteContent } = await parent();
+	const { siteContent, youtube } = await parent();
 	const { entries: latest, categories, categoryLabels } = await fetchFlowLabFeed({ limit: 6 });
 
-	const videos = getYouTubeCatalog(cfEnv as object)
-		.then((yt) => yt.videos.slice(0, 3))
-		.catch(() => []);
+	const videos = youtube?.enabled === false
+		? Promise.resolve([])
+		: getYouTubeCatalog(cfEnv as object)
+				.then((yt) => yt.videos.slice(0, 3))
+				.catch(() => []);
 
 	setHeaders({
 		"cache-control": "public, max-age=0, s-maxage=300, stale-while-revalidate=3600",

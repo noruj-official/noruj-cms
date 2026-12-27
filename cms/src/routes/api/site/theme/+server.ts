@@ -1,24 +1,16 @@
-import { error, json } from '@sveltejs/kit';
+import { json } from '@sveltejs/kit';
+import { parseBody, requireUser } from '#lib/server/http.js';
 import { getSiteTheme, saveSiteTheme, siteThemeSchema } from '#lib/server/site-theme.js';
 import type { RequestHandler } from './$types';
 
-export const GET: RequestHandler = async ({ locals }) => {
-	if (!locals.user) error(401, 'unauthorized');
-	return json({ theme: await getSiteTheme(locals.user.id) });
+export const GET: RequestHandler = async (event) => {
+	const user = requireUser(event);
+	return json({ theme: await getSiteTheme(user.id) });
 };
 
-export const PUT: RequestHandler = async ({ locals, request }) => {
-	if (!locals.user) error(401, 'unauthorized');
-	let raw: unknown;
-	try {
-		raw = await request.json();
-	} catch {
-		error(400, 'Invalid JSON body.');
-	}
-	const parsed = siteThemeSchema.safeParse(raw);
-	if (!parsed.success) {
-		error(400, parsed.error.issues[0]?.message ?? 'Invalid theme settings.');
-	}
-	const theme = await saveSiteTheme(locals.user.id, parsed.data);
+export const PUT: RequestHandler = async (event) => {
+	const user = requireUser(event);
+	const data = await parseBody(event, siteThemeSchema, 16_000);
+	const theme = await saveSiteTheme(user.id, data);
 	return json({ theme });
 };

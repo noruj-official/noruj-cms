@@ -292,7 +292,7 @@ async function uploadsPage(
 	channelId: string,
 	pageToken?: string,
 ): Promise<{ videos: YouTubeVideo[]; nextPageToken?: string }> {
-	return cached(`yt:uploads:${pageToken ?? "first"}`, async () => {
+	return cached(`yt:uploads:${channelId}:${pageToken ?? "first"}`, async () => {
 		const page = await ytApi(apiKey, "playlistItems", {
 			part: "contentDetails",
 			playlistId: `UU${channelId.slice(2)}`,
@@ -335,7 +335,7 @@ export async function getYouTubeCatalog(
 	}
 
 	const [allVideos, playlists] = await Promise.all([
-		cached("yt:all-videos", async () => {
+		cached(`yt:all-videos:${stats.channelId}`, async () => {
 			const videos: YouTubeVideo[] = [];
 			let pageToken: string | undefined;
 			let pages = 0;
@@ -347,7 +347,7 @@ export async function getYouTubeCatalog(
 			} while (pageToken && videos.length < MAX_VIDEOS && pages < MAX_PAGES);
 			return videos.slice(0, MAX_VIDEOS);
 		}),
-		cached("yt:playlists", async () => {
+		cached(`yt:playlists:${stats.channelId}`, async () => {
 			const { items } = await ytApi(apiKey, "playlists", {
 				part: "snippet,contentDetails",
 				channelId: stats.channelId,

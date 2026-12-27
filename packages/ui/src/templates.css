@@ -91,7 +91,7 @@
 	font-family: var(--font-sans);
 	font-style: normal;
 	font-weight: 700;
-	letter-spacing: -0.03em;
+	letter-spacing: -0.012em;
 }
 :root[data-template='swiss-minimal'] .card:hover {
 	transform: none;
@@ -127,7 +127,7 @@
 :root[data-template='tech-terminal'] h1,
 :root[data-template='tech-terminal'] h2,
 :root[data-template='tech-terminal'] .card h3 {
-	letter-spacing: -0.02em;
+	letter-spacing: -0.01em;
 }
 :root[data-template='tech-terminal'] h1 em,
 :root[data-template='tech-terminal'] h2 em {
@@ -173,7 +173,7 @@
 :root[data-template='magazine-serif'] .card h3 {
 	font-family: var(--font-serif);
 	font-weight: 400;
-	letter-spacing: -0.01em;
+	letter-spacing: -0.005em;
 }
 :root[data-template='magazine-serif'] .card h3 {
 	font-size: 1.4rem;

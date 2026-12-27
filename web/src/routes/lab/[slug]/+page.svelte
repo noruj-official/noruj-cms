@@ -2,17 +2,22 @@
 	import EntryDetail from "#lib/components/EntryDetail.svelte";
 	import Seo from "#lib/components/Seo.svelte";
 	import { getEntryPath, toAbsoluteUrl } from "#lib/shared/seo";
-	import { SITE } from "#lib/shared/site";
+	import { SITE, type SiteContent } from "#lib/shared/site";
 
 	let { data } = $props();
 
-	const entryUrl = $derived(`${SITE.url}${getEntryPath(data.entry)}`);
+	const siteContent = $derived((data as { siteContent?: SiteContent }).siteContent);
+	const siteName = $derived(siteContent?.brand.name?.trim() || SITE.name);
+	const siteAuthor = $derived(siteContent?.seo.author?.trim() || SITE.author);
+	const siteUrl = $derived((siteContent?.seo.siteUrl?.trim() || SITE.url).replace(/\/+$/, ""));
+
+	const entryUrl = $derived(`${siteUrl}${getEntryPath(data.entry)}`);
 	const publishedIso = $derived(new Date(data.entry.publishedAt).toISOString());
 	const modifiedIso = $derived(
 		new Date(data.entry.updatedAt ?? data.entry.publishedAt).toISOString(),
 	);
 	const imageUrl = $derived(
-		data.entry.coverUrl ? toAbsoluteUrl(data.entry.coverUrl) : undefined,
+		data.entry.coverUrl ? toAbsoluteUrl(data.entry.coverUrl, siteUrl) : undefined,
 	);
 	const sectionLabel = $derived(data.categoryLabel ?? data.entry.category);
 
@@ -25,7 +30,6 @@
 			datePublished: publishedIso,
 			dateModified: modifiedIso,
 			articleSection: sectionLabel,
-			inLanguage: "en-IN",
 			url: entryUrl,
 			mainEntityOfPage: {
 				"@type": "WebPage",
@@ -34,21 +38,21 @@
 			...(imageUrl ? { image: imageUrl } : {}),
 			author: {
 				"@type": "Person",
-				name: SITE.author,
-				url: `${SITE.url}/about`,
+				name: siteAuthor,
+				url: `${siteUrl}/about`,
 			},
 			publisher: {
 				"@type": "Organization",
-				name: SITE.name,
-				url: SITE.url,
+				name: siteName,
+				url: siteUrl,
 			},
 		},
 		{
 			"@context": "https://schema.org",
 			"@type": "BreadcrumbList",
 			itemListElement: [
-				{ "@type": "ListItem", position: 1, name: "Home", item: `${SITE.url}/` },
-				{ "@type": "ListItem", position: 2, name: "Lab", item: `${SITE.url}/lab` },
+				{ "@type": "ListItem", position: 1, name: "Home", item: `${siteUrl}/` },
+				{ "@type": "ListItem", position: 2, name: "Lab", item: `${siteUrl}/lab` },
 				{ "@type": "ListItem", position: 3, name: data.entry.title, item: entryUrl },
 			],
 		},
@@ -65,8 +69,17 @@
 	modifiedTime={modifiedIso}
 	section={sectionLabel}
 	canonical={entryUrl}
+	noindex={data.isPreview}
 	{schema}
 />
+{#if data.isPreview}
+	<div
+		role="status"
+		class="mb-6 flex items-center gap-2 rounded-lg border border-border bg-surface-alt px-4 py-2.5 text-sm text-text"
+	>
+		<span>Preview mode — this draft is not publicly visible.</span>
+	</div>
+{/if}
 <EntryDetail
 	entry={data.entry}
 	categoryLabel={data.categoryLabel}

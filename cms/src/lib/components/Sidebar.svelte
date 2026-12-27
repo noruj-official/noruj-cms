@@ -86,13 +86,7 @@
 	const anyExpanded = $derived(workspace.parentIds.some((id) => workspace.openState(id) === true));
 	const path = $derived(page.url.pathname);
 	const isHome = $derived(path === '/');
-	const inPublishing = $derived(
-		path.startsWith('/site') ||
-		path.startsWith('/lab') ||
-		path.startsWith('/categories') ||
-		path.startsWith('/media') ||
-		path.startsWith('/inbox')
-	);
+	const inWeb = $derived(path.startsWith('/web'));
 	const initials = $derived((user.name || user.email || 'U').trim().charAt(0).toUpperCase());
 
 	$effect(() => {
@@ -272,21 +266,21 @@
 					{#snippet child({ props })}
 						<a
 							{...props}
-							href="/site"
-							aria-label="Publishing"
-							aria-current={inPublishing ? 'page' : undefined}
-							class={[railRow, inPublishing && rowActive]}
+							href="/web"
+							aria-label="Web"
+							aria-current={inWeb ? 'page' : undefined}
+							class={[railRow, inWeb && rowActive]}
 							data-testid="site-routes-link"
 						>
 							<span class={railIcon}>
-								<Globe size={17} strokeWidth={1.85} class={inPublishing ? 'text-accent' : ''} aria-hidden="true" />
+								<Globe size={17} strokeWidth={1.85} class={inWeb ? 'text-accent' : ''} aria-hidden="true" />
 							</span>
-							<span class={railLabel(isRail)}>Publishing</span>
+							<span class={railLabel(isRail)}>Web</span>
 						</a>
 					{/snippet}
 				</Tooltip.Trigger>
 				<Tooltip.Portal>
-					<Tooltip.Content side="right" sideOffset={12} class="z-95 rounded-lg bg-text px-2.5 py-1 text-xs font-medium text-bg shadow-lg">Publishing</Tooltip.Content>
+					<Tooltip.Content side="right" sideOffset={12} class="z-95 rounded-lg bg-text px-2.5 py-1 text-xs font-medium text-bg shadow-lg">Web</Tooltip.Content>
 				</Tooltip.Portal>
 			</Tooltip.Root>
 
@@ -555,9 +549,9 @@
 											</DropdownMenu.Item>
 											<DropdownMenu.Item class={accountItem}>
 												{#snippet child({ props: itemProps })}
-													<a {...itemProps} href="/site">
+													<a {...itemProps} href="/web">
 														<Globe size={14} class="shrink-0 text-muted" aria-hidden="true" />
-														<span>Publishing & Domains</span>
+														<span>Web & Domains</span>
 													</a>
 												{/snippet}
 											</DropdownMenu.Item>

@@ -23,6 +23,12 @@ export interface SiteRouteItem {
 	postCount?: number;
 }
 
+export interface SiteRedirectRule {
+	fromPath: string;
+	toPath: string;
+	statusCode: 301 | 302 | 308;
+}
+
 export interface NavLinkItem {
 	href: string;
 	label: string;
@@ -117,8 +123,9 @@ export async function fetchFlowSite(): Promise<{
 	categories: CategoryItem[];
 	categoryLabels: TaxonomyLabels;
 	theme: SiteThemeConfig;
-	youtube: { channelHandle: string };
+	youtube: { enabled: boolean; channelHandle: string; routeSlug: string };
 	content: SiteContent;
+	redirects: SiteRedirectRule[];
 }> {
 	const baseUrl = getFlowBaseUrl();
 	try {
@@ -132,8 +139,9 @@ export async function fetchFlowSite(): Promise<{
 			categories?: CategoryItem[];
 			categoryLabels?: Partial<TaxonomyLabels>;
 			theme?: { accent?: string; defaultMode?: string; template?: string };
-			youtube?: { channelHandle?: string };
+			youtube?: { enabled?: boolean; channelHandle?: string; routeSlug?: string };
 			content?: unknown;
+			redirects?: SiteRedirectRule[];
 		};
 		const routes = data.routes ?? [];
 		const visible = data.navRoutes ?? routes.filter((r) => r.visibleInNav);
@@ -153,14 +161,30 @@ export async function fetchFlowSite(): Promise<{
 			? data.theme.template
 			: DEFAULT_SITE_TEMPLATE;
 		const content = resolveSiteContentAssets(sanitizeSiteContent(data.content), baseUrl);
+		const redirects = Array.isArray(data.redirects)
+			? data.redirects.filter(
+					(r): r is SiteRedirectRule =>
+						Boolean(r) &&
+						typeof r.fromPath === "string" &&
+						typeof r.toPath === "string" &&
+						(r.statusCode === 301 || r.statusCode === 302 || r.statusCode === 308),
+				)
+			: [];
+		const ytEnabled = typeof data.youtube?.enabled === "boolean" ? data.youtube.enabled : true;
+		const ytRouteSlug = data.youtube?.routeSlug?.trim().toLowerCase().replace(/^\/+|\/+$/g, "") || "videos";
 		return {
 			routes,
 			navLinks: navLinks.length > 1 ? navLinks : [...NAV_LINKS],
 			categories: data.categories ?? [],
 			categoryLabels: sanitizeTaxonomyLabels(data.categoryLabels),
 			theme: { accent, defaultMode, template },
-			youtube: { channelHandle: data.youtube?.channelHandle?.trim() || "" },
+			youtube: {
+				enabled: ytEnabled,
+				channelHandle: data.youtube?.channelHandle?.trim() || "",
+				routeSlug: ytRouteSlug,
+			},
 			content,
+			redirects,
 		};
 	} catch {
 		return {
@@ -169,8 +193,9 @@ export async function fetchFlowSite(): Promise<{
 			categories: [],
 			categoryLabels: { ...DEFAULT_TAXONOMY_LABELS },
 			theme: { ...DEFAULT_SITE_THEME },
-			youtube: { channelHandle: "" },
+			youtube: { enabled: true, channelHandle: "", routeSlug: "videos" },
 			content: cloneDefaultSiteContent(),
+			redirects: [],
 		};
 	}
 }

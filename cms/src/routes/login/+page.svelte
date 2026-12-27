@@ -100,7 +100,7 @@
 			<div class="mt-6 flex items-center gap-5 border-t border-white/10 pt-4 font-mono text-[10px] tracking-[0.12em] text-white/45 uppercase">
 				<span class="text-white">Docs</span>
 				<span>Projects</span>
-				<span>Publishing</span>
+				<span>Web</span>
 				<span>AI &amp; RAG</span>
 			</div>
 		</div>

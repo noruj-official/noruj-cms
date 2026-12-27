@@ -1,7 +1,9 @@
 import { error } from '@sveltejs/kit';
 import { env } from 'cloudflare:workers';
 import { z } from 'zod';
+import { devAuthEnabled } from './auth.js';
 import { searchWorkspace } from './search.js';
+import { validatePublicUrl } from './unfurl.js';
 
 export type AiProvider = 'off' | 'openrouter' | 'openai_compatible' | 'workers_ai' | 'mock';
 export type AiSettings = {
@@ -46,14 +48,13 @@ type WorkersEnv = typeof env & {
 };
 
 const envBindings = (): WorkersEnv => env as WorkersEnv;
-const isDevMockEnabled = () => env.DEV_AUTH === '1';
 
 export function aiCapabilities(): AiCapabilities {
 	const e = envBindings();
 	return {
 		openrouterConfigured: typeof e.OPENROUTER_API_KEY === 'string' && e.OPENROUTER_API_KEY.trim().length > 0,
 		workersAiConfigured: typeof e.AI?.run === 'function',
-		devMockAvailable: isDevMockEnabled()
+		devMockAvailable: devAuthEnabled()
 	};
 }
 
@@ -65,7 +66,15 @@ export const aiSettingsSchema = z
 			.string()
 			.trim()
 			.max(300)
-			.refine((v) => v === '' || /^https?:\/\//i.test(v), 'Base URL must start with http:// or https://')
+			.refine((v) => {
+				if (v === '') return true;
+				try {
+					validatePublicUrl(v);
+					return true;
+				} catch {
+					return false;
+				}
+			}, 'Base URL must be a public http:// or https:// URL without private hosts or credentials')
 			.optional()
 			.default(''),
 		apiKey: z.string().trim().max(300).optional(),
@@ -113,7 +122,7 @@ function rowToSettings(row: AiSettingsRow | null): AiSettings & { _apiKey: strin
 		row.provider === 'openrouter' ||
 		row.provider === 'openai_compatible' ||
 		row.provider === 'workers_ai' ||
-		(row.provider === 'mock' && isDevMockEnabled())
+		(row.provider === 'mock' && devAuthEnabled())
 			? row.provider
 			: 'off';
 	const apiKey = row.api_key ?? '';
@@ -145,7 +154,7 @@ export async function getAiSettings(userId: string): Promise<AiSettings> {
 }
 
 export async function saveAiSettings(userId: string, input: z.infer<typeof aiSettingsSchema>): Promise<AiSettings> {
-	if (input.provider === 'mock' && !isDevMockEnabled()) {
+	if (input.provider === 'mock' && !devAuthEnabled()) {
 		error(400, 'mock provider is only available in local dev');
 	}
 	const existing = await getAiSettingsInternal(userId);
@@ -282,13 +291,20 @@ export async function callOpenRouter(
 	endpoint = 'https://openrouter.ai/api/v1/chat/completions',
 	temperature = 0.3
 ): Promise<string> {
+	let safeEndpoint: string;
+	try {
+		safeEndpoint = validatePublicUrl(endpoint).toString();
+	} catch (e) {
+		error(400, e instanceof Error ? `Invalid AI endpoint URL: ${e.message}` : 'Invalid AI endpoint URL.');
+	}
 	let res: Response;
 	const headers: Record<string, string> = { 'Content-Type': 'application/json' };
 	if (apiKey.trim()) headers.Authorization = `Bearer ${apiKey.trim()}`;
 	try {
-		res = await fetchImpl(endpoint, {
+		res = await fetchImpl(safeEndpoint, {
 			method: 'POST',
 			headers,
+			redirect: 'manual',
 			body: JSON.stringify({ model, messages, max_tokens: MAX_AI_OUTPUT_TOKENS, temperature }),
 			signal: AbortSignal.timeout(OPENROUTER_TIMEOUT_MS)
 		});
@@ -297,6 +313,9 @@ export async function callOpenRouter(
 			error(504, 'AI provider timed out. Please try again.');
 		}
 		error(502, 'Could not reach AI provider endpoint.');
+	}
+	if (res.status >= 300 && res.status < 400) {
+		error(502, 'AI provider returned a redirect, which is not allowed.');
 	}
 	if (!res.ok) {
 		const detail = await extractProviderErrorMessage(res);
@@ -358,7 +377,7 @@ export async function runAiChat(
 	}
 
 	if (settings.provider === 'mock') {
-		if (!isDevMockEnabled()) error(400, 'mock provider is only available in local dev');
+		if (!devAuthEnabled()) error(400, 'mock provider is only available in local dev');
 		const model = settings.model || 'mock-model';
 		const ctxNote = input.context?.trim() ? ` [context: ${input.context.trim().slice(0, 40)}]` : '';
 		const ragNote = sources.length ? ` [rag: ${sources.length} doc(s)]` : '';

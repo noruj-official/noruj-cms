@@ -107,13 +107,13 @@
 	];
 </script>
 
-<svelte:head><title>Design Templates · Publishing</title></svelte:head>
+<svelte:head><title>Design Templates · Web</title></svelte:head>
 
 <div class="mx-auto max-w-5xl px-6 pt-1 pb-14">
 	<!-- Header -->
 	<div class="flex flex-wrap items-start justify-between gap-4">
 		<div>
-			<p class="font-mono text-[11px] font-semibold tracking-[0.08em] text-accent uppercase">Publishing · Design System</p>
+			<p class="font-mono text-[11px] font-semibold tracking-[0.08em] text-accent uppercase">Web · Design System</p>
 			<h1 class="mt-1 font-serif text-[2.25rem] leading-tight tracking-tight text-text">Site Design Templates</h1>
 			<p class="mt-1 max-w-xl text-sm text-muted">
 				Pick a complete UI/UX template to reshape your public website’s layout, geometry, typography, surfaces, and accent system in one click.
@@ -122,7 +122,7 @@
 
 		<div class="flex flex-wrap items-center gap-2.5">
 			<a
-				href="/site"
+				href="/web"
 				class="inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm font-medium text-text transition-colors hover:border-border-strong hover:bg-surface-alt"
 			>
 				<ArrowLeft size={15} aria-hidden="true" />

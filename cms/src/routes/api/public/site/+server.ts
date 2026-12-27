@@ -1,27 +1,23 @@
-import { json } from '@sveltejs/kit';
 import { env } from 'cloudflare:workers';
 import { listLabCategories, listSiteRoutes } from '#lib/server/lab.js';
 import { getPublicSiteContent } from '#lib/server/site-content.js';
-import { getPublicTaxonomyLabels, getPublicYouTubeHandle } from '#lib/server/site-settings.js';
+import { getPublicSiteRedirects } from '#lib/server/site-redirects.js';
+import { getPublicTaxonomyLabels, getPublicYouTubeConfig } from '#lib/server/site-settings.js';
 import { getPublicSiteTheme } from '#lib/server/site-theme.js';
 import type { RequestHandler } from './$types';
 
-export const GET: RequestHandler = async ({ setHeaders }) => {
-	const [routes, categories, categoryLabels, theme, channelHandle, content] = await Promise.all([
+export const GET: RequestHandler = async ({ request, setHeaders }) => {
+	const [routes, categories, categoryLabels, theme, youtube, content, redirects] = await Promise.all([
 		listSiteRoutes(env.DB, { publishedOnly: true }),
 		listLabCategories(env.DB, { publishedOnly: true }),
 		getPublicTaxonomyLabels(env.DB),
 		getPublicSiteTheme(env.DB),
-		getPublicYouTubeHandle(env.DB),
-		getPublicSiteContent(env.DB)
+		getPublicYouTubeConfig(env.DB),
+		getPublicSiteContent(env.DB),
+		getPublicSiteRedirects(env.DB)
 	]);
 
-	setHeaders({
-		'cache-control': 'public, max-age=0, s-maxage=300, stale-while-revalidate=3600',
-		'access-control-allow-origin': '*'
-	});
-
-	return json({
+	const payload = {
 		routes,
 		navRoutes: routes.filter((r) => r.visibleInNav),
 		categories,
@@ -31,9 +27,35 @@ export const GET: RequestHandler = async ({ setHeaders }) => {
 			defaultMode: theme.defaultMode,
 			template: theme.template ?? 'editorial-lab'
 		},
-		youtube: {
-			channelHandle
-		},
-		content
+		youtube,
+		content,
+		redirects
+	};
+
+	const body = JSON.stringify(payload);
+	const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(body));
+	const hash = Array.from(new Uint8Array(digest).slice(0, 8))
+		.map((b) => b.toString(16).padStart(2, '0'))
+		.join('');
+	const etag = `W/"${hash}"`;
+
+	const headers: Record<string, string> = {
+		'cache-control': 'public, max-age=0, s-maxage=300, stale-while-revalidate=3600',
+		'cache-tag': 'site-config',
+		etag,
+		'access-control-allow-origin': '*'
+	};
+	setHeaders(headers);
+
+	if (request.headers.get('if-none-match') === etag) {
+		return new Response(null, { status: 304, headers });
+	}
+
+	return new Response(body, {
+		status: 200,
+		headers: {
+			...headers,
+			'content-type': 'application/json; charset=utf-8'
+		}
 	});
 };

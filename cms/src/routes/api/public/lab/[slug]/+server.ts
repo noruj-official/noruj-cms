@@ -6,7 +6,7 @@ import type { RequestHandler } from './$types';
 export const GET: RequestHandler = async ({ params, setHeaders }) => {
 	const [entry, categories] = await Promise.all([
 		getPublishedLabEntryBySlug(env.DB, params.slug),
-		listLabCategories(env.DB)
+		listLabCategories(env.DB, { publishedOnly: true })
 	]);
 	if (!entry) throw error(404, 'Post not found');
 

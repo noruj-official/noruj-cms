@@ -18,10 +18,29 @@ export const GET: RequestHandler = async () => {
 
 	const staticRoutes: Array<{ path: string; priority: string; changefreq: string; lastmod?: Date }> = [
 		{ path: "/", priority: "1.0", changefreq: "weekly", lastmod: globalLatest },
-		{ path: "/lab", priority: "0.9", changefreq: "daily", lastmod: latestByRoute.get("lab") ?? globalLatest },
-		{ path: "/videos", priority: "0.8", changefreq: "daily" },
-		{ path: "/about", priority: "0.7", changefreq: "monthly" },
 	];
+
+	if (site.routes.length > 0) {
+		for (const route of site.routes) {
+			if (route.kind !== "builtin" || !route.visibleInNav) continue;
+			const normalizedSlug = route.slug.trim().replace(/^\/+/, "");
+			const path = normalizedSlug ? `/${normalizedSlug}` : "/";
+			if (path === "/") continue;
+			const key = route.id || normalizedSlug;
+			staticRoutes.push({
+				path,
+				priority: key === "lab" ? "0.9" : key === "about" ? "0.7" : "0.8",
+				changefreq: key === "lab" || key === "videos" ? "daily" : key === "about" ? "monthly" : "weekly",
+				lastmod: key === "lab" ? (latestByRoute.get(normalizedSlug) ?? globalLatest) : latestByRoute.get(normalizedSlug),
+			});
+		}
+	} else {
+		staticRoutes.push(
+			{ path: "/lab", priority: "0.9", changefreq: "daily", lastmod: latestByRoute.get("lab") ?? globalLatest },
+			{ path: "/videos", priority: "0.8", changefreq: "daily" },
+			{ path: "/about", priority: "0.7", changefreq: "monthly" },
+		);
+	}
 
 	const seenPaths = new Set(staticRoutes.map((r) => r.path));
 	const dynamicRoutes: Array<{ path: string; priority: string; changefreq: string; lastmod?: Date }> = [];

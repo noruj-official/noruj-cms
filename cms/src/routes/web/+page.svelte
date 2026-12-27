@@ -20,6 +20,7 @@
 	import Switch from '#lib/components/ui/Switch.svelte';
 	import { slugifyLabTitle, type SiteRouteKind, type SiteRouteView } from '#lib/lab.js';
 	import type { PageProps } from './$types';
+	import RedirectsEditor from './RedirectsEditor.svelte';
 	import SiteContentEditor from './SiteContentEditor.svelte';
 
 	const KIND_OPTIONS = [
@@ -59,7 +60,9 @@
 	let busy = $state(false);
 
 	// YouTube configuration state
+	let ytEnabled = $state(untrack(() => data.youtube.enabled));
 	let ytHandle = $state(untrack(() => data.youtube.channelHandle));
+	let ytRouteSlug = $state(untrack(() => data.youtube.routeSlug));
 	let ytApiKey = $state('');
 	let ytHasApiKey = $state(untrack(() => data.youtube.hasApiKey));
 	let ytSaving = $state(false);
@@ -72,17 +75,23 @@
 		ytStatus = '';
 		ytError = '';
 		try {
-			const res = await api<{ channelHandle: string; hasApiKey: boolean }>('/api/site/youtube', {
+			const res = await api<{ enabled: boolean; channelHandle: string; routeSlug: string; hasApiKey: boolean }>('/api/site/youtube', {
 				method: 'PUT',
 				body: JSON.stringify({
+					enabled: ytEnabled,
 					channelHandle: ytHandle,
+					routeSlug: ytRouteSlug,
 					...(ytApiKey.trim() ? { apiKey: ytApiKey.trim() } : {})
 				})
 			});
+			ytEnabled = res.enabled;
 			ytHandle = res.channelHandle;
+			ytRouteSlug = res.routeSlug;
 			ytHasApiKey = res.hasApiKey;
 			ytApiKey = '';
-			ytStatus = 'Saved YouTube configuration.';
+			ytStatus = res.enabled
+				? `Saved YouTube integration (live at /${res.routeSlug}).`
+				: 'YouTube integration disabled and hidden from your site.';
 		} catch (err) {
 			ytError = err instanceof Error ? err.message : 'Could not save YouTube settings';
 		} finally {
@@ -95,10 +104,12 @@
 		ytStatus = '';
 		ytError = '';
 		try {
-			const res = await api<{ channelHandle: string; hasApiKey: boolean }>('/api/site/youtube', {
+			const res = await api<{ enabled: boolean; channelHandle: string; routeSlug: string; hasApiKey: boolean }>('/api/site/youtube', {
 				method: 'PUT',
-				body: JSON.stringify({ channelHandle: ytHandle, clearApiKey: true })
+				body: JSON.stringify({ enabled: ytEnabled, channelHandle: ytHandle, routeSlug: ytRouteSlug, clearApiKey: true })
 			});
+			ytEnabled = res.enabled;
+			ytRouteSlug = res.routeSlug;
 			ytHasApiKey = res.hasApiKey;
 			ytApiKey = '';
 			ytStatus = 'Removed stored YouTube API key.';
@@ -347,28 +358,41 @@
 		youtubeHandle={ytHandle}
 	/>
 
+	<RedirectsEditor initialRedirects={data.redirects} siteHost={data.siteHost} />
+
 	<section
 		aria-labelledby="youtube-config-title"
 		class="mt-8 rounded-2xl border border-border bg-surface p-5 shadow-xs"
 	>
-		<div class="flex flex-wrap items-start justify-between gap-2">
+		<div class="flex flex-wrap items-start justify-between gap-3">
 			<div>
-				<h2 id="youtube-config-title" class="text-sm font-semibold tracking-tight text-text">
-					YouTube Integration
-				</h2>
+				<div class="flex flex-wrap items-center gap-2">
+					<h2 id="youtube-config-title" class="text-sm font-semibold tracking-tight text-text">
+						YouTube Integration
+					</h2>
+					<span class="rounded-full bg-surface-alt px-2 py-0.5 text-[10.5px] font-medium text-muted">
+						Social feature
+					</span>
+				</div>
 				<p class="mt-0.5 text-xs text-muted">
-					Set the channel handle shown across <span class="font-mono text-text">{data.siteHost}</span> and optionally store your YouTube Data API key here (never exposed publicly).
+					Optionally show your YouTube videos at a custom route on <span class="font-mono text-text">{data.siteHost}</span>. Disable to hide the Videos link and homepage feed.
 				</p>
 			</div>
-			{#if ytHasApiKey}
-				<span class="rounded-full bg-emerald-600/10 px-2.5 py-0.5 font-mono text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
-					API key saved
-				</span>
-			{/if}
+			<div class="flex items-center gap-3">
+				{#if ytHasApiKey}
+					<span class="rounded-full bg-emerald-600/10 px-2.5 py-0.5 font-mono text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+						API key saved
+					</span>
+				{/if}
+				<label for="yt-enabled" class="flex cursor-pointer items-center gap-2 text-xs font-medium text-text">
+					<span>{ytEnabled ? 'Enabled' : 'Disabled'}</span>
+					<Switch id="yt-enabled" bind:checked={ytEnabled} ariaLabel="Enable YouTube integration" />
+				</label>
+			</div>
 		</div>
 
-		<form class="mt-4 grid gap-3 sm:grid-cols-2" onsubmit={saveYouTube}>
-			<div class="space-y-1">
+		<form class="mt-4 grid gap-3 sm:grid-cols-3" onsubmit={saveYouTube}>
+			<div class={['space-y-1', !ytEnabled && 'opacity-60']}>
 				<label for="yt-handle" class="text-xs font-medium text-muted">Channel handle</label>
 				<input
 					id="yt-handle"
@@ -379,9 +403,23 @@
 					class="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text"
 				/>
 			</div>
-			<div class="space-y-1">
+			<div class={['space-y-1', !ytEnabled && 'opacity-60']}>
+				<label for="yt-route-slug" class="text-xs font-medium text-muted">Videos route path</label>
+				<div class="flex items-center rounded-lg border border-border bg-surface focus-within:border-accent">
+					<span class="select-none pl-3 font-mono text-sm text-muted">/</span>
+					<input
+						id="yt-route-slug"
+						type="text"
+						maxlength="50"
+						placeholder="videos"
+						bind:value={ytRouteSlug}
+						class="min-w-0 flex-1 border-0 bg-transparent px-1.5 py-2 font-mono text-sm text-text focus:ring-0"
+					/>
+				</div>
+			</div>
+			<div class={['space-y-1', !ytEnabled && 'opacity-60']}>
 				<label for="yt-api-key" class="text-xs font-medium text-muted">
-					YouTube Data API key {ytHasApiKey ? '(leave blank to keep saved key)' : '(optional)'}
+					YouTube Data API key {ytHasApiKey ? '(leave blank to keep)' : '(optional)'}
 				</label>
 				<input
 					id="yt-api-key"
@@ -395,17 +433,17 @@
 			</div>
 
 			{#if ytError}
-				<p role="alert" class="rounded-lg bg-red-600/10 px-3 py-2 text-xs text-red-700 sm:col-span-2 dark:text-red-400">
+				<p role="alert" class="rounded-lg bg-red-600/10 px-3 py-2 text-xs text-red-700 sm:col-span-3 dark:text-red-400">
 					{ytError}
 				</p>
 			{/if}
 			{#if ytStatus}
-				<p class="rounded-lg bg-emerald-600/10 px-3 py-2 text-xs text-emerald-700 sm:col-span-2 dark:text-emerald-400">
+				<p class="rounded-lg bg-emerald-600/10 px-3 py-2 text-xs text-emerald-700 sm:col-span-3 dark:text-emerald-400">
 					{ytStatus}
 				</p>
 			{/if}
 
-			<div class="flex flex-wrap items-center justify-end gap-2 pt-1 sm:col-span-2">
+			<div class="flex flex-wrap items-center justify-end gap-2 pt-1 sm:col-span-3">
 				{#if ytHasApiKey}
 					<button
 						type="button"

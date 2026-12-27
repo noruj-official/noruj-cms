@@ -53,7 +53,7 @@
 	const seoDescription = $derived(siteContent?.seo?.description?.trim() || SITE.description);
 	const seoAuthor = $derived(siteContent?.seo?.author?.trim() || SITE.author);
 	const siteUrl = $derived((siteContent?.seo?.siteUrl?.trim() || SITE.url).replace(/\/+$/, ""));
-	const portraitUrl = $derived(siteContent?.brand?.ogImageUrl?.trim() || "/images/noor-portrait.webp");
+	const portraitUrl = $derived(siteContent?.brand?.ogImageUrl?.trim() || "");
 	const portraitAlt = $derived(siteContent?.brand?.logoAlt?.trim() || seoAuthor);
 
 	const categories = $derived(data.categories);
@@ -62,6 +62,8 @@
 		Object.fromEntries(categories.map((c) => [c.id, c.short])),
 	);
 
+	const ytEnabled = $derived(data.youtube?.enabled !== false);
+	const ytRouteSlug = $derived(data.youtube?.routeSlug || "videos");
 	const ytHandle = $derived(data.youtubeHandle || YOUTUBE_CHANNEL_HANDLE);
 	const ytUrl = $derived(siteContent?.social?.youtube?.trim() || data.youtubeUrl || SOCIAL.youtube);
 	const githubUrl = $derived(siteContent?.social?.github?.trim() || SOCIAL.github);
@@ -79,8 +81,14 @@
 	const startHereTitle = $derived(siteContent?.home?.startHereTitle?.trim() || START_HERE.title);
 	const startHereHref = $derived(siteContent?.home?.startHereHref?.trim() || START_HERE.href);
 	const startHereNote = $derived(siteContent?.home?.startHereNote?.trim() || START_HERE.note);
+	const featuredHeading = $derived(siteContent?.home?.featuredHeading?.trim() || "Featured");
 	const latestHeading = $derived(siteContent?.home?.latestHeading?.trim() || "From the lab");
 	const videosHeading = $derived(siteContent?.home?.videosHeading?.trim() || `Latest from ${ytHandle}`);
+
+	const featuredEntries = $derived(data.latest.filter((entry) => entry.featured));
+	const latestEntries = $derived(
+		featuredEntries.length > 0 ? data.latest.filter((entry) => !entry.featured) : data.latest,
+	);
 
 	function isExternalHref(href: string): boolean {
 		return /^https?:\/\//i.test(href);
@@ -111,7 +119,7 @@
 			"@type": "Person",
 			name: seoAuthor,
 			url: `${siteUrl}/about`,
-			image: portraitUrl.startsWith("http") ? portraitUrl : `${siteUrl}${portraitUrl}`,
+			...(portraitUrl ? { image: portraitUrl.startsWith("http") ? portraitUrl : `${siteUrl}${portraitUrl}` } : {}),
 			sameAs,
 		},
 	]);
@@ -148,10 +156,12 @@
 			</a>
 		</div>
 	</div>
+	{#if portraitUrl}
 	<a class="profile" href="/about" aria-label="About {seoAuthor}">
 		<img src={portraitUrl} width="1254" height="1254" fetchpriority="high" decoding="async" alt={portraitAlt} />
 		<span>{seoAuthor} <ArrowUpRight size={16} /></span>
 	</a>
+	{/if}
 </section>
 
 {#if categories.length > 0}
@@ -166,25 +176,40 @@
 </section>
 {/if}
 
-{#if data.latest.length}
+{#if featuredEntries.length}
 <section class="section latest">
 	<div class="section-head">
-		<h2>{latestHeading}</h2>
+		<h2>{featuredHeading}</h2>
 		<a href="/lab" class="nav-link">All posts <ArrowRight size={16} /></a>
 	</div>
 	<div class="grid" {@attach motionStagger({ y: 18, staggerDelay: 0.06 })}>
-		{#each data.latest as entry (entry.id)}
+		{#each featuredEntries as entry (entry.id)}
 			<EntryCard {entry} categoryLabel={categoryShortMap[entry.category]} />
 		{/each}
 	</div>
 </section>
 {/if}
 
+{#if latestEntries.length}
+<section class="section latest">
+	<div class="section-head">
+		<h2>{latestHeading}</h2>
+		<a href="/lab" class="nav-link">All posts <ArrowRight size={16} /></a>
+	</div>
+	<div class="grid" {@attach motionStagger({ y: 18, staggerDelay: 0.06 })}>
+		{#each latestEntries as entry (entry.id)}
+			<EntryCard {entry} categoryLabel={categoryShortMap[entry.category]} />
+		{/each}
+	</div>
+</section>
+{/if}
+
+{#if ytEnabled}
 {#await data.videos}
 	<section class="section" aria-busy="true">
 		<div class="section-head">
 			<h2>{videosHeading}</h2>
-			<a href="/videos" class="nav-link">All videos <ArrowRight size={16} /></a>
+			<a href="/{ytRouteSlug}" class="nav-link">All videos <ArrowRight size={16} /></a>
 		</div>
 		<div class="grid">
 			{#each [1, 2, 3] as n (n)}
@@ -201,7 +226,7 @@
 		<section class="section">
 			<div class="section-head">
 				<h2>{videosHeading}</h2>
-				<a href="/videos" class="nav-link">All videos <ArrowRight size={16} /></a>
+				<a href="/{ytRouteSlug}" class="nav-link">All videos <ArrowRight size={16} /></a>
 			</div>
 			<div class="grid">
 				{#each videos as video (video.id)}
@@ -244,3 +269,4 @@
 		</section>
 	{/if}
 {/await}
+{/if}

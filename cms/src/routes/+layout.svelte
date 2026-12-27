@@ -17,7 +17,6 @@
 	import { SIDEBAR_RAIL } from '#lib/components/shell/layout-state.js';
 	import ShortcutsDialog from '#lib/components/shell/ShortcutsDialog.svelte';
 	import SidebarResizer from '#lib/components/shell/SidebarResizer.svelte';
-	import SiteTabs, { siteTabIndex } from '#lib/components/shell/SiteTabs.svelte';
 	import { isTypingTarget, matchShortcut } from '#lib/components/shell/shortcuts.js';
 	import { focusRing } from '#lib/components/shell/styles.js';
 	import { isThemeAccent } from '#lib/theme.js';
@@ -122,7 +121,6 @@
 		}
 	}
 	let reducedMotion = $state(false);
-	const inSiteTabs = $derived(siteTabIndex(page.url.pathname) >= 0);
 
 	onMount(() => {
 		const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -175,7 +173,7 @@
 
 {#if data.user}
 	<Tooltip.Provider delayDuration={250}>
-		<div class={['flex h-screen bg-surface-alt/65 text-text md:gap-2 md:p-2 dark:bg-[#08080a]', { 'cursor-col-resize select-none': layout.dragging }]}>
+		<div class={['fixed inset-0 flex overflow-hidden overscroll-none bg-surface-alt/65 text-text md:gap-2 md:p-2 dark:bg-[#08080a]', { 'cursor-col-resize select-none': layout.dragging }]}>
 			<!-- Single persistent floating sticky desktop sidebar card: smoothly transitions between compact icon rail (64px) and expanded width -->
 			<div
 				class={[
@@ -203,7 +201,7 @@
 			<Sheet bind:open={menuOpen} side="left" widthClass="w-72 max-w-[85vw]" ariaLabel="Navigation">
 				<Sidebar user={data.user} appName={data.appName} variant="drawer" />
 			</Sheet>
-			<main class="min-w-0 flex-1 overflow-y-auto bg-bg md:rounded-2xl md:border md:border-border md:shadow-[0_1px_3px_rgba(0,0,0,0.04)] dark:md:bg-[#111112] dark:md:shadow-[0_2px_10px_rgba(0,0,0,0.35)]">
+			<main class="min-w-0 flex-1 overflow-y-auto overscroll-y-contain bg-bg md:rounded-2xl md:border md:border-border md:shadow-[0_1px_3px_rgba(0,0,0,0.04)] dark:md:bg-[#111112] dark:md:shadow-[0_2px_10px_rgba(0,0,0,0.35)]">
 				<div class="sticky top-0 z-10 flex items-center gap-2 border-b border-border bg-bg/90 px-3 py-2 backdrop-blur md:hidden">
 					<button
 						type="button"
@@ -226,11 +224,6 @@
 						<Search size={18} aria-hidden="true" />
 					</button>
 				</div>
-				{#if inSiteTabs}
-					<div class="mx-auto max-w-5xl px-6 pt-8">
-						<SiteTabs />
-					</div>
-				{/if}
 				<div class="grid">
 					{#key page.url.pathname}
 						<div

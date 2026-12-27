@@ -5,6 +5,7 @@
 	import Mail from "@lucide/svelte/icons/mail";
 	import Server from "@lucide/svelte/icons/server";
 	import { motionStagger } from "#lib/client/motion";
+	import ContactForm from "#lib/components/ContactForm.svelte";
 	import Seo from "#lib/components/Seo.svelte";
 	import { SITE, SOCIAL, YOUTUBE_CHANNEL_HANDLE } from "#lib/shared/site";
 
@@ -48,7 +49,7 @@
 	const seoAuthor = $derived(siteContent?.seo?.author?.trim() || SITE.author);
 	const seoDescription = $derived(siteContent?.seo?.description?.trim() || SITE.description);
 	const siteUrl = $derived((siteContent?.seo?.siteUrl?.trim() || SITE.url).replace(/\/+$/, ""));
-	const portraitUrl = $derived(siteContent?.brand?.ogImageUrl?.trim() || "/images/noor-portrait.webp");
+	const portraitUrl = $derived(siteContent?.brand?.ogImageUrl?.trim() || "");
 	const portraitAlt = $derived(siteContent?.brand?.logoAlt?.trim() || seoAuthor);
 
 	const ytHandle = $derived(data.youtubeHandle || YOUTUBE_CHANNEL_HANDLE);
@@ -76,33 +77,14 @@
 			"Have a question about an experiment, build, or collaboration? Reach out directly using any of the links below.",
 	);
 
-	const defaultHighlights = [
-		{
-			title: "Hardware & Repair",
-			detail:
-				"Started at the workbench diagnosing chip-level motherboards, laptops, batteries, and everyday electronics.",
-		},
-		{
-			title: "Enterprise Systems",
-			detail:
-				"Supporting production Linux, SQL, ETL, and complex enterprise troubleshooting under pressure.",
-		},
-		{
-			title: "Independent Lab",
-			detail:
-				"Documenting AI, robotics, automotive electronics, energy, and software experiments openly.",
-		},
-	];
-
 	const highlightIcons = [Cpu, Server, FlaskConical];
 
 	const highlights = $derived(
-		(siteContent?.about?.highlights?.length
-			? siteContent.about.highlights.filter((h) => h.title?.trim() || h.detail?.trim())
-			: defaultHighlights
-		).map((item, idx) => ({
-			...item,
-			icon: highlightIcons[idx % highlightIcons.length],
+		(siteContent?.about?.highlights ?? [])
+			.filter((h) => h.title?.trim() || h.detail?.trim())
+			.map((item, idx) => ({
+				...item,
+				icon: highlightIcons[idx % highlightIcons.length],
 		})),
 	);
 
@@ -132,7 +114,7 @@
 			"@type": "Person",
 			name: seoAuthor,
 			url: `${siteUrl}/about`,
-			image: portraitUrl.startsWith("http") ? portraitUrl : `${siteUrl}${portraitUrl}`,
+			...(portraitUrl ? { image: portraitUrl.startsWith("http") ? portraitUrl : `${siteUrl}${portraitUrl}` } : {}),
 			...(aboutRole ? { jobTitle: aboutRole } : {}),
 			sameAs,
 		},
@@ -199,6 +181,7 @@
 		{/if}
 	</div>
 
+	{#if portraitUrl}
 	<div class="about-portrait-wrap">
 		<img
 			src={portraitUrl}
@@ -211,6 +194,7 @@
 		/>
 		<span class="about-portrait-caption">{seoAuthor} · {brandName}</span>
 	</div>
+	{/if}
 </section>
 
 {#if highlights.length > 0}
@@ -250,26 +234,6 @@
 			</div>
 		</div>
 
-		<div class="contact-card contact-signin">
-			<span class="pillar-icon" aria-hidden="true"><Mail size={18} /></span>
-			<h3 style="margin: 0;">Connect with {seoAuthor}</h3>
-			<p>{contactText}</p>
-			<div class="btn-row">
-				{#if email}
-					<a class="btn btn-primary" href="mailto:{email}">
-						Send an email <Mail size={15} />
-					</a>
-				{:else if linkedinUrl}
-					<a class="btn btn-primary" href={linkedinUrl} target="_blank" rel="noopener noreferrer">
-						Message on LinkedIn <ArrowUpRight size={15} />
-					</a>
-				{/if}
-				{#if ytUrl}
-					<a class="btn" href={ytUrl} target="_blank" rel="noopener noreferrer">
-						YouTube <ArrowUpRight size={15} />
-					</a>
-				{/if}
-			</div>
-		</div>
+		<ContactForm author={seoAuthor} />
 	</div>
 </section>

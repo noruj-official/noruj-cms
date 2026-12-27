@@ -29,7 +29,7 @@
 
 <div class="mx-auto max-w-5xl px-6 pt-1 pb-8">
 	<div class="mb-6">
-		<p class="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-accent">Publishing</p>
+		<p class="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-accent">Web</p>
 		<h1 class="mt-1 font-serif text-3xl font-normal tracking-tight sm:text-4xl">Contact Inbox</h1>
 	</div>
 

@@ -115,7 +115,7 @@
 
 	{#if labStats}
 		<div class="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-5" aria-label="{data.siteHost} CMS overview">
-			<a href="/site" class={statCard}>
+			<a href="/web" class={statCard}>
 				<span class="grid size-8 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent">
 					<Layers size={16} aria-hidden="true" />
 				</span>
@@ -124,7 +124,7 @@
 					<p class="truncate text-xs text-muted">Site routes</p>
 				</div>
 			</a>
-			<a href="/lab" class={statCard}>
+			<a href="/web/content" class={statCard}>
 				<span class="grid size-8 shrink-0 place-items-center rounded-lg bg-surface-alt text-text">
 					<Globe size={16} aria-hidden="true" />
 				</span>
@@ -133,7 +133,7 @@
 					<p class="truncate text-xs text-muted">Live · {labStats.drafts} draft</p>
 				</div>
 			</a>
-			<a href="/categories" class={statCard}>
+			<a href="/web/categories" class={statCard}>
 				<span class="grid size-8 shrink-0 place-items-center rounded-lg bg-surface-alt text-text">
 					<Tag size={16} aria-hidden="true" />
 				</span>
@@ -142,7 +142,7 @@
 					<p class="truncate text-xs text-muted">{data.categoryLabels?.plural ?? 'Categories'}</p>
 				</div>
 			</a>
-			<a href="/media" class={statCard}>
+			<a href="/web/media" class={statCard}>
 				<span class="grid size-8 shrink-0 place-items-center rounded-lg bg-surface-alt text-text">
 					<ImageIcon size={16} aria-hidden="true" />
 				</span>
@@ -151,7 +151,7 @@
 					<p class="truncate text-xs text-muted">Media files</p>
 				</div>
 			</a>
-			<a href="/inbox" class={statCard}>
+			<a href="/web/inbox" class={statCard}>
 				<span class="grid size-8 shrink-0 place-items-center rounded-lg bg-surface-alt text-text">
 					<Inbox size={16} aria-hidden="true" />
 				</span>

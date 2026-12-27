@@ -1,10 +1,39 @@
 import { error } from "@sveltejs/kit";
+import { env as cfEnv } from "cloudflare:workers";
 import { fetchFlowLabFeed } from "#lib/server/flow-api";
+import { getYouTubeCatalog } from "#lib/server/youtube";
 import { labCategorySchema } from "#lib/shared/schemas";
 import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ params, url, setHeaders, parent }) => {
-	const { routes } = await parent();
+	const { routes, youtube, siteContent } = await parent();
+
+	if (youtube?.enabled !== false && youtube?.routeSlug && params.section === youtube.routeSlug) {
+		setHeaders({
+			"cache-control": "public, max-age=0, s-maxage=1800, stale-while-revalidate=3600",
+		});
+		const catalog = getYouTubeCatalog(cfEnv as object).catch((err) => {
+			console.error("[videos] failed:", err);
+			return {
+				configured: true,
+				stats: null,
+				videos: [],
+				shorts: [],
+				playlists: [],
+			};
+		});
+		return {
+			isVideos: true as const,
+			catalog,
+			siteContent,
+			route: null,
+			entries: [],
+			category: undefined,
+			categories: [],
+			categoryLabels: { singular: "Category", plural: "Categories" },
+		};
+	}
+
 	const route = routes.find((r) => r.slug === params.section);
 	if (!route) throw error(404, "Page not found");
 
@@ -16,5 +45,5 @@ export const load: PageServerLoad = async ({ params, url, setHeaders, parent }) 
 	setHeaders({
 		"cache-control": "public, max-age=0, s-maxage=300, stale-while-revalidate=3600",
 	});
-	return { route, entries, category, categories, categoryLabels };
+	return { isVideos: false as const, route, entries, category, categories, categoryLabels };
 };

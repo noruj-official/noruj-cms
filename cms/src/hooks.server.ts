@@ -48,7 +48,11 @@ export const handle: Handle = async ({ event, resolve }) => {
 	// writes. (Cookies are also SameSite=Lax.)
 	if (!SAFE_METHODS.has(event.request.method)) {
 		const origin = event.request.headers.get('origin');
-		if (origin && origin !== new URL(env.BETTER_AUTH_URL).origin) {
+		const secFetchSite = event.request.headers.get('sec-fetch-site');
+		if (
+			(origin && origin !== new URL(env.BETTER_AUTH_URL).origin) ||
+			secFetchSite === 'cross-site'
+		) {
 			return withSecurityHeaders(new Response('Forbidden', { status: 403 }));
 		}
 	}

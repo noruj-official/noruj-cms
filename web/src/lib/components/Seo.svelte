@@ -91,11 +91,10 @@
 			: formatCanonicalUrl(page.url.pathname, resolvedSiteUrl),
 	);
 	const fallbackOgImage = $derived(
-		ogImageUrl?.trim() || activeContent?.brand.ogImageUrl || "/images/noor-portrait.webp",
+		ogImageUrl?.trim() || activeContent?.brand.ogImageUrl || "",
 	);
-	const ogImage = $derived(
-		toAbsoluteUrl(image || fallbackOgImage, resolvedSiteUrl),
-	);
+	const rawOgImage = $derived((image || fallbackOgImage).trim());
+	const ogImage = $derived(rawOgImage ? toAbsoluteUrl(rawOgImage, resolvedSiteUrl) : "");
 	const ogImageAlt = $derived(imageAlt || fullTitle);
 	const robots = $derived(
 		noindex || !resolvedRobotsAllow
@@ -134,8 +133,10 @@
 	<meta property="og:description" content={metaDescription} />
 	<meta property="og:type" content={type} />
 	<meta property="og:url" content={canonicalUrl} />
-	<meta property="og:image" content={ogImage} />
-	<meta property="og:image:alt" content={ogImageAlt} />
+	{#if ogImage}
+		<meta property="og:image" content={ogImage} />
+		<meta property="og:image:alt" content={ogImageAlt} />
+	{/if}
 
 	{#if type === "article"}
 		{#if publishedTime}
@@ -150,11 +151,13 @@
 		<meta property="article:author" content={`${resolvedSiteUrl}/about`} />
 	{/if}
 
-	<meta name="twitter:card" content="summary_large_image" />
+	<meta name="twitter:card" content={ogImage ? "summary_large_image" : "summary"} />
 	<meta name="twitter:title" content={fullTitle} />
 	<meta name="twitter:description" content={metaDescription} />
-	<meta name="twitter:image" content={ogImage} />
-	<meta name="twitter:image:alt" content={ogImageAlt} />
+	{#if ogImage}
+		<meta name="twitter:image" content={ogImage} />
+		<meta name="twitter:image:alt" content={ogImageAlt} />
+	{/if}
 
 	{#if jsonLdPayload}
 		{@html `<script type="application/ld+json">${jsonLdPayload}</script>`}

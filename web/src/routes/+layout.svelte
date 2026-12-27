@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Menu from "@lucide/svelte/icons/menu";
+	import Search from "@lucide/svelte/icons/search";
 	import X from "@lucide/svelte/icons/x";
 	import Sun from "@lucide/svelte/icons/sun";
 	import Moon from "@lucide/svelte/icons/moon";
@@ -224,6 +225,14 @@
 					>
 						{header.ctaLabel}
 					</a>
+				{/if}
+
+				{#if header.showSearch}
+					<UiTooltip text="Search" side="bottom">
+						<a href="/search" class="icon" aria-label="Search">
+							<Search size={19} />
+						</a>
+					</UiTooltip>
 				{/if}
 
 				<UiTooltip text="Switch theme" side="bottom">

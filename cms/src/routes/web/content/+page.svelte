@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { ExternalLink, FilePlus2, FileText, Globe, Search, Trash2 } from '@lucide/svelte';
+	import { ExternalLink, Eye, FilePlus2, FileText, Globe, Search, Trash2 } from '@lucide/svelte';
 	import { untrack } from 'svelte';
 	import { flip } from 'svelte/animate';
 	import { cubicOut } from 'svelte/easing';
@@ -21,6 +21,7 @@
 	let pendingDelete = $state<LabEntryView | null>(null);
 	let busy = $state(false);
 	let creating = $state(false);
+	let previewingId = $state<string | null>(null);
 
 	const catMap = $derived(Object.fromEntries(categories.map((c) => [c.id, c.short])));
 
@@ -50,6 +51,24 @@
 		} catch (e) {
 			errorMsg = e instanceof Error ? e.message : 'Could not create Lab post';
 			creating = false;
+		}
+	}
+
+	async function previewEntry(entry: LabEntryView) {
+		if (previewingId !== null) return;
+		previewingId = entry.id;
+		errorMsg = '';
+		try {
+			const res = await api<{ previewPath: string }>('/api/web/preview-token', {
+				method: 'POST',
+				json: { slug: entry.slug, entryId: entry.id }
+			});
+			const url = `${data.siteUrl}${res.previewPath}`;
+			window.open(url, '_blank', 'noopener,noreferrer');
+		} catch (e) {
+			errorMsg = e instanceof Error ? e.message : 'Could not open preview';
+		} finally {
+			previewingId = null;
 		}
 	}
 
@@ -189,6 +208,15 @@
 								<FileText size={13} /> Edit doc
 							</a>
 						{/if}
+						<button
+							type="button"
+							disabled={previewingId !== null}
+							class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium hover:bg-surface-alt focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 focus-visible:outline-none disabled:opacity-50"
+							onclick={() => void previewEntry(entry)}
+						>
+							<Eye size={13} aria-hidden="true" />
+							{previewingId === entry.id ? 'Opening…' : 'Preview'}
+						</button>
 						<button
 							type="button"
 							class="cursor-pointer rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium hover:bg-surface-alt"
