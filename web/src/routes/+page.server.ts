@@ -3,7 +3,8 @@ import { fetchFlowLabFeed } from "#lib/server/flow-api";
 import { getYouTubeCatalog } from "#lib/server/youtube";
 import type { PageServerLoad } from "./$types";
 
-export const load: PageServerLoad = async ({ setHeaders }) => {
+export const load: PageServerLoad = async ({ setHeaders, parent }) => {
+	const { siteContent } = await parent();
 	const { entries: latest, categories, categoryLabels } = await fetchFlowLabFeed({ limit: 6 });
 
 	const videos = getYouTubeCatalog(cfEnv as object)
@@ -19,5 +20,6 @@ export const load: PageServerLoad = async ({ setHeaders }) => {
 		categories,
 		categoryLabels,
 		videos,
+		siteContent,
 	};
 };

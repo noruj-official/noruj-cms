@@ -1,17 +1,19 @@
 import { json } from '@sveltejs/kit';
 import { env } from 'cloudflare:workers';
 import { listLabCategories, listSiteRoutes } from '#lib/server/lab.js';
+import { getPublicSiteContent } from '#lib/server/site-content.js';
 import { getPublicTaxonomyLabels, getPublicYouTubeHandle } from '#lib/server/site-settings.js';
 import { getPublicSiteTheme } from '#lib/server/site-theme.js';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ setHeaders }) => {
-	const [routes, categories, categoryLabels, theme, channelHandle] = await Promise.all([
+	const [routes, categories, categoryLabels, theme, channelHandle, content] = await Promise.all([
 		listSiteRoutes(env.DB, { publishedOnly: true }),
 		listLabCategories(env.DB, { publishedOnly: true }),
 		getPublicTaxonomyLabels(env.DB),
 		getPublicSiteTheme(env.DB),
-		getPublicYouTubeHandle(env.DB)
+		getPublicYouTubeHandle(env.DB),
+		getPublicSiteContent(env.DB)
 	]);
 
 	setHeaders({
@@ -31,6 +33,7 @@ export const GET: RequestHandler = async ({ setHeaders }) => {
 		},
 		youtube: {
 			channelHandle
-		}
+		},
+		content
 	});
 };

@@ -1,7 +1,12 @@
 <script lang="ts">
 	import { page } from "$app/state";
-	import { formatCanonicalUrl, toAbsoluteUrl, truncateDescription } from "#lib/shared/seo";
-	import { SITE } from "#lib/shared/site";
+	import {
+		formatCanonicalUrl,
+		formatSeoTitle,
+		toAbsoluteUrl,
+		truncateDescription,
+	} from "#lib/shared/seo";
+	import { SITE, type SiteContent } from "#lib/shared/site";
 
 	type JsonLd = Record<string, unknown>;
 
@@ -18,36 +23,82 @@
 		canonical?: string;
 		noindex?: boolean;
 		schema?: JsonLd | JsonLd[];
+		siteContent?: SiteContent;
+		siteName?: string;
+		siteUrl?: string;
+		ogImageUrl?: string;
+		titleTemplate?: string;
 	}
 
 	let {
-		title = SITE.title,
-		description = SITE.description,
+		title,
+		description,
 		type = "website",
 		image,
 		imageAlt,
 		publishedTime,
 		modifiedTime,
 		section,
-		author = SITE.author,
+		author,
 		canonical,
 		noindex = false,
 		schema,
+		siteContent,
+		siteName,
+		siteUrl,
+		ogImageUrl,
+		titleTemplate,
 	}: Props = $props();
 
-	const fullTitle = $derived(
-		title === SITE.title ? title : `${title} · ${SITE.name}`,
+	const activeContent = $derived(
+		siteContent ?? (page.data as { siteContent?: SiteContent } | undefined)?.siteContent,
 	);
-	const metaDescription = $derived(truncateDescription(description || SITE.description, 160));
+	const resolvedSiteName = $derived(
+		siteName?.trim() || activeContent?.brand.name || SITE.name,
+	);
+	const resolvedSiteUrl = $derived(
+		(siteUrl?.trim() || activeContent?.seo.siteUrl || SITE.url).replace(/\/+$/, ""),
+	);
+	const resolvedDefaultTitle = $derived(
+		activeContent?.seo.title || SITE.title,
+	);
+	const resolvedDefaultDescription = $derived(
+		activeContent?.seo.description || SITE.description,
+	);
+	const resolvedAuthor = $derived(
+		author?.trim() || activeContent?.seo.author || SITE.author,
+	);
+	const resolvedTemplate = $derived(
+		titleTemplate?.trim() || activeContent?.seo.titleTemplate || "{title} · {name}",
+	);
+	const resolvedRobotsAllow = $derived(
+		activeContent?.seo.robotsAllow ?? true,
+	);
+
+	const fullTitle = $derived(
+		formatSeoTitle(title ?? resolvedDefaultTitle, {
+			siteName: resolvedSiteName,
+			defaultTitle: resolvedDefaultTitle,
+			titleTemplate: resolvedTemplate,
+		}),
+	);
+	const metaDescription = $derived(
+		truncateDescription(description || resolvedDefaultDescription, 160),
+	);
 	const canonicalUrl = $derived(
-		canonical ? toAbsoluteUrl(canonical) : formatCanonicalUrl(page.url.pathname),
+		canonical
+			? toAbsoluteUrl(canonical, resolvedSiteUrl)
+			: formatCanonicalUrl(page.url.pathname, resolvedSiteUrl),
+	);
+	const fallbackOgImage = $derived(
+		ogImageUrl?.trim() || activeContent?.brand.ogImageUrl || "/images/noor-portrait.webp",
 	);
 	const ogImage = $derived(
-		toAbsoluteUrl(image || "/images/noor-portrait.webp"),
+		toAbsoluteUrl(image || fallbackOgImage, resolvedSiteUrl),
 	);
 	const ogImageAlt = $derived(imageAlt || fullTitle);
 	const robots = $derived(
-		noindex
+		noindex || !resolvedRobotsAllow
 			? "noindex, nofollow"
 			: "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
 	);
@@ -73,11 +124,11 @@
 <svelte:head>
 	<title>{fullTitle}</title>
 	<meta name="description" content={metaDescription} />
-	<meta name="author" content={author} />
+	<meta name="author" content={resolvedAuthor} />
 	<meta name="robots" content={robots} />
 	<link rel="canonical" href={canonicalUrl} />
 
-	<meta property="og:site_name" content={SITE.name} />
+	<meta property="og:site_name" content={resolvedSiteName} />
 	<meta property="og:locale" content="en_IN" />
 	<meta property="og:title" content={fullTitle} />
 	<meta property="og:description" content={metaDescription} />
@@ -96,7 +147,7 @@
 		{#if section}
 			<meta property="article:section" content={section} />
 		{/if}
-		<meta property="article:author" content={`${SITE.url}/about`} />
+		<meta property="article:author" content={`${resolvedSiteUrl}/about`} />
 	{/if}
 
 	<meta name="twitter:card" content="summary_large_image" />

@@ -1,10 +1,12 @@
-import { fetchFlowSitemap } from "#lib/server/flow-api";
+import { fetchFlowSite, fetchFlowSitemap } from "#lib/server/flow-api";
 import { escapeXml, getEntryPath } from "#lib/shared/seo";
 import { SITE } from "#lib/shared/site";
 import type { RequestHandler } from "./$types";
 
 export const GET: RequestHandler = async () => {
-	const { routes, entries } = await fetchFlowSitemap();
+	const [site, sitemap] = await Promise.all([fetchFlowSite(), fetchFlowSitemap()]);
+	const siteUrl = (site.content.seo.siteUrl || SITE.url).replace(/\/+$/, "");
+	const { routes, entries } = sitemap;
 
 	const latestByRoute = new Map<string, Date>();
 	let globalLatest: Date | undefined;
@@ -41,10 +43,10 @@ export const GET: RequestHandler = async () => {
 	};
 
 	const urls = [
-		...staticRoutes.map((r) => urlNode(`${SITE.url}${r.path}`, r)),
-		...dynamicRoutes.map((r) => urlNode(`${SITE.url}${r.path}`, r)),
+		...staticRoutes.map((r) => urlNode(`${siteUrl}${r.path}`, r)),
+		...dynamicRoutes.map((r) => urlNode(`${siteUrl}${r.path}`, r)),
 		...entries.map((entry) =>
-			urlNode(`${SITE.url}${getEntryPath(entry)}`, {
+			urlNode(`${siteUrl}${getEntryPath(entry)}`, {
 				lastmod: entry.updatedAt,
 				changefreq: "monthly",
 				priority: "0.8",

@@ -41,3 +41,21 @@ export function truncateDescription(text: string, maxLength = 160): string {
 	const lastSpace = sliced.lastIndexOf(" ");
 	return `${(lastSpace > maxLength * 0.6 ? sliced.slice(0, lastSpace) : sliced).trimEnd()}…`;
 }
+
+export function formatSeoTitle(
+	title: string,
+	options: { siteName?: string; defaultTitle?: string; titleTemplate?: string } = {},
+): string {
+	const siteName = options.siteName?.trim() || SITE.name;
+	const defaultTitle = options.defaultTitle?.trim() || SITE.title;
+	const cleanTitle = title.trim();
+	if (!cleanTitle) return defaultTitle;
+	if (cleanTitle === defaultTitle) return cleanTitle;
+	const template = options.titleTemplate?.trim() || "{title} · {name}";
+	if (template.includes("{title}") || template.includes("{name}")) {
+		return template
+			.replaceAll("{title}", cleanTitle)
+			.replaceAll("{name}", siteName);
+	}
+	return `${cleanTitle} · ${siteName}`;
+}

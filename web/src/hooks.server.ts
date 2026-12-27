@@ -31,7 +31,7 @@ function buildSecurityHeaders(): Record<string, string> {
 			"default-src 'self'",
 			"script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com",
 			"style-src 'self' 'unsafe-inline'",
-			"img-src 'self' data: https:",
+			"img-src 'self' data: https: " + flowOrigin,
 			"font-src 'self' data:",
 			`connect-src 'self' ${flowOrigin} https://challenges.cloudflare.com`,
 			"frame-src https://www.youtube-nocookie.com https://challenges.cloudflare.com",

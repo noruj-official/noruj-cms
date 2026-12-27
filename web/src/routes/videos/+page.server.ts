@@ -2,7 +2,9 @@ import { env as cfEnv } from "cloudflare:workers";
 import { getYouTubeCatalog } from "#lib/server/youtube";
 import type { PageServerLoad } from "./$types";
 
-export const load: PageServerLoad = async ({ setHeaders }) => {
+export const load: PageServerLoad = async ({ setHeaders, parent }) => {
+	const { siteContent } = await parent();
+
 	setHeaders({
 		"cache-control": "public, max-age=0, s-maxage=1800, stale-while-revalidate=3600",
 	});
@@ -18,5 +20,8 @@ export const load: PageServerLoad = async ({ setHeaders }) => {
 		};
 	});
 
-	return { catalog };
+	return {
+		catalog,
+		siteContent,
+	};
 };

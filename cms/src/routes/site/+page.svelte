@@ -20,6 +20,7 @@
 	import Switch from '#lib/components/ui/Switch.svelte';
 	import { slugifyLabTitle, type SiteRouteKind, type SiteRouteView } from '#lib/lab.js';
 	import type { PageProps } from './$types';
+	import SiteContentEditor from './SiteContentEditor.svelte';
 
 	const KIND_OPTIONS = [
 		{ value: 'collection', label: 'Collection (feed of published pages)' },
@@ -338,6 +339,13 @@
 			</div>
 		{/each}
 	</div>
+
+	<SiteContentEditor
+		initialContent={data.siteContent}
+		siteHost={data.siteHost}
+		siteUrl={data.siteUrl}
+		youtubeHandle={ytHandle}
+	/>
 
 	<section
 		aria-labelledby="youtube-config-title"

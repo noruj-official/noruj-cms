@@ -1,7 +1,9 @@
 <script lang="ts">
-	import { Check, Loader2, Monitor, Moon, Sparkles, Sun } from '@lucide/svelte';
+	import { ArrowLeft, Check, Loader2, Monitor, Moon, Sparkles, Sun } from '@lucide/svelte';
 	import { untrack } from 'svelte';
 	import { api } from '#lib/api.js';
+	import BrandMark from '#lib/components/BrandMark.svelte';
+	import { DEFAULT_SITE_CONTENT } from '#lib/site-content.js';
 	import {
 		ACCENT_OPTIONS,
 		DEFAULT_SITE_THEME,
@@ -42,6 +44,24 @@
 
 	const activeTemplateObj = $derived(
 		SITE_TEMPLATES.find((t) => t.id === selectedTemplate) ?? SITE_TEMPLATES[0]
+	);
+
+	const brand = $derived(data.siteContent?.brand ?? DEFAULT_SITE_CONTENT.brand);
+	const brandName = $derived(
+		brand.shortName?.trim() || brand.name?.trim() || DEFAULT_SITE_CONTENT.brand.name
+	);
+	const brandTagline = $derived(
+		brand.tagline?.trim() || DEFAULT_SITE_CONTENT.brand.tagline
+	);
+	const hasLogoAsset = $derived(Boolean(brand.logoUrl?.trim() || brand.logoDarkUrl?.trim()));
+	const showLogoImage = $derived(brand.logoMode !== 'monogram' && hasLogoAsset);
+	const showBrandName = $derived(brand.logoMode !== 'image' || !showLogoImage);
+	const previewLogoUrl = $derived(
+		!showLogoImage
+			? ''
+			: previewDark
+				? brand.logoDarkUrl?.trim() || brand.logoUrl?.trim() || ''
+				: brand.logoUrl?.trim() || brand.logoDarkUrl?.trim() || ''
 	);
 
 	function chooseTemplate(tpl: SiteTemplate) {
@@ -100,21 +120,31 @@
 			</p>
 		</div>
 
-		<button
-			type="button"
-			disabled={saving}
-			onclick={() => void publishDesign()}
-			class="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition-all hover:opacity-92 active:scale-[0.98] disabled:opacity-60"
-			data-testid="publish-design-btn"
-		>
-			{#if saving}
-				<Loader2 size={15} class="animate-spin" aria-hidden="true" />
-				Publishing…
-			{:else}
-				<Sparkles size={15} aria-hidden="true" />
-				Publish design
-			{/if}
-		</button>
+		<div class="flex flex-wrap items-center gap-2.5">
+			<a
+				href="/site"
+				class="inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm font-medium text-text transition-colors hover:border-border-strong hover:bg-surface-alt"
+			>
+				<ArrowLeft size={15} aria-hidden="true" />
+				Edit Brand &amp; Content
+			</a>
+
+			<button
+				type="button"
+				disabled={saving}
+				onclick={() => void publishDesign()}
+				class="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition-all hover:opacity-92 active:scale-[0.98] disabled:opacity-60"
+				data-testid="publish-design-btn"
+			>
+				{#if saving}
+					<Loader2 size={15} class="animate-spin" aria-hidden="true" />
+					Publishing…
+				{:else}
+					<Sparkles size={15} aria-hidden="true" />
+					Publish design
+				{/if}
+			</button>
+		</div>
 	</div>
 
 	{#if savedMsg}
@@ -207,18 +237,31 @@
 				>
 					<!-- Mini floating / full navbar -->
 					<div
-						class="flex items-center justify-between px-2.5 py-1.5"
+						class="flex items-center justify-between gap-2 px-2.5 py-1.5"
 						style:background-color={surf}
 						style:border="1px solid {borderColor}"
 						style:border-radius={tpl.preview.floating ? '999px' : tpl.preview.radius}
 					>
-						<span class="flex items-center gap-1.5">
-							<span class="h-2.5 w-2.5 rounded-sm" style:background-color={accentColor}></span>
-							<span class="h-1.5 w-9 rounded-full" style:background-color={fg} style:opacity="0.75"></span>
+						<span class="flex min-w-0 items-center gap-1.5">
+							<BrandMark
+								size={15}
+								variant={brand.logoVariant}
+								tone={brand.logoTone}
+								logoUrl={previewLogoUrl}
+								alt={brand.logoAlt || brandName}
+								class="max-w-[56px]"
+								--accent={accentColor}
+								--accent-bright={accentColor}
+							/>
+							{#if showBrandName}
+								<span class="truncate text-[10px] font-semibold tracking-tight" style:color={fg}>
+									{brandName}
+								</span>
+							{/if}
 						</span>
-						<span class="flex items-center gap-1">
-							<span class="h-1.5 w-5 rounded-full" style:background-color={fg} style:opacity="0.3"></span>
-							<span class="h-1.5 w-5 rounded-full" style:background-color={fg} style:opacity="0.3"></span>
+						<span class="flex shrink-0 items-center gap-1">
+							<span class="h-1.5 w-4 rounded-full" style:background-color={fg} style:opacity="0.3"></span>
+							<span class="h-1.5 w-4 rounded-full" style:background-color={fg} style:opacity="0.3"></span>
 						</span>
 					</div>
 
@@ -226,13 +269,13 @@
 					<div class="mt-3.5 px-1">
 						<span
 							class={[
-								'block text-[13px] leading-tight font-semibold',
-								tpl.preview.headingStyle === 'serif' && 'font-serif text-[17px] font-normal italic',
-								tpl.preview.headingStyle === 'mono' && 'font-mono text-[12px]'
+								'block truncate text-[13px] leading-tight font-semibold',
+								tpl.preview.headingStyle === 'serif' && 'font-serif text-[16px] font-normal italic',
+								tpl.preview.headingStyle === 'mono' && 'font-mono text-[11px]'
 							]}
 							style:color={fg}
 						>
-							Builds &amp; field notes
+							{brandTagline}
 						</span>
 						<div class="mt-1.5 flex gap-1.5">
 							<span class="h-2 w-10 rounded-full" style:background-color={accentColor}></span>

@@ -3,6 +3,7 @@
 	import X from "@lucide/svelte/icons/x";
 	import Sun from "@lucide/svelte/icons/sun";
 	import Moon from "@lucide/svelte/icons/moon";
+	import ArrowUpRight from "@lucide/svelte/icons/arrow-up-right";
 	import { Tooltip } from "bits-ui";
 	import BrandMark from "#ui/components/BrandMark.svelte";
 	import Sheet from "#ui/components/Sheet.svelte";
@@ -17,12 +18,66 @@
 	import "@fontsource/jetbrains-mono/500.css";
 	import "../lib/styles/app.css";
 	import { page } from "$app/state";
-	import { SITE, SOCIAL } from "#lib/shared/site";
+	import { SITE } from "#lib/shared/site";
 
 	let { data, children } = $props();
 	let open = $state(false);
 	const navLinks = $derived(data.navLinks);
 	const siteTheme = $derived(data.theme);
+	const brand = $derived(data.siteContent.brand);
+	const social = $derived(data.siteContent.social);
+	const header = $derived(data.siteContent.header);
+	const footer = $derived(data.siteContent.footer);
+
+	const hasLogoImage = $derived(
+		Boolean(brand.logoUrl) && (brand.logoMode === "image" || brand.logoMode === "both"),
+	);
+	const showMonogram = $derived(
+		brand.logoMode === "monogram" || !brand.logoUrl,
+	);
+	const showBrandText = $derived(
+		brand.logoMode !== "image" || !brand.logoUrl,
+	);
+	const logoAltText = $derived(brand.logoAlt || brand.name);
+
+	const currentYear = new Date().getFullYear();
+	const footerTagline = $derived(footer.tagline || brand.tagline || SITE.tagline);
+	const footerCopyright = $derived(
+		footer.copyright
+			? footer.copyright.replaceAll("{year}", String(currentYear))
+			: `© ${currentYear} ${brand.name}`,
+	);
+	const faviconType = $derived.by(() => {
+		const url = brand.faviconUrl.toLowerCase();
+		if (url.endsWith(".svg")) return "image/svg+xml";
+		if (url.endsWith(".png")) return "image/png";
+		if (url.endsWith(".webp")) return "image/webp";
+		if (url.endsWith(".ico")) return "image/x-icon";
+		return undefined;
+	});
+
+	const socialItems = $derived.by(() => {
+		const items: Array<{ label: string; href: string; external: boolean }> = [];
+		const youtubeHref = data.youtubeUrl || social.youtube;
+		if (youtubeHref) items.push({ label: "YouTube", href: youtubeHref, external: true });
+		if (social.linkedin) items.push({ label: "LinkedIn", href: social.linkedin, external: true });
+		if (social.github) items.push({ label: "GitHub", href: social.github, external: true });
+		if (social.x) items.push({ label: "X", href: social.x, external: true });
+		if (social.email) items.push({ label: "Email", href: `mailto:${social.email}`, external: false });
+		if (social.website) items.push({ label: "Website", href: social.website, external: true });
+		if (social.rssEnabled) items.push({ label: "RSS", href: "/rss.xml", external: false });
+		return items;
+	});
+
+	const footerLinks = $derived(
+		footer.links.length > 0
+			? footer.links
+			: [{ label: "Contact", href: "/about#contact" }],
+	);
+
+	function isExternalHref(href: string): boolean {
+		return /^https?:\/\//i.test(href);
+	}
 
 	$effect(() => {
 		const root = document.documentElement;
@@ -86,12 +141,65 @@
 	}
 </script>
 
+<svelte:head>
+	{#if brand.faviconUrl}
+		<link rel="icon" href={brand.faviconUrl} type={faviconType} />
+	{/if}
+	{#if social.rssEnabled}
+		<link rel="alternate" type="application/rss+xml" title={`${brand.name} RSS Feed`} href="/rss.xml" />
+	{/if}
+</svelte:head>
+
 <Tooltip.Provider delayDuration={250}>
 	<a href="#main-content" class="skip-link">Skip to content</a>
+
+	{#if header.announcementEnabled && header.announcementText}
+		<div class="border-b border-border bg-surface-alt/90 text-center text-[0.82rem] font-medium text-text">
+			<div class="container flex min-h-9 items-center justify-center gap-1.5 py-1.5">
+				{#if header.announcementHref}
+					<a
+						href={header.announcementHref}
+						class="inline-flex items-center gap-1 underline-offset-4 hover:underline"
+						target={isExternalHref(header.announcementHref) ? "_blank" : undefined}
+						rel={isExternalHref(header.announcementHref) ? "noopener noreferrer" : undefined}
+					>
+						<span>{header.announcementText}</span>
+						{#if isExternalHref(header.announcementHref)}
+							<ArrowUpRight size={13} aria-hidden="true" />
+						{/if}
+					</a>
+				{:else}
+					<span>{header.announcementText}</span>
+				{/if}
+			</div>
+		</div>
+	{/if}
+
 	<header class="site-header">
 		<div class="container header-inner">
-			<a href="/" class="brand">
-				<BrandMark size={38} variant="n" tone="accent" />{SITE.name}
+			<a href="/" class="brand" aria-label={brand.name}>
+				{#if hasLogoImage}
+					<img
+						src={brand.logoUrl}
+						alt={logoAltText}
+						class={[
+							"h-9 w-auto max-w-[160px] object-contain",
+							brand.logoDarkUrl && "brand-logo-light",
+						]}
+					/>
+					{#if brand.logoDarkUrl}
+						<img
+							src={brand.logoDarkUrl}
+							alt={logoAltText}
+							class="brand-logo-dark h-9 w-auto max-w-[160px] object-contain"
+						/>
+					{/if}
+				{:else if showMonogram}
+					<BrandMark size={38} variant={brand.logoVariant} tone={brand.logoTone} />
+				{/if}
+				{#if showBrandText}
+					<span>{brand.name}</span>
+				{/if}
 			</a>
 
 			<nav id="navigation" class="nav-links" aria-label="Main navigation">
@@ -107,6 +215,17 @@
 			</nav>
 
 			<div class="actions">
+				{#if header.ctaLabel && header.ctaHref}
+					<a
+						href={header.ctaHref}
+						class="btn btn-primary hidden sm:inline-flex"
+						target={isExternalHref(header.ctaHref) ? "_blank" : undefined}
+						rel={isExternalHref(header.ctaHref) ? "noopener noreferrer" : undefined}
+					>
+						{header.ctaLabel}
+					</a>
+				{/if}
+
 				<UiTooltip text="Switch theme" side="bottom">
 					<button
 						class="icon theme"
@@ -129,8 +248,29 @@
 				<Sheet bind:open side="right" widthClass="w-[min(84vw,320px)]" ariaLabel="Mobile navigation">
 					<div class="flex h-full flex-col gap-5 p-5">
 						<div class="flex items-center justify-between border-b border-border pb-3">
-							<a href="/" class="brand text-[1.35rem]" onclick={() => (open = false)}>
-								<BrandMark size={30} variant="n" tone="accent" />{SITE.name}
+							<a href="/" class="brand text-[1.35rem]" onclick={() => (open = false)} aria-label={brand.name}>
+								{#if hasLogoImage}
+									<img
+										src={brand.logoUrl}
+										alt={logoAltText}
+										class={[
+											"h-7 w-auto max-w-[130px] object-contain",
+											brand.logoDarkUrl && "brand-logo-light",
+										]}
+									/>
+									{#if brand.logoDarkUrl}
+										<img
+											src={brand.logoDarkUrl}
+											alt={logoAltText}
+											class="brand-logo-dark h-7 w-auto max-w-[130px] object-contain"
+										/>
+									{/if}
+								{:else if showMonogram}
+									<BrandMark size={30} variant={brand.logoVariant} tone={brand.logoTone} />
+								{/if}
+								{#if showBrandText}
+									<span>{brand.name}</span>
+								{/if}
 							</a>
 							<button type="button" class="icon" aria-label="Close navigation" onclick={() => (open = false)}>
 								<X size={20} />
@@ -148,6 +288,19 @@
 								</a>
 							{/each}
 						</nav>
+						{#if header.ctaLabel && header.ctaHref}
+							<div class="mt-auto border-t border-border pt-4">
+								<a
+									href={header.ctaHref}
+									class="btn btn-primary w-full"
+									target={isExternalHref(header.ctaHref) ? "_blank" : undefined}
+									rel={isExternalHref(header.ctaHref) ? "noopener noreferrer" : undefined}
+									onclick={() => (open = false)}
+								>
+									{header.ctaLabel}
+								</a>
+							</div>
+						{/if}
 					</div>
 				</Sheet>
 			</div>
@@ -160,14 +313,40 @@
 
 	<footer class="site-footer">
 		<div class="container footer-inner">
-			<span>© {new Date().getFullYear()} {SITE.name} · {SITE.tagline}</span>
+			<span>{footerCopyright}{footerTagline ? ` · ${footerTagline}` : ""}</span>
 			<div class="social-links">
-				<a href={data.youtubeUrl || SOCIAL.youtube} target="_blank" rel="noopener noreferrer">YouTube</a>
-				<a href={SOCIAL.linkedin} target="_blank" rel="noopener noreferrer">LinkedIn</a>
-				<a href={SOCIAL.github} target="_blank" rel="noopener noreferrer">GitHub</a>
-				<a href="/about#contact">Contact</a>
+				{#each socialItems as item (item.label)}
+					<a
+						href={item.href}
+						target={item.external ? "_blank" : undefined}
+						rel={item.external ? "noopener noreferrer" : undefined}
+					>
+						{item.label}
+					</a>
+				{/each}
+				{#each footerLinks as item (`${item.label}:${item.href}`)}
+					<a
+						href={item.href}
+						target={isExternalHref(item.href) ? "_blank" : undefined}
+						rel={isExternalHref(item.href) ? "noopener noreferrer" : undefined}
+					>
+						{item.label}
+					</a>
+				{/each}
 			</div>
 		</div>
 	</footer>
 	<AgentBridge />
 </Tooltip.Provider>
+
+<style>
+	.brand-logo-dark {
+		display: none;
+	}
+	:global([data-theme="dark"]) .brand-logo-light {
+		display: none;
+	}
+	:global([data-theme="dark"]) .brand-logo-dark {
+		display: block;
+	}
+</style>

@@ -11,12 +11,60 @@
 	import { formatDuration } from "#lib/shared/youtube";
 	import { SOCIAL, SITE, START_HERE, VIDEO_ERAS, YOUTUBE_CHANNEL_HANDLE } from "#lib/shared/site";
 
+	type VideoEra = { from: string; title: string; note: string };
+
+	type VideosSiteContent = {
+		brand?: { name?: string };
+		seo?: { siteUrl?: string };
+		social?: { youtube?: string };
+		youtube?: { channelHandle?: string };
+		home?: {
+			startHereTitle?: string;
+			startHereHref?: string;
+			startHereNote?: string;
+		};
+		videos?: {
+			eyebrow?: string;
+			headline?: string;
+			subtitle?: string;
+			diaryStart?: string;
+			eras?: VideoEra[];
+		};
+	};
+
 	const PAGE_STEP = 24;
 	let { data } = $props();
 	let tab = $state<"videos" | "shorts" | "playlists">("videos");
 	let sort = $state<"timeline" | "popular">("timeline");
 	let search = $state("");
 	let visibleCount = $state(PAGE_STEP);
+
+	const siteContent = $derived((data as { siteContent?: VideosSiteContent }).siteContent);
+	const brandName = $derived(siteContent?.brand?.name?.trim() || SITE.name);
+	const siteUrl = $derived((siteContent?.seo?.siteUrl?.trim() || SITE.url).replace(/\/+$/, ""));
+
+	const ytHandle = $derived(
+		siteContent?.youtube?.channelHandle?.trim() || data.youtubeHandle || YOUTUBE_CHANNEL_HANDLE,
+	);
+	const ytUrl = $derived(siteContent?.social?.youtube?.trim() || data.youtubeUrl || SOCIAL.youtube);
+
+	const videosEyebrow = $derived(siteContent?.videos?.eyebrow?.trim() || `YouTube · ${ytHandle}`);
+	const videosHeadline = $derived(siteContent?.videos?.headline?.trim() || "");
+	const videosSubtitle = $derived(
+		siteContent?.videos?.subtitle?.trim() ||
+			"Real builds, hardware teardowns, AI benchmarks, and career notes.",
+	);
+	const videoEras = $derived<readonly VideoEra[]>(
+		siteContent?.videos?.eras?.length ? siteContent.videos.eras : VIDEO_ERAS,
+	);
+
+	const startHereTitle = $derived(siteContent?.home?.startHereTitle?.trim() || START_HERE.title);
+	const startHereHref = $derived(siteContent?.home?.startHereHref?.trim() || START_HERE.href);
+	const startHereNote = $derived(siteContent?.home?.startHereNote?.trim() || START_HERE.note);
+
+	function isExternalHref(href: string): boolean {
+		return /^https?:\/\//i.test(href);
+	}
 
 	function filterAndSortVideos<T extends { title: string; description: string; viewCount: number; publishedAt: string }>(videos: T[]) {
 		const q = search.trim().toLowerCase();
@@ -48,27 +96,31 @@
 
 <Seo
 	title="Videos"
-	description="Videos, Shorts, and playlists on YouTube."
+	description={videosSubtitle}
 	schema={{
 		"@context": "https://schema.org",
 		"@type": "CollectionPage",
-		name: `Videos · ${SITE.name}`,
-		description: "Videos, Shorts, and playlists on YouTube.",
-		url: `${SITE.url}/videos`,
-		sameAs: data.youtubeUrl || SOCIAL.youtube,
+		name: `Videos · ${brandName}`,
+		description: videosSubtitle,
+		url: `${siteUrl}/videos`,
+		sameAs: ytUrl,
 	}}
 />
 
 {#await data.catalog}
 	<section class="page-hero">
 		<div>
-			<p class="eyebrow">YouTube · {data.youtubeHandle || YOUTUBE_CHANNEL_HANDLE}</p>
-			<h1>Lab <em>videos.</em></h1>
+			<p class="eyebrow">{videosEyebrow}</p>
+			{#if videosHeadline}
+				<h1>{videosHeadline}</h1>
+			{:else}
+				<h1>Lab <em>videos.</em></h1>
+			{/if}
 			<p class="lead">
-				Real builds, hardware teardowns, AI benchmarks, and career notes from
-				<a href={data.youtubeUrl || SOCIAL.youtube} target="_blank" rel="noopener noreferrer" class="text-link">
-					{data.youtubeHandle || YOUTUBE_CHANNEL_HANDLE}
-				</a>.
+				{videosSubtitle}
+				<a href={ytUrl} target="_blank" rel="noopener noreferrer" class="text-link">
+					{ytHandle}
+				</a>
 			</p>
 		</div>
 	</section>
@@ -78,11 +130,16 @@
 			<span class="start-play-icon" aria-hidden="true"><Play size={18} fill="currentColor" /></span>
 			<div>
 				<p class="eyebrow" style="margin-bottom: 0.25rem;">New here? Start with this</p>
-				<strong style="font-size: 1.05rem;">{START_HERE.title}</strong>
-				<p style="margin: 0.25rem 0 0; color: var(--text-muted); font-size: 0.9rem;">{START_HERE.note}</p>
+				<strong style="font-size: 1.05rem;">{startHereTitle}</strong>
+				<p style="margin: 0.25rem 0 0; color: var(--text-muted); font-size: 0.9rem;">{startHereNote}</p>
 			</div>
 		</div>
-		<a href={START_HERE.href} target="_blank" rel="noopener noreferrer" class="btn btn-primary">
+		<a
+			href={startHereHref}
+			target={isExternalHref(startHereHref) ? "_blank" : undefined}
+			rel={isExternalHref(startHereHref) ? "noopener noreferrer" : undefined}
+			class="btn btn-primary"
+		>
 			Watch Video <ArrowUpRight size={16} />
 		</a>
 	</div>
@@ -99,13 +156,17 @@
 {:then catalog}
 	<section class="page-hero">
 		<div>
-			<p class="eyebrow">YouTube · {data.youtubeHandle || YOUTUBE_CHANNEL_HANDLE}</p>
-			<h1>Lab <em>videos.</em></h1>
+			<p class="eyebrow">{videosEyebrow}</p>
+			{#if videosHeadline}
+				<h1>{videosHeadline}</h1>
+			{:else}
+				<h1>Lab <em>videos.</em></h1>
+			{/if}
 			<p class="lead">
-				Real builds, hardware teardowns, AI benchmarks, and career notes from
-				<a href={data.youtubeUrl || SOCIAL.youtube} target="_blank" rel="noopener noreferrer" class="text-link">
-					{data.youtubeHandle || YOUTUBE_CHANNEL_HANDLE}
-				</a>.
+				{videosSubtitle}
+				<a href={ytUrl} target="_blank" rel="noopener noreferrer" class="text-link">
+					{ytHandle}
+				</a>
 			</p>
 		</div>
 		{#if catalog.stats}
@@ -133,11 +194,16 @@
 			<span class="start-play-icon" aria-hidden="true"><Play size={18} fill="currentColor" /></span>
 			<div>
 				<p class="eyebrow" style="margin-bottom: 0.25rem;">New here? Start with this</p>
-				<strong style="font-size: 1.05rem;">{START_HERE.title}</strong>
-				<p style="margin: 0.25rem 0 0; color: var(--text-muted); font-size: 0.9rem;">{START_HERE.note}</p>
+				<strong style="font-size: 1.05rem;">{startHereTitle}</strong>
+				<p style="margin: 0.25rem 0 0; color: var(--text-muted); font-size: 0.9rem;">{startHereNote}</p>
 			</div>
 		</div>
-		<a href={START_HERE.href} target="_blank" rel="noopener noreferrer" class="btn btn-primary">
+		<a
+			href={startHereHref}
+			target={isExternalHref(startHereHref) ? "_blank" : undefined}
+			rel={isExternalHref(startHereHref) ? "noopener noreferrer" : undefined}
+			class="btn btn-primary"
+		>
 			Watch Video <ArrowUpRight size={16} />
 		</a>
 	</div>
@@ -146,8 +212,8 @@
 		<div class="lab-panel" style="text-align: center; padding: 2.5rem 1.5rem;">
 			<p style="margin: 0;">
 				The video library is temporarily unavailable. Visit
-				<a href={data.youtubeUrl || SOCIAL.youtube} target="_blank" rel="noopener noreferrer" class="text-link">
-					{data.youtubeUrl || SOCIAL.youtube}
+				<a href={ytUrl} target="_blank" rel="noopener noreferrer" class="text-link">
+					{ytUrl}
 				</a> directly.
 			</p>
 		</div>
@@ -233,9 +299,9 @@
 				{const matchedVideos = $derived(filterAndSortVideos(catalog.videos))}
 				{const shownVideos = $derived(matchedVideos.slice(0, visibleCount))}
 				<div in:fly={{ y: 6, duration: 220, easing: cubicOut }}>
-					{#if sort === "timeline" && !search.trim()}
+					{#if sort === "timeline" && !search.trim() && videoEras.length > 0}
 						<div class="pill-row" style="margin: 0 0 1.25rem;">
-							{#each VIDEO_ERAS as era (era.from)}
+							{#each videoEras as era (era.from + era.title)}
 								<span class="badge" title={era.note}>{era.title} · {era.from.slice(0, 4)}+</span>
 							{/each}
 						</div>

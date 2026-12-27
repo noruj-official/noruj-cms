@@ -4,18 +4,31 @@
 	import { getEntryPath } from "#lib/shared/seo";
 	import { SITE } from "#lib/shared/site";
 
+	type SectionSiteContent = {
+		brand?: { name?: string };
+		seo?: { siteUrl?: string };
+		lab?: { emptyText?: string };
+	};
+
 	let { data } = $props();
 
+	const siteContent = $derived((data as { siteContent?: SectionSiteContent }).siteContent);
+	const brandName = $derived(siteContent?.brand?.name?.trim() || SITE.name);
+	const siteUrl = $derived((siteContent?.seo?.siteUrl?.trim() || SITE.url).replace(/\/+$/, ""));
+	const emptyText = $derived(
+		siteContent?.lab?.emptyText?.trim() || "No pages published in this section yet.",
+	);
+
 	const description = $derived(
-		data.route.description || `${data.route.label} on ${SITE.name}.`,
+		data.route.description || `${data.route.label} on ${brandName}.`,
 	);
 
 	const schema = $derived({
 		"@context": "https://schema.org",
 		"@type": "CollectionPage",
-		name: `${data.route.label} · ${SITE.name}`,
+		name: `${data.route.label} · ${brandName}`,
 		description,
-		url: `${SITE.url}/${data.route.slug}`,
+		url: `${siteUrl}/${data.route.slug}`,
 		...(data.entries.length > 0
 			? {
 					mainEntity: {
@@ -23,7 +36,7 @@
 						itemListElement: data.entries.slice(0, 20).map((entry, idx) => ({
 							"@type": "ListItem",
 							position: idx + 1,
-							url: `${SITE.url}${getEntryPath(entry)}`,
+							url: `${siteUrl}${getEntryPath(entry)}`,
 							name: entry.title,
 						})),
 					},
@@ -38,7 +51,7 @@
 	<section class="mx-auto max-w-3xl py-12 text-center">
 		<h1 class="font-serif text-4xl tracking-tight">{data.route.label}</h1>
 		<p class="mt-3 text-muted">{data.route.description}</p>
-		<p class="mt-6 text-sm text-muted">No pages published in this section yet.</p>
+		<p class="mt-6 text-sm text-muted">{emptyText}</p>
 	</section>
 {:else}
 	<LabFeed

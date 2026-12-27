@@ -2,9 +2,12 @@ import { dev } from "$app/env";
 import * as privateEnv from "$app/env/private";
 import type { LabEntrySummary, LabEntryView, SitemapEntry } from "#lib/server/lab";
 import {
+	cloneDefaultSiteContent,
 	DEFAULT_TAXONOMY_LABELS,
 	NAV_LINKS,
+	sanitizeSiteContent,
 	type CategoryItem,
+	type SiteContent,
 	type TaxonomyLabels,
 } from "#lib/shared/site";
 
@@ -86,6 +89,28 @@ function sanitizeTaxonomyLabels(raw?: Partial<TaxonomyLabels> | null): TaxonomyL
 	};
 }
 
+function resolveBrandAssetUrl(url: string, baseUrl: string): string {
+	const trimmed = url.trim();
+	if (!trimmed) return "";
+	if (trimmed.startsWith("/api/public/brand-assets/")) {
+		return `${baseUrl}${trimmed}`;
+	}
+	return trimmed;
+}
+
+function resolveSiteContentAssets(content: SiteContent, baseUrl: string): SiteContent {
+	return {
+		...content,
+		brand: {
+			...content.brand,
+			logoUrl: resolveBrandAssetUrl(content.brand.logoUrl, baseUrl),
+			logoDarkUrl: resolveBrandAssetUrl(content.brand.logoDarkUrl, baseUrl),
+			faviconUrl: resolveBrandAssetUrl(content.brand.faviconUrl, baseUrl),
+			ogImageUrl: resolveBrandAssetUrl(content.brand.ogImageUrl, baseUrl),
+		},
+	};
+}
+
 export async function fetchFlowSite(): Promise<{
 	routes: SiteRouteItem[];
 	navLinks: NavLinkItem[];
@@ -93,9 +118,11 @@ export async function fetchFlowSite(): Promise<{
 	categoryLabels: TaxonomyLabels;
 	theme: SiteThemeConfig;
 	youtube: { channelHandle: string };
+	content: SiteContent;
 }> {
+	const baseUrl = getFlowBaseUrl();
 	try {
-		const res = await fetch(`${getFlowBaseUrl()}/api/public/site`, {
+		const res = await fetch(`${baseUrl}/api/public/site`, {
 			signal: AbortSignal.timeout(4000),
 		});
 		if (!res.ok) throw new Error(`Flow Site API ${res.status}`);
@@ -106,6 +133,7 @@ export async function fetchFlowSite(): Promise<{
 			categoryLabels?: Partial<TaxonomyLabels>;
 			theme?: { accent?: string; defaultMode?: string; template?: string };
 			youtube?: { channelHandle?: string };
+			content?: unknown;
 		};
 		const routes = data.routes ?? [];
 		const visible = data.navRoutes ?? routes.filter((r) => r.visibleInNav);
@@ -124,6 +152,7 @@ export async function fetchFlowSite(): Promise<{
 		const template: SiteTemplateId = isSiteTemplate(data.theme?.template)
 			? data.theme.template
 			: DEFAULT_SITE_TEMPLATE;
+		const content = resolveSiteContentAssets(sanitizeSiteContent(data.content), baseUrl);
 		return {
 			routes,
 			navLinks: navLinks.length > 1 ? navLinks : [...NAV_LINKS],
@@ -131,6 +160,7 @@ export async function fetchFlowSite(): Promise<{
 			categoryLabels: sanitizeTaxonomyLabels(data.categoryLabels),
 			theme: { accent, defaultMode, template },
 			youtube: { channelHandle: data.youtube?.channelHandle?.trim() || "" },
+			content,
 		};
 	} catch {
 		return {
@@ -140,6 +170,7 @@ export async function fetchFlowSite(): Promise<{
 			categoryLabels: { ...DEFAULT_TAXONOMY_LABELS },
 			theme: { ...DEFAULT_SITE_THEME },
 			youtube: { channelHandle: "" },
+			content: cloneDefaultSiteContent(),
 		};
 	}
 }

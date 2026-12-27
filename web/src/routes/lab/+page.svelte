@@ -4,34 +4,89 @@
 	import { getEntryPath } from "#lib/shared/seo";
 	import { SITE } from "#lib/shared/site";
 
+	type LabSiteContent = {
+		brand?: { name?: string };
+		seo?: { siteUrl?: string };
+		lab?: {
+			eyebrow?: string;
+			headline?: string;
+			subtitle?: string;
+			emptyText?: string;
+		};
+	};
+
 	let { data } = $props();
+
+	const siteContent = $derived((data as { siteContent?: LabSiteContent }).siteContent);
+	const brandName = $derived(siteContent?.brand?.name?.trim() || SITE.name);
+	const siteUrl = $derived((siteContent?.seo?.siteUrl?.trim() || SITE.url).replace(/\/+$/, ""));
+	const labEyebrow = $derived(siteContent?.lab?.eyebrow?.trim() || "Independent Lab");
+	const labHeadline = $derived(siteContent?.lab?.headline?.trim() || "");
+	const labSubtitle = $derived(
+		siteContent?.lab?.subtitle?.trim() ||
+			"Experiments, hardware teardowns, AI tests, and what I learn along the way.",
+	);
+	const labEmptyText = $derived(siteContent?.lab?.emptyText?.trim() || "");
 
 	const schema = $derived({
 		"@context": "https://schema.org",
 		"@type": "CollectionPage",
-		name: `Lab · ${SITE.name}`,
-		description: "Builds, experiments and field notes from Noor’s workbench.",
-		url: `${SITE.url}/lab`,
+		name: `${labEyebrow} · ${brandName}`,
+		description: labSubtitle,
+		url: `${siteUrl}/lab`,
 		mainEntity: {
 			"@type": "ItemList",
 			itemListElement: data.entries.slice(0, 20).map((entry, idx) => ({
 				"@type": "ListItem",
 				position: idx + 1,
-				url: `${SITE.url}${getEntryPath(entry)}`,
+				url: `${siteUrl}${getEntryPath(entry)}`,
 				name: entry.title,
 			})),
 		},
 	});
 </script>
 
-<Seo
-	title="Lab"
-	description="Builds, experiments and field notes from Noor’s workbench."
-	{schema}
-/>
-<LabFeed
-	entries={data.entries}
-	categories={data.categories}
-	category={data.category}
-	categoryLabels={data.categoryLabels}
-/>
+<Seo title="Lab" description={labSubtitle} {schema} />
+
+{#if data.entries.length === 0 && labEmptyText}
+	<section class="page-hero">
+		<div>
+			<p class="eyebrow">{labEyebrow}</p>
+			{#if labHeadline}
+				<h1>{labHeadline}</h1>
+			{:else}
+				<h1>Builds & <em>field notes.</em></h1>
+			{/if}
+			<p class="lead">{labSubtitle}</p>
+		</div>
+		<div class="page-stats" aria-label="Lab stats">
+			<div class="page-stat">
+				<strong class="tabular">0</strong>
+				<span>Posts</span>
+			</div>
+			<div class="page-stat">
+				<strong class="tabular">{data.categories.length}</strong>
+				<span>
+					{data.categories.length === 1
+						? data.categoryLabels.singular
+						: data.categoryLabels.plural}
+				</span>
+			</div>
+		</div>
+	</section>
+	<div class="lab-panel" role="status" style="text-align: center; padding: 2.5rem 1.5rem;">
+		<p style="margin: 0 0 1rem; color: var(--text-muted);">{labEmptyText}</p>
+		<a class="btn" href="/videos">Watch videos</a>
+	</div>
+{:else}
+	<LabFeed
+		entries={data.entries}
+		categories={data.categories}
+		category={data.category}
+		categoryLabels={data.categoryLabels}
+		eyebrow={labEyebrow}
+		heading={labHeadline || "Builds &"}
+		headingAccent={labHeadline ? "" : "field notes."}
+		lead={labSubtitle}
+	/>
+{/if}

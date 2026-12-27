@@ -5,6 +5,9 @@
 		size?: number;
 		variant?: 'f' | 'n';
 		tone?: 'dark' | 'accent';
+		logoUrl?: string;
+		logoDarkUrl?: string;
+		alt?: string;
 		class?: string;
 	} = $props();
 </script>
