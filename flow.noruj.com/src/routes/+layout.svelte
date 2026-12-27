@@ -5,27 +5,28 @@
 	import '@fontsource/jetbrains-mono/400.css';
 	import '@fontsource/jetbrains-mono/500.css';
 	import './layout.css';
-	import { Menu, PanelLeftOpen, Search } from '@lucide/svelte';
+	import { Menu, Search } from '@lucide/svelte';
 	import { Tooltip } from 'bits-ui';
 	import BrandMark from '#lib/components/BrandMark.svelte';
 	import SearchDialog from '#lib/components/SearchDialog.svelte';
 	import Sidebar from '#lib/components/Sidebar.svelte';
+	import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
 	import Sheet from '#lib/components/ui/Sheet.svelte';
-	import TooltipTip from '#lib/components/ui/Tooltip.svelte';
 	import AgentBridge from '#lib/components/ui/AgentBridge.svelte';
 	import { setLayout, ShellLayout } from '#lib/components/shell/layout.svelte.js';
+	import { SIDEBAR_RAIL } from '#lib/components/shell/layout-state.js';
 	import ShortcutsDialog from '#lib/components/shell/ShortcutsDialog.svelte';
 	import SidebarResizer from '#lib/components/shell/SidebarResizer.svelte';
 	import SiteTabs, { siteTabIndex } from '#lib/components/shell/SiteTabs.svelte';
-	import { isMacPlatform, isTypingTarget, keyLabel, matchShortcut } from '#lib/components/shell/shortcuts.js';
+	import { isTypingTarget, matchShortcut } from '#lib/components/shell/shortcuts.js';
 	import { focusRing } from '#lib/components/shell/styles.js';
 	import { isThemeAccent } from '#lib/theme.js';
 	import { workspace } from '#lib/workspace.svelte.js';
-	import { afterNavigate, beforeNavigate } from '$app/navigation';
+	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { onMount, untrack } from 'svelte';
 	import { cubicOut } from 'svelte/easing';
-	import { fly } from 'svelte/transition';
+	import { fade, scale } from 'svelte/transition';
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();
@@ -34,11 +35,9 @@
 	const layout = new ShellLayout(untrack(() => data.shell));
 	setLayout(layout);
 
-	let mod = $state('Ctrl');
 	onMount(() => {
 		// Lets tests (and anyone scripting the UI) know when click handlers are attached.
 		document.documentElement.dataset.hydrated = '1';
-		mod = keyLabel('Mod', isMacPlatform());
 		try {
 			const mode = localStorage.getItem('flow.theme.mode');
 			if (mode === 'light' || mode === 'dark') {
@@ -122,36 +121,15 @@
 				break;
 		}
 	}
-	const ROUTE_ORDER = ['/', '/p', '/site', '/lab', '/categories', '/media', '/inbox', '/templates', '/trash', '/settings'];
-	function routeRank(pathname: string): number {
-		if (pathname === '/') return 0;
-		const idx = ROUTE_ORDER.findIndex((prefix) => prefix !== '/' && (pathname === prefix || pathname.startsWith(`${prefix}/`)));
-		return idx >= 0 ? idx : 1;
-	}
-
-	let slideDir = $state<1 | -1>(1);
 	let reducedMotion = $state(false);
 	const inSiteTabs = $derived(siteTabIndex(page.url.pathname) >= 0);
 
 	onMount(() => {
-		reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-	});
-
-	beforeNavigate(({ from, to }) => {
-		if (!from || !to || from.url.pathname === to.url.pathname) return;
-		const fromSite = siteTabIndex(from.url.pathname);
-		const toSite = siteTabIndex(to.url.pathname);
-		if (fromSite >= 0 && toSite >= 0 && fromSite !== toSite) {
-			slideDir = toSite > fromSite ? 1 : -1;
-			return;
-		}
-		const fromRank = routeRank(from.url.pathname);
-		const toRank = routeRank(to.url.pathname);
-		if (fromRank !== toRank) {
-			slideDir = toRank > fromRank ? 1 : -1;
-		} else {
-			slideDir = 1;
-		}
+		const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+		reducedMotion = mq.matches;
+		const onChange = (e: MediaQueryListEvent) => (reducedMotion = e.matches);
+		mq.addEventListener('change', onChange);
+		return () => mq.removeEventListener('change', onChange);
 	});
 	afterNavigate(() => (menuOpen = false));
 
@@ -197,54 +175,35 @@
 
 {#if data.user}
 	<Tooltip.Provider delayDuration={250}>
-		<div class={['flex h-screen bg-bg text-text', { 'cursor-col-resize select-none': layout.dragging }]}>
-			<!-- Single persistent desktop sidebar container: smoothly opens and collapses between 0px and target width -->
+		<div class={['flex h-screen bg-surface-alt/65 text-text md:gap-2 md:p-2 dark:bg-[#08080a]', { 'cursor-col-resize select-none': layout.dragging }]}>
+			<!-- Single persistent floating sticky desktop sidebar card: smoothly transitions between compact icon rail (64px) and expanded width -->
 			<div
 				class={[
-					'relative hidden shrink-0 overflow-hidden md:block',
-					!layout.dragging && 'transition-[width,opacity] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]',
-					layout.collapsed ? 'pointer-events-none opacity-0' : 'opacity-100'
+					'relative hidden shrink-0 overflow-hidden md:block md:rounded-2xl md:border md:border-border md:bg-surface md:shadow-[0_1px_3px_rgba(0,0,0,0.04)] dark:md:bg-[#121214] dark:md:shadow-[0_2px_10px_rgba(0,0,0,0.35)]',
+					!layout.dragging && 'transition-[width] duration-280 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none'
 				]}
-				style="width: {layout.collapsed ? 0 : layout.width}px; max-width: 50vw"
-				aria-hidden={layout.collapsed}
+				style="width: {layout.collapsed ? SIDEBAR_RAIL : layout.width}px; max-width: 50vw"
 				data-testid="sidebar-pane"
+				data-collapsed={layout.collapsed ? 'true' : 'false'}
 			>
-				<div class="h-full" style="width: {layout.width}px">
-					<Sidebar user={data.user} appName={data.appName} />
-				</div>
-				{#if !layout.collapsed}
-					<SidebarResizer />
-				{/if}
-			</div>
-
-			<!-- Subtle floating expand button when the desktop sidebar is collapsed -->
-			<div
-				class={[
-					'fixed top-2.5 left-2.5 z-20 hidden transition-all duration-200 ease-out md:block',
-					layout.collapsed ? 'pointer-events-auto scale-100 opacity-100' : 'pointer-events-none scale-90 opacity-0'
-				]}
-				data-testid="sidebar-rail"
-				aria-hidden={!layout.collapsed}
-			>
-				<TooltipTip text="Expand sidebar ({mod}+\)" side="right">
+				<Sidebar user={data.user} appName={data.appName} collapsed={layout.collapsed} />
+				{#if layout.collapsed}
+					<!-- Right-edge expand hit area on collapsed rail -->
 					<button
 						type="button"
-						class="grid h-8 w-8 cursor-pointer place-items-center rounded-lg border border-border bg-surface/90 text-muted shadow-xs backdrop-blur transition-colors hover:border-accent/40 hover:bg-surface-alt hover:text-text active:scale-95 {focusRing}"
+						class="absolute inset-y-0 right-0 z-20 w-2.5 cursor-e-resize bg-transparent transition-colors hover:bg-accent/25 focus-visible:outline-none"
 						aria-label="Expand sidebar"
-						title="Expand sidebar ({mod}+\)"
-						aria-keyshortcuts="Control+\ Meta+\"
-						tabindex={layout.collapsed ? 0 : -1}
-						data-testid="sidebar-expand"
+						title="Click to expand sidebar"
 						onclick={() => layout.setCollapsed(false)}
-					>
-						<PanelLeftOpen size={15} aria-hidden="true" />
-					</button>
-				</TooltipTip>
+					></button>
+				{:else}
+					<SidebarResizer />
+				{/if}
 			</div>
 			<Sheet bind:open={menuOpen} side="left" widthClass="w-72 max-w-[85vw]" ariaLabel="Navigation">
 				<Sidebar user={data.user} appName={data.appName} variant="drawer" />
 			</Sheet>
-			<main class="min-w-0 flex-1 overflow-y-auto">
+			<main class="min-w-0 flex-1 overflow-y-auto bg-bg md:rounded-2xl md:border md:border-border md:shadow-[0_1px_3px_rgba(0,0,0,0.04)] dark:md:bg-[#111112] dark:md:shadow-[0_2px_10px_rgba(0,0,0,0.35)]">
 				<div class="sticky top-0 z-10 flex items-center gap-2 border-b border-border bg-bg/90 px-3 py-2 backdrop-blur md:hidden">
 					<button
 						type="button"
@@ -272,12 +231,12 @@
 						<SiteTabs />
 					</div>
 				{/if}
-				<div class="grid overflow-x-clip">
+				<div class="grid">
 					{#key page.url.pathname}
 						<div
 							class="[grid-area:1/1] min-w-0"
-							in:fly={{ x: reducedMotion ? 0 : slideDir * (inSiteTabs ? 68 : 42), duration: reducedMotion ? 0 : 320, easing: cubicOut }}
-							out:fly={{ x: reducedMotion ? 0 : -slideDir * (inSiteTabs ? 68 : 42), duration: reducedMotion ? 0 : 200, easing: cubicOut }}
+							in:scale={{ start: reducedMotion ? 1 : 0.988, opacity: 0, delay: reducedMotion ? 0 : 40, duration: reducedMotion ? 0 : 280, easing: cubicOut }}
+							out:fade={{ duration: reducedMotion ? 0 : 140, easing: cubicOut }}
 						>
 							{@render children()}
 						</div>
@@ -288,6 +247,31 @@
 		<SearchDialog />
 		<ShortcutsDialog />
 		<AgentBridge />
+		<ConfirmDialog
+			open={Boolean(workspace.pendingCreate)}
+			title={workspace.pendingCreate?.kind === 'project' ? 'Create another untitled project?' : 'Create another untitled page?'}
+			message={workspace.pendingCreate?.kind === 'project'
+				? 'You already have an untitled project. Do you want to create a new one anyway?'
+				: 'You already have an untitled page. Do you want to create a new one anyway?'}
+			confirmLabel="Create anyway"
+			cancelLabel="Cancel"
+			busy={workspace.creating}
+			testid="confirm-create-untitled"
+			onconfirm={() => void workspace.confirmCreate()}
+			oncancel={() => workspace.cancelCreate()}
+		/>
+		<ConfirmDialog
+			open={Boolean(workspace.pendingTrash)}
+			title="Move “{workspace.pendingTrash?.title ?? 'Untitled'}” to Trash?"
+			message="This {workspace.pendingTrash?.kind === 'project' ? 'project' : 'page'} will be moved to Trash. You can restore it anytime from Trash."
+			confirmLabel="Move to Trash"
+			cancelLabel="Cancel"
+			danger={true}
+			busy={workspace.trashing}
+			testid="confirm-trash-page"
+			onconfirm={() => void workspace.confirmTrash()}
+			oncancel={() => workspace.cancelTrash()}
+		/>
 	</Tooltip.Provider>
 {:else}
 	{@render children()}

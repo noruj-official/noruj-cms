@@ -3,12 +3,13 @@
 	import X from "@lucide/svelte/icons/x";
 	import Sun from "@lucide/svelte/icons/sun";
 	import Moon from "@lucide/svelte/icons/moon";
-	import { Dialog, Tooltip } from "bits-ui";
+	import { Tooltip } from "bits-ui";
+	import BrandMark from "#ui/components/BrandMark.svelte";
+	import Sheet from "#ui/components/Sheet.svelte";
+	import { themeColorForMode } from "#ui/theme.js";
 	import AgentBridge from "#lib/components/AgentBridge.svelte";
 	import UiTooltip from "#lib/components/UiTooltip.svelte";
 	import { afterNavigate, onNavigate } from "$app/navigation";
-	import { cubicOut } from "svelte/easing";
-	import { fade, fly } from "svelte/transition";
 	import "@fontsource/instrument-serif/400.css";
 	import "@fontsource/instrument-serif/400-italic.css";
 	import "@fontsource-variable/inter";
@@ -26,17 +27,23 @@
 	$effect(() => {
 		const root = document.documentElement;
 		root.dataset.accent = siteTheme.accent;
+		root.dataset.template = siteTheme.template;
 		try {
+			localStorage.setItem("noruj-template", siteTheme.template);
 			const saved = localStorage.getItem("noruj-theme");
 			if (!saved) {
 				if (siteTheme.defaultMode === "dark") {
 					root.dataset.theme = "dark";
+					root.dataset.themeMode = "dark";
 				} else if (siteTheme.defaultMode === "light") {
 					root.dataset.theme = "light";
+					root.dataset.themeMode = "light";
 				} else if (window.matchMedia("(prefers-color-scheme: dark)").matches) {
 					root.dataset.theme = "dark";
+					root.dataset.themeMode = "dark";
 				} else {
 					delete root.dataset.theme;
+					delete root.dataset.themeMode;
 				}
 			}
 		} catch {}
@@ -60,10 +67,12 @@
 
 	function toggleTheme() {
 		const root = document.documentElement;
-		const next = root.dataset.theme === "dark" ? "light" : "dark";
+		const isDark = root.dataset.themeMode === "dark" || root.dataset.theme === "dark";
+		const next = isDark ? "light" : "dark";
 		root.dataset.theme = next;
+		root.dataset.themeMode = next;
 		const meta = document.querySelector('meta[name="theme-color"]');
-		if (meta) meta.setAttribute("content", next === "dark" ? "#111112" : "#faf9f5");
+		if (meta) meta.setAttribute("content", themeColorForMode(next));
 		try {
 			localStorage.setItem("noruj-theme", next);
 		} catch {}
@@ -82,10 +91,7 @@
 	<header class="site-header">
 		<div class="container header-inner">
 			<a href="/" class="brand">
-				<svg viewBox="0 0 48 48" width="38" height="38" aria-hidden="true" class="shrink-0">
-					<rect width="48" height="48" rx="12" fill="var(--accent-bright)" />
-					<path fill="#181916" d="M7 36 13 12h7l9 13 3-13h9l-6 24h-7L19 23l-3 13z" />
-				</svg>Noruj
+				<BrandMark size={38} variant="n" tone="accent" />{SITE.name}
 			</a>
 
 			<nav id="navigation" class="nav-links" aria-label="Main navigation">
@@ -112,63 +118,38 @@
 					</button>
 				</UiTooltip>
 
-				<Dialog.Root bind:open>
-					<Dialog.Trigger
-						type="button"
-						class="icon menu-toggle"
-						aria-label="Toggle navigation"
-					>
-						<Menu size={22} />
-					</Dialog.Trigger>
-					<Dialog.Portal>
-						<Dialog.Overlay forceMount>
-							{#snippet child({ props, open: isOpen })}
-								{#if isOpen}
-									<div
-										{...props}
-										transition:fade={{ duration: 180 }}
-										class="fixed inset-0 z-80 bg-[color-mix(in_srgb,var(--bg)_45%,#000_55%)] backdrop-blur-[6px]"
-									></div>
-								{/if}
-							{/snippet}
-						</Dialog.Overlay>
-						<Dialog.Content forceMount>
-							{#snippet child({ props, open: isOpen })}
-								{#if isOpen}
-									<div
-										{...props}
-										transition:fly={{ x: 320, duration: 240, easing: cubicOut }}
-										class="fixed inset-y-0 right-0 z-85 flex w-[min(84vw,320px)] flex-col gap-5 border-l border-border bg-[color-mix(in_srgb,var(--surface)_94%,transparent)] p-5 shadow-lg backdrop-blur-xl"
-									>
-										<div class="flex items-center justify-between border-b border-border pb-3">
-											<a href="/" class="brand text-[1.35rem]" onclick={() => (open = false)}>
-												<svg viewBox="0 0 48 48" width="30" height="30" aria-hidden="true" class="shrink-0">
-													<rect width="48" height="48" rx="12" fill="var(--accent-bright)" />
-													<path fill="#181916" d="M7 36 13 12h7l9 13 3-13h9l-6 24h-7L19 23l-3 13z" />
-												</svg>Noruj
-											</a>
-											<Dialog.Close class="icon" aria-label="Close navigation">
-												<X size={20} />
-											</Dialog.Close>
-										</div>
-										<nav class="flex flex-col gap-1.5" aria-label="Mobile navigation">
-											{#each navLinks as item (item.href)}
-												<a
-													href={item.href}
-													class="flex items-center justify-between rounded-xl px-3.5 py-2.5 font-medium text-muted transition-colors duration-150 hover:bg-surface-alt hover:text-text aria-[current=page]:bg-surface-alt aria-[current=page]:font-semibold aria-[current=page]:text-text"
-													aria-current={isActive(item.href) ? "page" : undefined}
-													onclick={() => (open = false)}
-												>
-													{item.label}
-												</a>
-											{/each}
-										</nav>
-									</div>
-								{/if}
-							{/snippet}
-						</Dialog.Content>
-					</Dialog.Portal>
-				</Dialog.Root>
+				<button
+					type="button"
+					class="icon menu-toggle"
+					aria-label="Toggle navigation"
+					onclick={() => (open = true)}
+				>
+					<Menu size={22} />
+				</button>
+				<Sheet bind:open side="right" widthClass="w-[min(84vw,320px)]" ariaLabel="Mobile navigation">
+					<div class="flex h-full flex-col gap-5 p-5">
+						<div class="flex items-center justify-between border-b border-border pb-3">
+							<a href="/" class="brand text-[1.35rem]" onclick={() => (open = false)}>
+								<BrandMark size={30} variant="n" tone="accent" />{SITE.name}
+							</a>
+							<button type="button" class="icon" aria-label="Close navigation" onclick={() => (open = false)}>
+								<X size={20} />
+							</button>
+						</div>
+						<nav class="flex flex-col gap-1.5" aria-label="Mobile navigation">
+							{#each navLinks as item (item.href)}
+								<a
+									href={item.href}
+									class="flex items-center justify-between rounded-xl px-3.5 py-2.5 font-medium text-muted transition-colors duration-150 hover:bg-surface-alt hover:text-text aria-[current=page]:bg-surface-alt aria-[current=page]:font-semibold aria-[current=page]:text-text"
+									aria-current={isActive(item.href) ? "page" : undefined}
+									onclick={() => (open = false)}
+								>
+									{item.label}
+								</a>
+							{/each}
+						</nav>
+					</div>
+				</Sheet>
 			</div>
 		</div>
 	</header>

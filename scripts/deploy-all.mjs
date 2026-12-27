@@ -7,8 +7,24 @@ const FLOW_DIR = resolve(ROOT, 'flow.noruj.com');
 const SITE_DIR = resolve(ROOT, 'noruj.com');
 const FLOW_ENV = resolve(FLOW_DIR, '.env.production');
 const SITE_ENV = resolve(SITE_DIR, '.env.production');
-const FLOW_D1_NAME = process.env.FLOW_D1_NAME || 'flow';
+const SITE_CONFIG_PATH = resolve(ROOT, 'site.config.json');
 const DRY_RUN = process.argv.includes('--dry-run');
+
+function loadSiteConfig() {
+	if (!existsSync(SITE_CONFIG_PATH)) return {};
+	try {
+		return JSON.parse(readFileSync(SITE_CONFIG_PATH, 'utf8'));
+	} catch {
+		return {};
+	}
+}
+
+const siteConfig = loadSiteConfig();
+const FLOW_D1_NAME = process.env.FLOW_D1_NAME || siteConfig.d1Name || 'flow';
+const CMS_DOMAIN = process.env.CMS_DOMAIN || siteConfig.cmsDomain || 'flow.noruj.com';
+const SITE_DOMAIN = process.env.SITE_DOMAIN || siteConfig.siteDomain || 'www.noruj.com';
+const FLOW_API_URL = process.env.FLOW_API_URL || `https://${CMS_DOMAIN}`;
+const SITE_URL = process.env.SITE_URL || `https://${SITE_DOMAIN}`;
 
 const FLOW_SECRET_KEYS = [
 	'BETTER_AUTH_SECRET',
@@ -125,8 +141,8 @@ function ensureFlowD1(flowVars) {
 }
 
 function deployFlow(d1Id, flowVars) {
-	console.log('3/5 Migrating D1 & deploying flow.noruj.com (cf)...');
-	const r2 = flowVars.FLOW_R2_BUCKET;
+	console.log(`3/5 Migrating D1 & deploying ${CMS_DOMAIN} (cf)...`);
+	const r2 = flowVars.FLOW_R2_BUCKET || siteConfig.r2Bucket;
 	const hasR2 = Boolean(r2 && !r2.startsWith('REPLACE_'));
 	if (!hasR2) {
 		console.warn('   ⚠️  FLOW_R2_BUCKET is not configured yet (placeholder). Deploying Flow WITHOUT R2 FILES binding.');
@@ -139,6 +155,9 @@ function deployFlow(d1Id, flowVars) {
 		const openRouterKey = flowVars.OPENROUTER_API_KEY;
 		const hasOpenRouterKey = Boolean(openRouterKey && !openRouterKey.startsWith('REPLACE_'));
 		const buildEnv = {
+			CMS_DOMAIN,
+			SITE_DOMAIN,
+			SITE_URL,
 			FLOW_D1_NAME,
 			FLOW_D1_ID: d1Id,
 			...(hasR2 ? { FLOW_R2_BUCKET: r2 } : {}),
@@ -155,20 +174,21 @@ function deployFlow(d1Id, flowVars) {
 }
 
 function deploySite() {
-	console.log('4/5 Building & deploying noruj.com (zero-DB, FLOW_API_URL=https://flow.noruj.com)...');
-	run(SITE_DIR, ['vite', 'build', '--mode', 'production']);
+	console.log(`4/5 Building & deploying ${SITE_DOMAIN} (zero-DB, FLOW_API_URL=${FLOW_API_URL})...`);
+	const buildEnv = { CMS_DOMAIN, SITE_DOMAIN, FLOW_API_URL };
+	run(SITE_DIR, ['vite', 'build', '--mode', 'production'], { env: buildEnv });
 	const tmpSecrets = resolve(SITE_DIR, '.env.deploy.tmp');
 	try {
 		const count = writeFilteredSecrets(SITE_ENV, SITE_SECRET_KEYS, tmpSecrets);
 		console.log(`   Passing ${count} active Site secrets (dropping legacy D1/OAuth/ImageKit keys).`);
-		run(SITE_DIR, ['cf', 'deploy', '--secrets-file', tmpSecrets]);
+		run(SITE_DIR, ['cf', 'deploy', '--secrets-file', tmpSecrets], { env: buildEnv });
 	} finally {
 		rmSync(tmpSecrets, { force: true });
 	}
 }
 
 try {
-	console.log(DRY_RUN ? '=== DRY RUN: Dual-App Deploy ===' : '=== Deploying flow.noruj.com + noruj.com ===');
+	console.log(DRY_RUN ? `=== DRY RUN: Dual-App Deploy (${CMS_DOMAIN} + ${SITE_DOMAIN}) ===` : `=== Deploying ${CMS_DOMAIN} + ${SITE_DOMAIN} ===`);
 	ensureAuth();
 	const flowVars = parseDotEnv(FLOW_ENV);
 	const d1Id = ensureFlowD1(flowVars);

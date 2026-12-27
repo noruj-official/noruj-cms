@@ -1,6 +1,11 @@
 import { env } from 'cloudflare:workers';
 import { z } from 'zod';
 import {
+	DEFAULT_SITE_TEMPLATE,
+	isSiteTemplate,
+	type SiteTemplateId
+} from '#ui/templates.js';
+import {
 	DEFAULT_SITE_THEME,
 	isThemeAccent,
 	isThemeMode,
@@ -12,13 +17,24 @@ import {
 export const siteThemeSchema = z
 	.object({
 		accent: z.enum(['terracotta', 'blue', 'emerald', 'violet', 'amber', 'rose']),
-		defaultMode: z.enum(['system', 'light', 'dark'])
+		defaultMode: z.enum(['system', 'light', 'dark']),
+		template: z
+			.enum([
+				'editorial-lab',
+				'studio-float',
+				'swiss-minimal',
+				'tech-terminal',
+				'magazine-serif',
+				'bold-creator'
+			])
+			.optional()
 	})
 	.strict();
 
 type SiteThemeRow = {
 	accent: string;
 	default_mode: string;
+	template?: string | null;
 	updated_at: number;
 };
 
@@ -26,13 +42,14 @@ function rowToTheme(row: SiteThemeRow | null): SiteTheme {
 	if (!row) return { ...DEFAULT_SITE_THEME };
 	const accent: ThemeAccent = isThemeAccent(row.accent) ? row.accent : 'terracotta';
 	const defaultMode: ThemeMode = isThemeMode(row.default_mode) ? row.default_mode : 'system';
-	return { accent, defaultMode, updatedAt: row.updated_at ?? null };
+	const template: SiteTemplateId = isSiteTemplate(row.template) ? row.template : DEFAULT_SITE_TEMPLATE;
+	return { accent, defaultMode, template, updatedAt: row.updated_at ?? null };
 }
 
 export async function getSiteTheme(userId: string): Promise<SiteTheme> {
 	try {
 		const row = await env.DB.prepare(
-			'SELECT accent, default_mode, updated_at FROM site_theme WHERE user_id = ?1'
+			'SELECT accent, default_mode, template, updated_at FROM site_theme WHERE user_id = ?1'
 		)
 			.bind(userId)
 			.first<SiteThemeRow>();
@@ -47,23 +64,25 @@ export async function saveSiteTheme(
 	input: z.infer<typeof siteThemeSchema>
 ): Promise<SiteTheme> {
 	const now = Date.now();
+	const template: SiteTemplateId = input.template ?? DEFAULT_SITE_TEMPLATE;
 	await env.DB.prepare(
-		`INSERT INTO site_theme (user_id, accent, default_mode, updated_at)
-		 VALUES (?1, ?2, ?3, ?4)
+		`INSERT INTO site_theme (user_id, accent, default_mode, template, updated_at)
+		 VALUES (?1, ?2, ?3, ?4, ?5)
 		 ON CONFLICT(user_id) DO UPDATE SET
 		   accent = excluded.accent,
 		   default_mode = excluded.default_mode,
+		   template = excluded.template,
 		   updated_at = excluded.updated_at`
 	)
-		.bind(userId, input.accent, input.defaultMode, now)
+		.bind(userId, input.accent, input.defaultMode, template, now)
 		.run();
-	return { accent: input.accent, defaultMode: input.defaultMode, updatedAt: now };
+	return { accent: input.accent, defaultMode: input.defaultMode, template, updatedAt: now };
 }
 
 export async function getPublicSiteTheme(db: D1Database): Promise<SiteTheme> {
 	try {
 		const row = await db
-			.prepare('SELECT accent, default_mode, updated_at FROM site_theme ORDER BY updated_at DESC LIMIT 1')
+			.prepare('SELECT accent, default_mode, template, updated_at FROM site_theme ORDER BY updated_at DESC LIMIT 1')
 			.first<SiteThemeRow>();
 		return rowToTheme(row);
 	} catch {

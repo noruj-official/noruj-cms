@@ -1,5 +1,6 @@
 // Pure helpers for the sidebar's size and collapsed state (no Svelte, so they are unit-tested and usable on the server).
 
+export const SIDEBAR_RAIL = 64;
 export const SIDEBAR_MIN = 220;
 export const SIDEBAR_MAX = 480;
 export const SIDEBAR_DEFAULT = 256;

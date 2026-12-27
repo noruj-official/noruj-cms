@@ -1,0 +1,108 @@
+import type { SiteTemplateId } from './templates.js';
+
+export type ThemeMode = 'system' | 'light' | 'dark';
+export type ThemeAccent = 'terracotta' | 'blue' | 'emerald' | 'violet' | 'amber' | 'rose';
+
+export interface SiteTheme {
+	accent: ThemeAccent;
+	defaultMode: ThemeMode;
+	template?: SiteTemplateId;
+	updatedAt: number | null;
+}
+
+export interface AccentOption {
+	id: ThemeAccent;
+	label: string;
+	light: string;
+	bright: string;
+	dark: string;
+	softLight: string;
+	softDark: string;
+}
+
+export const THEME_MODES: readonly ThemeMode[] = ['system', 'light', 'dark'] as const;
+
+export const ACCENT_OPTIONS: readonly AccentOption[] = [
+	{
+		id: 'terracotta',
+		label: 'Terracotta',
+		light: '#ac3b05',
+		bright: '#ea580c',
+		dark: '#ff9156',
+		softLight: '#ffeadc',
+		softDark: '#332018'
+	},
+	{
+		id: 'blue',
+		label: 'Ocean Blue',
+		light: '#1d4ed8',
+		bright: '#2563eb',
+		dark: '#60a5fa',
+		softLight: '#dbeafe',
+		softDark: '#172554'
+	},
+	{
+		id: 'emerald',
+		label: 'Emerald',
+		light: '#047857',
+		bright: '#059669',
+		dark: '#34d399',
+		softLight: '#d1fae5',
+		softDark: '#064e3b'
+	},
+	{
+		id: 'violet',
+		label: 'Violet',
+		light: '#6d28d9',
+		bright: '#7c3aed',
+		dark: '#a78bfa',
+		softLight: '#ede9fe',
+		softDark: '#2e1065'
+	},
+	{
+		id: 'amber',
+		label: 'Amber',
+		light: '#b45309',
+		bright: '#d97706',
+		dark: '#fbbf24',
+		softLight: '#fef3c7',
+		softDark: '#451a03'
+	},
+	{
+		id: 'rose',
+		label: 'Rose',
+		light: '#be123c',
+		bright: '#e11d48',
+		dark: '#fb7185',
+		softLight: '#ffe4e6',
+		softDark: '#4c0519'
+	}
+] as const;
+
+export const VALID_ACCENTS = new Set<string>(ACCENT_OPTIONS.map((a) => a.id));
+
+export const DEFAULT_SITE_THEME: SiteTheme = {
+	accent: 'terracotta',
+	defaultMode: 'system',
+	template: 'editorial-lab',
+	updatedAt: null
+};
+
+export const THEME_COLOR_LIGHT = '#faf9f5';
+export const THEME_COLOR_DARK = '#111112';
+
+export function isThemeAccent(value: unknown): value is ThemeAccent {
+	return typeof value === 'string' && VALID_ACCENTS.has(value);
+}
+
+export function isThemeMode(value: unknown): value is ThemeMode {
+	return value === 'system' || value === 'light' || value === 'dark';
+}
+
+export function getAccentOption(id: ThemeAccent): AccentOption {
+	return ACCENT_OPTIONS.find((a) => a.id === id) ?? ACCENT_OPTIONS[0];
+}
+
+export function themeColorForMode(mode: ThemeMode | 'light' | 'dark'): string {
+	return mode === 'dark' ? THEME_COLOR_DARK : THEME_COLOR_LIGHT;
+}

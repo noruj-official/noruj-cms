@@ -1,0 +1,178 @@
+/* Shared design tokens, warm editorial palette, accent themes, and studio utility surfaces.
+   Consumed by both flow.noruj.com (CMS / Workspace) and noruj.com (Public Site). */
+
+/* Make Tailwind's `dark:` utilities follow `data-theme-mode` (with legacy `data-theme` fallback)
+   and the OS preference when set to system mode. */
+@custom-variant dark {
+	&:where([data-theme-mode='dark'], [data-theme-mode='dark'] *, [data-theme='dark'], [data-theme='dark'] *) {
+		@slot;
+	}
+	@media (prefers-color-scheme: dark) {
+		&:where(:not([data-theme-mode='light'], [data-theme-mode='light'] *, [data-theme='light'], [data-theme='light'] *)) {
+			@slot;
+		}
+	}
+}
+
+@theme inline {
+	--color-bg: var(--bg);
+	--color-surface: var(--surface);
+	--color-surface-alt: var(--surface-alt);
+	--color-surface-elevated: var(--surface-elevated);
+	--color-text: var(--text);
+	--color-muted: var(--text-muted);
+	--color-border: var(--border);
+	--color-border-strong: var(--border-strong);
+	--color-accent: var(--accent);
+	--color-accent-bright: var(--accent-bright);
+	--color-accent-soft: var(--accent-soft);
+
+	--font-sans: 'Inter Variable', 'Inter', system-ui, -apple-system, sans-serif;
+	--font-serif: 'Instrument Serif', Georgia, serif;
+	--font-mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+:root {
+	color-scheme: light dark;
+	--bg: #faf9f5;
+	--surface: #ffffff;
+	--surface-alt: #f2f0ea;
+	--surface-elevated: #ffffff;
+	--text: #161615;
+	--text-muted: #5c5b56;
+	--border: #e2dfd7;
+	--border-strong: #cfc9bc;
+	--accent: #ac3b05;
+	--accent-bright: #ea580c;
+	--accent-soft: #ffeadc;
+	--dot-color: rgba(22, 22, 21, 0.065);
+	--ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme-mode='light']):not([data-theme='light']) {
+		--bg: #111112;
+		--surface: #171719;
+		--surface-alt: #202023;
+		--surface-elevated: #1b1b1e;
+		--text: #f3f2ee;
+		--text-muted: #9e9d97;
+		--border: rgba(255, 255, 255, 0.085);
+		--border-strong: rgba(255, 255, 255, 0.14);
+		--accent: #ff9156;
+		--accent-bright: #ff9156;
+		--accent-soft: #332018;
+		--dot-color: rgba(255, 255, 255, 0.055);
+	}
+}
+
+:root[data-theme-mode='dark'],
+:root[data-theme='dark'] {
+	--bg: #111112;
+	--surface: #171719;
+	--surface-alt: #202023;
+	--surface-elevated: #1b1b1e;
+	--text: #f3f2ee;
+	--text-muted: #9e9d97;
+	--border: rgba(255, 255, 255, 0.085);
+	--border-strong: rgba(255, 255, 255, 0.14);
+	--accent: #ff9156;
+	--accent-bright: #ff9156;
+	--accent-soft: #332018;
+	--dot-color: rgba(255, 255, 255, 0.055);
+}
+
+/* Shared accent color themes (controlled via data-accent="...") */
+:root[data-accent='terracotta'] { --accent: #ac3b05; --accent-bright: #ea580c; --accent-soft: #ffeadc; }
+:root[data-accent='blue'] { --accent: #1d4ed8; --accent-bright: #2563eb; --accent-soft: #dbeafe; }
+:root[data-accent='emerald'] { --accent: #047857; --accent-bright: #059669; --accent-soft: #d1fae5; }
+:root[data-accent='violet'] { --accent: #6d28d9; --accent-bright: #7c3aed; --accent-soft: #ede9fe; }
+:root[data-accent='amber'] { --accent: #b45309; --accent-bright: #d97706; --accent-soft: #fef3c7; }
+:root[data-accent='rose'] { --accent: #be123c; --accent-bright: #e11d48; --accent-soft: #ffe4e6; }
+
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme-mode='light']):not([data-theme='light'])[data-accent='terracotta'] { --accent: #ff9156; --accent-bright: #ff9156; --accent-soft: #332018; }
+	:root:not([data-theme-mode='light']):not([data-theme='light'])[data-accent='blue'] { --accent: #60a5fa; --accent-bright: #60a5fa; --accent-soft: #172554; }
+	:root:not([data-theme-mode='light']):not([data-theme='light'])[data-accent='emerald'] { --accent: #34d399; --accent-bright: #34d399; --accent-soft: #064e3b; }
+	:root:not([data-theme-mode='light']):not([data-theme='light'])[data-accent='violet'] { --accent: #a78bfa; --accent-bright: #a78bfa; --accent-soft: #2e1065; }
+	:root:not([data-theme-mode='light']):not([data-theme='light'])[data-accent='amber'] { --accent: #fbbf24; --accent-bright: #fbbf24; --accent-soft: #451a03; }
+	:root:not([data-theme-mode='light']):not([data-theme='light'])[data-accent='rose'] { --accent: #fb7185; --accent-bright: #fb7185; --accent-soft: #4c0519; }
+}
+
+:root[data-theme-mode='dark'][data-accent='terracotta'],
+:root[data-theme='dark'][data-accent='terracotta'] { --accent: #ff9156; --accent-bright: #ff9156; --accent-soft: #332018; }
+:root[data-theme-mode='dark'][data-accent='blue'],
+:root[data-theme='dark'][data-accent='blue'] { --accent: #60a5fa; --accent-bright: #60a5fa; --accent-soft: #172554; }
+:root[data-theme-mode='dark'][data-accent='emerald'],
+:root[data-theme='dark'][data-accent='emerald'] { --accent: #34d399; --accent-bright: #34d399; --accent-soft: #064e3b; }
+:root[data-theme-mode='dark'][data-accent='violet'],
+:root[data-theme='dark'][data-accent='violet'] { --accent: #a78bfa; --accent-bright: #a78bfa; --accent-soft: #2e1065; }
+:root[data-theme-mode='dark'][data-accent='amber'],
+:root[data-theme='dark'][data-accent='amber'] { --accent: #fbbf24; --accent-bright: #fbbf24; --accent-soft: #451a03; }
+:root[data-theme-mode='dark'][data-accent='rose'],
+:root[data-theme='dark'][data-accent='rose'] { --accent: #fb7185; --accent-bright: #fb7185; --accent-soft: #4c0519; }
+
+/* Base typography & smooth rendering */
+body {
+	background-color: var(--bg);
+	color: var(--text);
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+}
+
+/* Studio dot-grid texture for focused dialogs, command modals, and hero canvases. */
+.studio-dot-grid {
+	background-image: radial-gradient(var(--dot-color) 1px, transparent 1px);
+	background-size: 20px 20px;
+}
+
+/* Subtle studio surface elevation for popovers, menus, and floating cards. */
+.studio-popover {
+	background-color: color-mix(in srgb, var(--surface-elevated) 94%, transparent);
+	backdrop-filter: saturate(1.4) blur(16px);
+	-webkit-backdrop-filter: saturate(1.4) blur(16px);
+	border-color: var(--border);
+	box-shadow: 0 20px 48px -12px rgba(0, 0, 0, 0.22), 0 4px 12px -4px rgba(0, 0, 0, 0.08);
+}
+
+:root[data-theme-mode='dark'] .studio-popover,
+:root[data-theme='dark'] .studio-popover {
+	box-shadow: 0 24px 56px -12px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme-mode='light']):not([data-theme='light']) .studio-popover {
+		box-shadow: 0 24px 56px -12px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+	}
+}
+
+/* Keep native scrolling without reserving space for scrollbar tracks. */
+* {
+	scrollbar-width: none;
+}
+*::-webkit-scrollbar {
+	display: none;
+}
+
+/* Shared editorial View Transitions dissolve (no sliding). */
+@keyframes vt-dissolve-out {
+	from { opacity: 1; transform: scale(1); }
+	to { opacity: 0; transform: scale(0.992); }
+}
+@keyframes vt-dissolve-in {
+	from { opacity: 0; transform: scale(0.988); filter: blur(2px); }
+	to { opacity: 1; transform: scale(1); filter: blur(0); }
+}
+@media (prefers-reduced-motion: no-preference) {
+	::view-transition-old(root) {
+		animation: 170ms cubic-bezier(0.22, 1, 0.36, 1) both vt-dissolve-out;
+	}
+	::view-transition-new(root) {
+		animation: 300ms 50ms cubic-bezier(0.22, 1, 0.36, 1) both vt-dissolve-in;
+	}
+	::view-transition-group(site-header) {
+		animation: none;
+	}
+}
+
+@import './templates.css';

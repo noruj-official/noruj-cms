@@ -5,7 +5,7 @@ import { svelteKitHandler } from 'better-auth/svelte-kit';
 import { env } from 'cloudflare:workers';
 import { isAllowedEmail } from '#lib/server/allowlist.js';
 import { createAuth } from '#lib/server/auth.js';
-import { isThemeAccent } from '#lib/theme.js';
+import { isThemeAccent, THEME_COLOR_DARK, THEME_COLOR_LIGHT } from '#ui/theme.js';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
@@ -92,8 +92,8 @@ export const handle: Handle = async ({ event, resolve }) => {
 					}
 					if (themeMode === 'dark') {
 						out = out.replace(
-							'<meta name="theme-color" content="#faf9f5" />',
-							'<meta name="theme-color" content="#0e0f11" />'
+							`<meta name="theme-color" content="${THEME_COLOR_LIGHT}" />`,
+							`<meta name="theme-color" content="${THEME_COLOR_DARK}" />`
 						);
 					}
 					return out;

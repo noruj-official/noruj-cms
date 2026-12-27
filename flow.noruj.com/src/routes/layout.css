@@ -1,106 +1,8 @@
 @import 'tailwindcss';
 @plugin '@tailwindcss/forms';
 @plugin '@tailwindcss/typography';
-
-/* Make Tailwind's `dark:` utilities follow the app's `data-theme-mode` attribute instead of only the OS preference.
-   - Explicit dark mode: always dark.
-   - Explicit light mode: always light (even when OS is in dark mode).
-   - System mode (no attribute): follow prefers-color-scheme: dark. */
-@custom-variant dark {
-	&:where([data-theme-mode='dark'], [data-theme-mode='dark'] *) {
-		@slot;
-	}
-	@media (prefers-color-scheme: dark) {
-		&:where(:not([data-theme-mode='light'], [data-theme-mode='light'] *)) {
-			@slot;
-		}
-	}
-}
-
-@theme inline {
-	--color-bg: var(--bg);
-	--color-surface: var(--surface);
-	--color-surface-alt: var(--surface-alt);
-	--color-text: var(--text);
-	--color-muted: var(--text-muted);
-	--color-border: var(--border);
-	--color-accent: var(--accent);
-	--color-accent-soft: var(--accent-soft);
-
-	--font-sans: 'Inter Variable', 'Inter', system-ui, -apple-system, sans-serif;
-	--font-serif: 'Instrument Serif', Georgia, serif;
-	--font-mono: 'JetBrains Mono', ui-monospace, monospace;
-}
-
-/* Native controls (date pickers, scrollbars, select popups) follow the system theme. */
-:root {
-	color-scheme: light dark;
-	--bg: #faf9f5;
-	--surface: #ffffff;
-	--surface-alt: #f2f0ea;
-	--surface-elevated: #ffffff;
-	--text: #161615;
-	--text-muted: #5c5b56;
-	--border: #e2dfd7;
-	--border-strong: #cfc9bc;
-	--accent: #ac3b05;
-	--accent-soft: #ffeadc;
-	--dot-color: rgba(22, 22, 21, 0.065);
-}
-
-@media (prefers-color-scheme: dark) {
-	:root:not([data-theme-mode='light']) {
-		--bg: #111112;
-		--surface: #171719;
-		--surface-alt: #202023;
-		--surface-elevated: #1b1b1e;
-		--text: #f3f2ee;
-		--text-muted: #9e9d97;
-		--border: rgba(255, 255, 255, 0.085);
-		--border-strong: rgba(255, 255, 255, 0.14);
-		--accent: #ff9156;
-		--accent-soft: #332018;
-		--dot-color: rgba(255, 255, 255, 0.055);
-	}
-}
-
-:root[data-theme-mode='dark'] {
-	--bg: #111112;
-	--surface: #171719;
-	--surface-alt: #202023;
-	--surface-elevated: #1b1b1e;
-	--text: #f3f2ee;
-	--text-muted: #9e9d97;
-	--border: rgba(255, 255, 255, 0.085);
-	--border-strong: rgba(255, 255, 255, 0.14);
-	--accent: #ff9156;
-	--accent-soft: #332018;
-	--dot-color: rgba(255, 255, 255, 0.055);
-}
-
-/* Accent color themes (shared across Flow and noruj.com) */
-:root[data-accent='terracotta'] { --accent: #ac3b05; --accent-soft: #ffeadc; }
-:root[data-accent='blue'] { --accent: #1d4ed8; --accent-soft: #dbeafe; }
-:root[data-accent='emerald'] { --accent: #047857; --accent-soft: #d1fae5; }
-:root[data-accent='violet'] { --accent: #6d28d9; --accent-soft: #ede9fe; }
-:root[data-accent='amber'] { --accent: #b45309; --accent-soft: #fef3c7; }
-:root[data-accent='rose'] { --accent: #be123c; --accent-soft: #ffe4e6; }
-
-@media (prefers-color-scheme: dark) {
-	:root:not([data-theme-mode='light'])[data-accent='terracotta'] { --accent: #ff9156; --accent-soft: #332018; }
-	:root:not([data-theme-mode='light'])[data-accent='blue'] { --accent: #60a5fa; --accent-soft: #172554; }
-	:root:not([data-theme-mode='light'])[data-accent='emerald'] { --accent: #34d399; --accent-soft: #064e3b; }
-	:root:not([data-theme-mode='light'])[data-accent='violet'] { --accent: #a78bfa; --accent-soft: #2e1065; }
-	:root:not([data-theme-mode='light'])[data-accent='amber'] { --accent: #fbbf24; --accent-soft: #451a03; }
-	:root:not([data-theme-mode='light'])[data-accent='rose'] { --accent: #fb7185; --accent-soft: #4c0519; }
-}
-
-:root[data-theme-mode='dark'][data-accent='terracotta'] { --accent: #ff9156; --accent-soft: #332018; }
-:root[data-theme-mode='dark'][data-accent='blue'] { --accent: #60a5fa; --accent-soft: #172554; }
-:root[data-theme-mode='dark'][data-accent='emerald'] { --accent: #34d399; --accent-soft: #064e3b; }
-:root[data-theme-mode='dark'][data-accent='violet'] { --accent: #a78bfa; --accent-soft: #2e1065; }
-:root[data-theme-mode='dark'][data-accent='amber'] { --accent: #fbbf24; --accent-soft: #451a03; }
-:root[data-theme-mode='dark'][data-accent='rose'] { --accent: #fb7185; --accent-soft: #4c0519; }
+@source '../../../packages/ui/src';
+@import '../../../packages/ui/src/tokens.css';
 
 /* Form controls. The forms plugin paints text inputs white while Tailwind's reset makes their text inherit the page
    colour, which in dark mode is near-white: unreadable. Give every control an explicit, readable pair of colours.
@@ -137,47 +39,6 @@
 		color: var(--text);
 		border-color: var(--border);
 	}
-}
-
-/* Base colours for every route (the login page renders outside the app shell). */
-body {
-	background-color: var(--bg);
-	color: var(--text);
-	-webkit-font-smoothing: antialiased;
-	-moz-osx-font-smoothing: grayscale;
-}
-
-/* Studio dot-grid texture for focused dialogs, command modals, and hero canvases. */
-.studio-dot-grid {
-	background-image: radial-gradient(var(--dot-color) 1px, transparent 1px);
-	background-size: 20px 20px;
-}
-
-/* Subtle studio surface elevation for popovers, menus, and floating cards. */
-.studio-popover {
-	background-color: color-mix(in srgb, var(--surface-elevated) 94%, transparent);
-	backdrop-filter: saturate(1.4) blur(16px);
-	-webkit-backdrop-filter: saturate(1.4) blur(16px);
-	border-color: var(--border);
-	box-shadow: 0 20px 48px -12px rgba(0, 0, 0, 0.22), 0 4px 12px -4px rgba(0, 0, 0, 0.08);
-}
-
-:root[data-theme-mode='dark'] .studio-popover {
-	box-shadow: 0 24px 56px -12px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.05);
-}
-
-@media (prefers-color-scheme: dark) {
-	:root:not([data-theme-mode='light']) .studio-popover {
-		box-shadow: 0 24px 56px -12px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.05);
-	}
-}
-
-/* Keep native scrolling without reserving space for scrollbar tracks (matching noruj.com). */
-* {
-	scrollbar-width: none;
-}
-*::-webkit-scrollbar {
-	display: none;
 }
 
 /* ---- Rich-text editor (Tiptap) ------------------------------------------------------------------------- */

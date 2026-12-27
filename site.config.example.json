@@ -1,0 +1,11 @@
+{
+	"appName": "Flow",
+	"siteName": "Noruj",
+	"siteDomain": "www.noruj.com",
+	"cmsDomain": "flow.noruj.com",
+	"accountId": "",
+	"d1Name": "flow",
+	"r2Bucket": "",
+	"siteWorkerName": "noruj-com",
+	"cmsWorkerName": "flow"
+}

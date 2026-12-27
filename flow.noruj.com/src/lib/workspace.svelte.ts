@@ -16,6 +16,11 @@ class Workspace {
 	searchOpen = $state(false);
 	/** The Shortcuts dialog (the "?" key, the sidebar's Shortcuts button). */
 	shortcutsOpen = $state(false);
+	/** In-flight guards and confirmation dialog state for creating untitled items and moving pages to Trash. */
+	creating = $state(false);
+	trashing = $state(false);
+	pendingCreate = $state<{ kind: 'doc' | 'project'; parent_id: string | null; existingId: string } | null>(null);
+	pendingTrash = $state<{ id: string; currentId?: string; title: string; kind: 'doc' | 'project' } | null>(null);
 	/** Whether the sidebar's "Recent" section is expanded (remembered in localStorage). */
 	recentOpen = $state(true);
 	/** Pages the user opened, newest first (GET /api/recents, plus visits made in this session). May name pages that are gone: use `recentPages`. */
@@ -232,19 +237,75 @@ class Workspace {
 		}
 	}
 
-	async create(kind: 'doc' | 'project', parent_id: string | null = null) {
-		const page = await api<Page>('/api/pages', { method: 'POST', json: { kind, parent_id } });
-		// Show the new page in the tree and open it at once without a redundant full workspace refresh.
-		const { cover_key: _c, content: _b, schema: _s, trashed_at: _t, created_at: _a, ...summary } = page;
-		if (!this.pages.some((p) => p.id === page.id)) this.pages = [...this.pages, summary];
-		await goto(`/p/${page.id}`);
-		return page;
+	async create(kind: 'doc' | 'project', parent_id: string | null = null, opts?: { force?: boolean }) {
+		if (this.creating) return null;
+		if (!opts?.force) {
+			const existing = this.pages.find(
+				(p) =>
+					p.kind === kind &&
+					p.parent_id === parent_id &&
+					(!p.title || p.title.trim() === '' || p.title.trim().toLowerCase() === 'untitled')
+			);
+			if (existing) {
+				this.pendingCreate = { kind, parent_id, existingId: existing.id };
+				return null;
+			}
+		}
+		this.creating = true;
+		try {
+			const page = await api<Page>('/api/pages', { method: 'POST', json: { kind, parent_id } });
+			// Show the new page in the tree and open it at once without a redundant full workspace refresh.
+			const { cover_key: _c, content: _b, schema: _s, trashed_at: _t, created_at: _a, ...summary } = page;
+			if (!this.pages.some((p) => p.id === page.id)) this.pages = [...this.pages, summary];
+			await goto(`/p/${page.id}`);
+			return page;
+		} finally {
+			this.creating = false;
+		}
 	}
 
-	async trash(id: string, currentId?: string) {
-		await api(`/api/pages/${id}`, { method: 'DELETE' });
-		await this.refresh();
-		if (currentId === id) await goto('/');
+	async confirmCreate() {
+		const req = this.pendingCreate;
+		this.pendingCreate = null;
+		if (!req) return null;
+		return this.create(req.kind, req.parent_id, { force: true });
+	}
+
+	cancelCreate() {
+		this.pendingCreate = null;
+	}
+
+	async trash(id: string, currentId?: string, opts?: { force?: boolean }) {
+		if (this.trashing) return;
+		if (!opts?.force) {
+			const p = this.byId(id);
+			this.pendingTrash = {
+				id,
+				currentId,
+				title: p?.title?.trim() || 'Untitled',
+				kind: p?.kind === 'project' ? 'project' : 'doc'
+			};
+			return;
+		}
+		this.trashing = true;
+		try {
+			await api(`/api/pages/${id}`, { method: 'DELETE' });
+			await this.refresh();
+			if (currentId === id) await goto('/');
+		} finally {
+			this.trashing = false;
+		}
+	}
+
+	async confirmTrash() {
+		const req = this.pendingTrash;
+		this.pendingTrash = null;
+		if (!req) return;
+		await this.trash(req.id, req.currentId, { force: true });
+	}
+
+	cancelTrash() {
+		this.pendingTrash = null;
 	}
 
 	async toggleFavorite(p: PageSummary) {

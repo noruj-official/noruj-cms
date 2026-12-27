@@ -1,7 +1,12 @@
 import { defineConfig } from 'vitest/config';
+import { fileURLToPath } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import adapter from '@sveltejs/adapter-cloudflare';
 import { sveltekit } from '@sveltejs/kit/vite';
+
+const uiDir = fileURLToPath(new URL('../packages/ui/src', import.meta.url));
+const bitsUiEntry = fileURLToPath(new URL('./node_modules/bits-ui/dist/index.js', import.meta.url));
+const lucideEntry = fileURLToPath(new URL('./node_modules/@lucide/svelte/dist/lucide-svelte.js', import.meta.url));
 
 // Content-Security-Policy for built apps (the dev server is exempt: Vite's HMR injects inline scripts).
 // SvelteKit adds a per-request nonce for its own inline bootstrap script, so scripts stay strictly same-origin.
@@ -26,6 +31,19 @@ const csp: Csp = {
 };
 
 export default defineConfig(({ command }) => ({
+	resolve: {
+		alias: [
+			{ find: '#ui', replacement: uiDir },
+			{ find: /^bits-ui$/, replacement: bitsUiEntry },
+			{ find: /^@lucide\/svelte$/, replacement: lucideEntry }
+		],
+		dedupe: ['svelte', 'bits-ui', '@lucide/svelte']
+	},
+	server: {
+		fs: {
+			allow: [uiDir]
+		}
+	},
 	plugins: [
 		tailwindcss(),
 		sveltekit({

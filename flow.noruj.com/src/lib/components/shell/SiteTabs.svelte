@@ -1,13 +1,14 @@
 <script module lang="ts">
-	export const SITE_TAB_ORDER = ['/site', '/lab', '/categories', '/media', '/inbox'] as const;
+	export const SITE_TAB_ORDER = ['/site', '/site/design', '/lab', '/categories', '/media', '/inbox'] as const;
 
 	export function siteTabIndex(pathname: string): number {
-		return SITE_TAB_ORDER.findIndex((href) => pathname === href || pathname.startsWith(`${href}/`));
+		if (pathname === '/site/design' || pathname.startsWith('/site/design/')) return 1;
+		return SITE_TAB_ORDER.findIndex((href) => href !== '/site/design' && (pathname === href || pathname.startsWith(`${href}/`)));
 	}
 </script>
 
 <script lang="ts">
-	import { Globe, Image as ImageIcon, Inbox, Layers, Tag } from '@lucide/svelte';
+	import { Globe, Image as ImageIcon, Inbox, Layers, Palette, Tag } from '@lucide/svelte';
 	import { page } from '$app/state';
 	import { DEFAULT_TAXONOMY_LABELS } from '#lib/noruj-lab.js';
 
@@ -17,6 +18,7 @@
 
 	const TABS = $derived([
 		{ href: '/site', label: 'Routes', icon: Layers, testId: 'site-tab-routes' },
+		{ href: '/site/design', label: 'Design', icon: Palette, testId: 'site-tab-design' },
 		{ href: '/lab', label: 'Content', icon: Globe, testId: 'site-tab-content' },
 		{ href: '/categories', label: categoriesLabel, icon: Tag, testId: 'site-tab-categories' },
 		{ href: '/media', label: 'Media', icon: ImageIcon, testId: 'site-tab-media' },
@@ -28,7 +30,7 @@
 
 <nav aria-label="Publishing sections" class="mb-6 flex items-center gap-0.5 overflow-x-auto border-b border-border" data-testid="site-tabs">
 	{#each TABS as tab (tab.href)}
-		{const active = $derived(path === tab.href || path.startsWith(`${tab.href}/`))}
+		{const active = $derived(tab.href === '/site' ? path === '/site' : path === tab.href || path.startsWith(`${tab.href}/`))}
 		{const Icon = $derived(tab.icon)}
 		<a
 			href={tab.href}

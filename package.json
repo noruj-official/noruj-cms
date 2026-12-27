@@ -12,6 +12,7 @@
 		"check": "npm --prefix flow.noruj.com run check && npm --prefix noruj.com run check",
 		"build": "npm --prefix flow.noruj.com run build && npm --prefix noruj.com run build",
 		"deploy": "node scripts/deploy-all.mjs",
-		"deploy:dry-run": "node scripts/deploy-all.mjs --dry-run"
+		"deploy:dry-run": "node scripts/deploy-all.mjs --dry-run",
+		"setup": "node scripts/setup.mjs"
 	}
 }

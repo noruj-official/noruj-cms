@@ -1,0 +1,214 @@
+/* Site Design Templates — transforms the entire frontend UI/UX, radii, elevation,
+   surface palette, typography personality, and component patterns via html[data-template="..."]. */
+
+/* 1. Editorial Lab (default warm editorial system) — uses base tokens from tokens.css */
+:root[data-template='editorial-lab'] {
+	--radius-sm: 8px;
+	--radius: 16px;
+	--radius-lg: 20px;
+	--max-w: 1220px;
+}
+
+/* 2. Studio Float (SaaS & Product — floating rounded surfaces on a recessed dot-grid canvas) */
+:root[data-template='studio-float'] {
+	--bg: #efeee9;
+	--surface: #ffffff;
+	--surface-alt: #f5f4f0;
+	--surface-elevated: #ffffff;
+	--radius-sm: 12px;
+	--radius: 20px;
+	--radius-lg: 24px;
+	--max-w: 1260px;
+	--shadow-sm: 0 2px 8px -2px rgba(15, 15, 18, 0.06), 0 1px 2px rgba(15, 15, 18, 0.04);
+	--shadow-md: 0 18px 40px -14px rgba(15, 15, 18, 0.14), 0 4px 10px -2px rgba(15, 15, 18, 0.05);
+}
+:root[data-template='studio-float'][data-theme-mode='dark'],
+:root[data-template='studio-float'][data-theme='dark'] {
+	--bg: #09090b;
+	--surface: #141417;
+	--surface-alt: #1e1e23;
+	--surface-elevated: #18181c;
+	--shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+	--shadow-md: 0 22px 48px -12px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+:root[data-template='studio-float'] body {
+	background-image: radial-gradient(var(--dot-color) 1px, transparent 1px);
+	background-size: 22px 22px;
+}
+:root[data-template='studio-float'] .site-header {
+	border-bottom-color: transparent;
+	background: transparent;
+	backdrop-filter: none;
+	-webkit-backdrop-filter: none;
+	padding-top: 0.75rem;
+}
+:root[data-template='studio-float'] .header-inner {
+	background: color-mix(in srgb, var(--surface) 88%, transparent);
+	backdrop-filter: saturate(1.4) blur(16px);
+	-webkit-backdrop-filter: saturate(1.4) blur(16px);
+	border: 1px solid var(--border);
+	border-radius: 999px;
+	padding-inline: 1.25rem;
+	box-shadow: var(--shadow-sm);
+}
+:root[data-template='studio-float'] .btn {
+	border-radius: 999px;
+}
+
+/* 3. Swiss Minimal (Portfolio — razor-sharp architectural grid, flat hairline surfaces) */
+:root[data-template='swiss-minimal'] {
+	--bg: #ffffff;
+	--surface: #fafafa;
+	--surface-alt: #f2f3f5;
+	--surface-elevated: #ffffff;
+	--border: #e5e7eb;
+	--border-strong: #111827;
+	--radius-sm: 3px;
+	--radius: 6px;
+	--radius-lg: 8px;
+	--max-w: 1200px;
+	--shadow-sm: none;
+	--shadow-md: none;
+	--shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.08);
+}
+:root[data-template='swiss-minimal'][data-theme-mode='dark'],
+:root[data-template='swiss-minimal'][data-theme='dark'] {
+	--bg: #0c0d10;
+	--surface: #13151a;
+	--surface-alt: #1b1e25;
+	--surface-elevated: #171a20;
+	--border: rgba(255, 255, 255, 0.11);
+	--border-strong: rgba(255, 255, 255, 0.35);
+}
+:root[data-template='swiss-minimal'] .nav-link,
+:root[data-template='swiss-minimal'] .pill,
+:root[data-template='swiss-minimal'] .btn,
+:root[data-template='swiss-minimal'] .feed-search input {
+	border-radius: 4px;
+}
+:root[data-template='swiss-minimal'] h1 em,
+:root[data-template='swiss-minimal'] h2 em {
+	font-family: var(--font-sans);
+	font-style: normal;
+	font-weight: 700;
+	letter-spacing: -0.03em;
+}
+:root[data-template='swiss-minimal'] .card:hover {
+	transform: none;
+}
+
+/* 4. Tech Terminal (Engineering — obsidian canvas, monospace personality, subtle grid) */
+:root[data-template='tech-terminal'] {
+	--bg: #f4f6f5;
+	--surface: #ffffff;
+	--surface-alt: #eaf0ec;
+	--surface-elevated: #ffffff;
+	--radius-sm: 4px;
+	--radius: 8px;
+	--radius-lg: 10px;
+	--max-w: 1240px;
+	--shadow-sm: 0 1px 0 rgba(0, 0, 0, 0.04);
+	--shadow-md: 0 0 0 1px var(--accent), 0 12px 30px -12px rgba(0, 0, 0, 0.14);
+}
+:root[data-template='tech-terminal'][data-theme-mode='dark'],
+:root[data-template='tech-terminal'][data-theme='dark'] {
+	--bg: #0a0d0b;
+	--surface: #101613;
+	--surface-alt: #161f1a;
+	--surface-elevated: #121a16;
+	--border: rgba(52, 211, 153, 0.14);
+	--border-strong: rgba(52, 211, 153, 0.34);
+}
+:root[data-template='tech-terminal'] body {
+	background-image: linear-gradient(to right, var(--dot-color) 1px, transparent 1px),
+		linear-gradient(to bottom, var(--dot-color) 1px, transparent 1px);
+	background-size: 36px 36px;
+}
+:root[data-template='tech-terminal'] h1,
+:root[data-template='tech-terminal'] h2,
+:root[data-template='tech-terminal'] .card h3 {
+	letter-spacing: -0.02em;
+}
+:root[data-template='tech-terminal'] h1 em,
+:root[data-template='tech-terminal'] h2 em {
+	font-family: var(--font-mono);
+	font-style: normal;
+	font-size: 0.9em;
+}
+:root[data-template='tech-terminal'] .btn,
+:root[data-template='tech-terminal'] .pill,
+:root[data-template='tech-terminal'] .feed-search input {
+	border-radius: 6px;
+	font-family: var(--font-mono);
+	font-size: 0.8rem;
+}
+
+/* 5. Magazine Serif (Publishing — literary parchment, expressive serif typography, airy cadence) */
+:root[data-template='magazine-serif'] {
+	--bg: #f7f3eb;
+	--surface: #fffdf9;
+	--surface-alt: #eee8dc;
+	--surface-elevated: #fffdf9;
+	--border: #dfd6c7;
+	--border-strong: #c8bba6;
+	--radius-sm: 6px;
+	--radius: 10px;
+	--radius-lg: 14px;
+	--max-w: 1160px;
+	--shadow-sm: none;
+	--shadow-md: 0 10px 28px -12px rgba(48, 34, 15, 0.12);
+}
+:root[data-template='magazine-serif'][data-theme-mode='dark'],
+:root[data-template='magazine-serif'][data-theme='dark'] {
+	--bg: #14110e;
+	--surface: #1d1914;
+	--surface-alt: #27211a;
+	--surface-elevated: #211c16;
+	--border: rgba(255, 244, 224, 0.1);
+	--border-strong: rgba(255, 244, 224, 0.2);
+}
+:root[data-template='magazine-serif'] h1,
+:root[data-template='magazine-serif'] h2,
+:root[data-template='magazine-serif'] .spotlight-body h2,
+:root[data-template='magazine-serif'] .card h3 {
+	font-family: var(--font-serif);
+	font-weight: 400;
+	letter-spacing: -0.01em;
+}
+:root[data-template='magazine-serif'] .card h3 {
+	font-size: 1.4rem;
+	line-height: 1.18;
+}
+:root[data-template='magazine-serif'] .hero h1 {
+	font-size: clamp(3rem, 6vw, 4.75rem);
+}
+
+/* 6. Bold Creator (Media & Video — tactile oversized rounded cards, vibrant pill chrome) */
+:root[data-template='bold-creator'] {
+	--bg: #faf7f8;
+	--surface: #ffffff;
+	--surface-alt: #f4edf0;
+	--surface-elevated: #ffffff;
+	--radius-sm: 14px;
+	--radius: 22px;
+	--radius-lg: 28px;
+	--max-w: 1280px;
+	--shadow-sm: 0 4px 16px -4px rgba(24, 14, 20, 0.06);
+	--shadow-md: 0 24px 48px -16px rgba(24, 14, 20, 0.16);
+}
+:root[data-template='bold-creator'][data-theme-mode='dark'],
+:root[data-template='bold-creator'][data-theme='dark'] {
+	--bg: #120e11;
+	--surface: #1b1519;
+	--surface-alt: #261d23;
+	--surface-elevated: #211a1e;
+}
+:root[data-template='bold-creator'] .btn,
+:root[data-template='bold-creator'] .badge,
+:root[data-template='bold-creator'] .pill,
+:root[data-template='bold-creator'] .nav-link {
+	border-radius: 999px;
+}
+:root[data-template='bold-creator'] .card:hover {
+	transform: translateY(-4px);
+}

@@ -11,8 +11,17 @@
 		<script>
 			try {
 				const theme = localStorage.getItem('noruj-theme');
-				if (theme === 'dark' || (!theme && matchMedia('(prefers-color-scheme: dark)').matches))
+				const tpl = localStorage.getItem('noruj-template');
+				if (tpl) document.documentElement.dataset.template = tpl;
+				if (theme === 'dark' || (!theme && matchMedia('(prefers-color-scheme: dark)').matches)) {
 					document.documentElement.dataset.theme = 'dark';
+					document.documentElement.dataset.themeMode = 'dark';
+					const meta = document.querySelector('meta[name="theme-color"]');
+					if (meta) meta.setAttribute('content', '#111112');
+				} else if (theme === 'light') {
+					document.documentElement.dataset.theme = 'light';
+					document.documentElement.dataset.themeMode = 'light';
+				}
 			} catch {}
 		</script>
 		%sveltekit.head%

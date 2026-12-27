@@ -13,6 +13,17 @@
 	],
 	"exclude": [".svelte-kit/cloudflare/**", ".svelte-kit/output/**", "node_modules/**"],
 	"compilerOptions": {
+		"typeRoots": ["./node_modules/@types", "./node_modules"],
+		"paths": {
+			"#ui": ["../packages/ui/src/index.ts"],
+			"#ui/*": ["../packages/ui/src/*"],
+			"bits-ui": ["./node_modules/bits-ui"],
+			"bits-ui/*": ["./node_modules/bits-ui/*"],
+			"@lucide/svelte": ["./node_modules/@lucide/svelte"],
+			"@lucide/svelte/*": ["./node_modules/@lucide/svelte/*"],
+			"svelte": ["./node_modules/svelte"],
+			"svelte/*": ["./node_modules/svelte/*"]
+		},
 		"allowJs": true,
 		"checkJs": false,
 		"esModuleInterop": true,

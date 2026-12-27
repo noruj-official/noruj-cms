@@ -103,37 +103,11 @@
 		}
 	}
 
-	// ---------------------------------------------------------------------------------------------- noruj.com published theme
-	let siteAccent = $state<ThemeAccent>(untrack(() => data.siteTheme.accent));
-	let siteDefaultMode = $state<ThemeMode>(untrack(() => data.siteTheme.defaultMode));
-	let siteUpdatedAt = $state<number | null>(untrack(() => data.siteTheme.updatedAt));
-	let sitePreviewDark = $state(false);
-	let siteSaving = $state(false);
-	let siteSavedNote = $state<string | null>(null);
-	let siteError = $state<string | null>(null);
+	import { getSiteTemplate } from '#ui/templates.js';
 
-	const selectedSiteAccent = $derived(getAccentOption(siteAccent));
-	const siteDirty = $derived(siteAccent !== data.siteTheme.accent || siteDefaultMode !== data.siteTheme.defaultMode);
-
-	async function saveSiteThemeSettings() {
-		siteSaving = true;
-		siteSavedNote = null;
-		siteError = null;
-		try {
-			const res = await api<{ theme: SiteTheme }>('/api/site/theme', {
-				method: 'PUT',
-				json: { accent: siteAccent, defaultMode: siteDefaultMode }
-			});
-			siteAccent = res.theme.accent;
-			siteDefaultMode = res.theme.defaultMode;
-			siteUpdatedAt = res.theme.updatedAt;
-			siteSavedNote = `Published “${getAccentOption(res.theme.accent).label}” (${res.theme.defaultMode}) to noruj.com.`;
-		} catch (e) {
-			siteError = message(e, 'Could not save noruj.com theme.');
-		} finally {
-			siteSaving = false;
-		}
-	}
+	// ---------------------------------------------------------------------------------------------- published site design summary (managed in /site/design)
+	const activeSiteTemplate = $derived(getSiteTemplate(data.siteTheme.template));
+	const activeSiteAccent = $derived(getAccentOption(data.siteTheme.accent));
 
 	// ---------------------------------------------------------------------------------------------- import
 	type Kind = 'markdown' | 'text' | 'csv';
@@ -406,7 +380,6 @@
 		} catch {
 			/* ignore */
 		}
-		sitePreviewDark = siteDefaultMode === 'dark';
 
 		// Support direct hash links like /settings#ai
 		const hash = window.location.hash.replace('#', '').replace(/^settings-/, '') as SectionId;
@@ -528,193 +501,36 @@
 							class="w-full shrink-0 outline-none transition-opacity duration-350 motion-reduce:transition-none {activeSection === 'theme' ? 'opacity-100' : 'opacity-25'}"
 						>
 					<div bind:offsetHeight={slideHeights.theme} id="settings-theme" class="space-y-5 pb-1">
-				<!-- Published noruj.com Theme Manager -->
+				<!-- Compact link to Publishing → Design (single source of truth for the public site's theme & template) -->
 				<section
-					class="overflow-hidden rounded-2xl border border-border bg-surface shadow-xs"
+					class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-surface px-6 py-4 shadow-xs"
 					aria-labelledby="noruj-theme-title"
 					data-testid="noruj-theme-section"
 				>
-					<div class="flex flex-wrap items-start justify-between gap-3 border-b border-border/80 bg-surface-alt/35 px-6 py-4">
-						<div class="flex items-center gap-3">
-							<span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent">
-								<Globe size={17} aria-hidden="true" />
-							</span>
-							<div>
-								<h2 id="noruj-theme-title" class="text-base font-semibold tracking-tight text-text">noruj.com Published Theme</h2>
-								<p class="text-xs text-muted">Controls the live accent color and default mode served via <code class="font-mono">/api/public/site</code>.</p>
-							</div>
-						</div>
-						<span class="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 py-1 font-mono text-[11px] font-medium text-muted">
-							<span class="h-2 w-2 rounded-full" style:background-color={selectedSiteAccent.bright}></span>
-							{selectedSiteAccent.label}
+					<div class="flex items-center gap-3">
+						<span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent">
+							<Globe size={17} aria-hidden="true" />
 						</span>
-					</div>
-
-					<div class="grid gap-6 p-6 md:grid-cols-[1.15fr_0.85fr]">
-						<div class="space-y-5">
-							<div>
-								<p class="text-xs font-semibold tracking-wide text-muted uppercase">Accent color</p>
-								<div class="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-3">
-									{#each ACCENT_OPTIONS as opt (opt.id)}
-										<button
-											type="button"
-											class="group flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-left text-xs font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent {siteAccent === opt.id
-												? 'border-accent bg-accent-soft/60 text-text shadow-xs'
-												: 'border-border bg-surface text-muted hover:border-border hover:bg-surface-alt hover:text-text'}"
-											aria-pressed={siteAccent === opt.id}
-											onclick={() => (siteAccent = opt.id)}
-											data-testid="noruj-accent-{opt.id}"
-										>
-											<span
-												class="grid h-5 w-5 shrink-0 place-items-center rounded-full shadow-xs ring-1 ring-black/10"
-												style:background-color={opt.bright}
-											>
-												{#if siteAccent === opt.id}
-													<Check size={11} class="text-white" aria-hidden="true" />
-												{/if}
-											</span>
-											<span class="truncate">{opt.label}</span>
-										</button>
-									{/each}
-								</div>
-							</div>
-
-							<div>
-								<p class="text-xs font-semibold tracking-wide text-muted uppercase">Default visitor mode</p>
-								<div class="mt-2.5 inline-flex rounded-xl border border-border bg-surface-alt/60 p-1">
-									{#each THEME_MODES as mode (mode)}
-										<button
-											type="button"
-											class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium capitalize transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent {siteDefaultMode === mode
-												? 'bg-surface text-text shadow-xs'
-												: 'text-muted hover:text-text'}"
-											aria-pressed={siteDefaultMode === mode}
-											onclick={() => {
-												siteDefaultMode = mode;
-												if (mode === 'dark') sitePreviewDark = true;
-												else if (mode === 'light') sitePreviewDark = false;
-											}}
-											data-testid="noruj-mode-{mode}"
-										>
-											{@render modeIcon(mode, 13)}
-											{mode}
-										</button>
-									{/each}
-								</div>
-								<p class="mt-1.5 text-[11px] text-muted">Visitors who toggle the moon/sun button keep their own local preference.</p>
-							</div>
-
-							<div class="flex flex-wrap items-center gap-2.5 pt-1">
-								<button
-									type="button"
-									disabled={siteSaving}
-									class="inline-flex cursor-pointer items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium text-white shadow-xs transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-not-allowed disabled:opacity-50"
-									style:background-color={selectedSiteAccent.light}
-									onclick={() => void saveSiteThemeSettings()}
-									data-testid="noruj-theme-save"
-								>
-									{siteSaving ? 'Publishing…' : siteDirty ? 'Publish theme to noruj.com' : 'Save theme'}
-								</button>
-								<button
-									type="button"
-									class="cursor-pointer rounded-lg border border-border bg-surface px-3 py-2 text-xs font-medium text-text transition-colors hover:bg-surface-alt"
-									onclick={() => applyFlowTheme(siteDefaultMode, siteAccent)}
-									data-testid="apply-noruj-to-flow"
-								>
-									Match Flow to this
-								</button>
-							</div>
-							{#if siteSavedNote}<p role="status" class="text-xs font-medium text-emerald-700 dark:text-emerald-400" data-testid="noruj-theme-saved">{siteSavedNote}</p>{/if}
-							{#if siteError}<p role="alert" class="text-xs font-medium text-red-700 dark:text-red-400" data-testid="noruj-theme-error">{siteError}</p>{/if}
-							{#if siteUpdatedAt && !siteSavedNote}
-								<p class="text-[11px] text-muted">Last published {new Date(siteUpdatedAt).toLocaleString()}</p>
-							{/if}
-						</div>
-
-						<!-- Live mini-preview of noruj.com -->
-						<div class="flex flex-col gap-2">
-							<div class="flex items-center justify-between">
-								<span class="text-xs font-semibold tracking-wide text-muted uppercase">Live preview</span>
-								<button
-									type="button"
-									class="inline-flex cursor-pointer items-center gap-1 rounded-md border border-border bg-surface px-2 py-0.5 text-[11px] font-medium text-muted hover:text-text"
-									onclick={() => (sitePreviewDark = !sitePreviewDark)}
-								>
-									{#if sitePreviewDark}
-										<Sun size={11} aria-hidden="true" /> Light
-									{:else}
-										<Moon size={11} aria-hidden="true" /> Dark
-									{/if}
-								</button>
-							</div>
-							<div
-								class="flex flex-1 flex-col justify-between rounded-xl border p-4 transition-colors duration-200"
-								style:background-color={sitePreviewDark ? '#111112' : '#faf9f5'}
-								style:border-color={sitePreviewDark ? '#262932' : '#e2dfd7'}
-								style:color={sitePreviewDark ? '#f3f2ee' : '#161615'}
-								data-testid="noruj-theme-preview"
-							>
-								<div class="flex items-center justify-between border-b pb-2.5" style:border-color={sitePreviewDark ? '#262932' : '#e2dfd7'}>
-									<span class="text-sm font-extrabold tracking-tight">Noruj</span>
-									<div class="flex items-center gap-3 text-[11px]">
-										<span class="relative font-semibold">
-											Lab
-											<span
-												class="absolute inset-x-0 -bottom-1 h-0.5 rounded-full"
-												style:background-color={selectedSiteAccent.bright}
-											></span>
-										</span>
-										<span style:color={sitePreviewDark ? '#a1a09a' : '#5c5b56'}>Videos</span>
-										<span style:color={sitePreviewDark ? '#a1a09a' : '#5c5b56'}>About</span>
-									</div>
-								</div>
-
-								<div class="my-4 space-y-2">
-									<p
-										class="font-mono text-[10px] font-medium tracking-widest uppercase"
-										style:color={sitePreviewDark ? selectedSiteAccent.dark : selectedSiteAccent.light}
-									>
-										Independent Lab
-									</p>
-									<p class="font-serif text-xl leading-tight">
-										Explore, experiment, <span class="italic">engineer.</span>
-									</p>
-									<div
-										class="rounded-lg border p-2.5"
-										style:background-color={sitePreviewDark ? '#15171b' : '#ffffff'}
-										style:border-color={sitePreviewDark ? '#262932' : '#e2dfd7'}
-									>
-										<div class="flex items-center justify-between gap-2">
-											<span
-												class="rounded-full px-2 py-0.5 text-[10px] font-medium"
-												style:background-color={sitePreviewDark ? selectedSiteAccent.softDark : selectedSiteAccent.softLight}
-												style:color={sitePreviewDark ? selectedSiteAccent.dark : selectedSiteAccent.light}
-											>
-												AI Notes
-											</span>
-											<span class="font-mono text-[10px]" style:color={sitePreviewDark ? '#a1a09a' : '#5c5b56'}>Dec 2026</span>
-										</div>
-										<p class="mt-1.5 text-xs font-semibold">Building a calm publishing workspace</p>
-									</div>
-								</div>
-
-								<div class="flex items-center justify-between gap-2">
-									<span
-										class="inline-flex rounded-md px-2.5 py-1 text-[11px] font-medium text-white"
-										style:background-color={sitePreviewDark ? selectedSiteAccent.bright : selectedSiteAccent.light}
-									>
-										Read entry
-									</span>
-									<span
-										class="font-mono text-[10px]"
-										style:color={sitePreviewDark ? selectedSiteAccent.dark : selectedSiteAccent.light}
-									>
-										{sitePreviewDark ? selectedSiteAccent.dark : selectedSiteAccent.light}
-									</span>
-								</div>
-							</div>
+						<div>
+							<h2 id="noruj-theme-title" class="text-sm font-semibold tracking-tight text-text">Public Website Design</h2>
+							<p class="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted">
+								<span>{activeSiteTemplate.name}</span>
+								<span>·</span>
+								<span class="inline-flex items-center gap-1">
+									<span class="h-2 w-2 rounded-full" style:background-color={activeSiteAccent.bright}></span>
+									{activeSiteAccent.label}
+								</span>
+								<span>·</span>
+								<span class="capitalize">{data.siteTheme.defaultMode} mode</span>
+							</p>
 						</div>
 					</div>
+					<a
+						href="/site/design"
+						class="inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface-alt/70 px-3.5 py-2 text-xs font-medium text-text transition-colors hover:border-border-strong hover:bg-surface-alt"
+					>
+						Manage in Publishing → Design
+					</a>
 				</section>
 
 				<!-- Flow Workspace Local Appearance -->

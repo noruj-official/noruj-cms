@@ -1,10 +1,19 @@
 {
 	"extends": "$app/tsconfig",
 	"compilerOptions": {
-		"strict": true
+		"strict": true,
+		"paths": {
+			"#ui": ["../packages/ui/src/index.ts"],
+			"#ui/*": ["../packages/ui/src/*"],
+			"bits-ui": ["./node_modules/bits-ui"],
+			"bits-ui/*": ["./node_modules/bits-ui/*"],
+			"@lucide/svelte": ["./node_modules/@lucide/svelte"],
+			"@lucide/svelte/*": ["./node_modules/@lucide/svelte/*"]
+		}
 	},
 	"include": [
 		"src",
+		"../packages/ui/src",
 		"vite.config.ts",
 		"playwright.config.ts",
 		"worker-configuration.d.ts",

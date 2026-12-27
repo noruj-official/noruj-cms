@@ -57,16 +57,27 @@ function hydrateDates<T extends RawDates>(
 	return { ...entry, publishedAt, createdAt, updatedAt };
 }
 
+import {
+	DEFAULT_SITE_TEMPLATE,
+	isSiteTemplate,
+	type SiteTemplateId,
+} from "#ui/templates.js";
+
 export type SiteThemeAccent = "terracotta" | "blue" | "emerald" | "violet" | "amber" | "rose";
 export type SiteThemeMode = "system" | "light" | "dark";
 
 export interface SiteThemeConfig {
 	accent: SiteThemeAccent;
 	defaultMode: SiteThemeMode;
+	template: SiteTemplateId;
 }
 
 const VALID_THEME_ACCENTS = new Set<string>(["terracotta", "blue", "emerald", "violet", "amber", "rose"]);
-const DEFAULT_SITE_THEME: SiteThemeConfig = { accent: "terracotta", defaultMode: "system" };
+const DEFAULT_SITE_THEME: SiteThemeConfig = {
+	accent: "terracotta",
+	defaultMode: "system",
+	template: DEFAULT_SITE_TEMPLATE,
+};
 
 function sanitizeTaxonomyLabels(raw?: Partial<TaxonomyLabels> | null): TaxonomyLabels {
 	return {
@@ -92,7 +103,7 @@ export async function fetchFlowSite(): Promise<{
 			navRoutes?: SiteRouteItem[];
 			categories?: CategoryItem[];
 			categoryLabels?: Partial<TaxonomyLabels>;
-			theme?: { accent?: string; defaultMode?: string };
+			theme?: { accent?: string; defaultMode?: string; template?: string };
 		};
 		const routes = data.routes ?? [];
 		const visible = data.navRoutes ?? routes.filter((r) => r.visibleInNav);
@@ -108,12 +119,15 @@ export async function fetchFlowSite(): Promise<{
 			data.theme?.defaultMode === "light" || data.theme?.defaultMode === "dark" || data.theme?.defaultMode === "system"
 				? data.theme.defaultMode
 				: "system";
+		const template: SiteTemplateId = isSiteTemplate(data.theme?.template)
+			? data.theme.template
+			: DEFAULT_SITE_TEMPLATE;
 		return {
 			routes,
 			navLinks: navLinks.length > 1 ? navLinks : [...NAV_LINKS],
 			categories: data.categories ?? [],
 			categoryLabels: sanitizeTaxonomyLabels(data.categoryLabels),
-			theme: { accent, defaultMode },
+			theme: { accent, defaultMode, template },
 		};
 	} catch {
 		return {

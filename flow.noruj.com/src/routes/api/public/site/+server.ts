@@ -23,6 +23,10 @@ export const GET: RequestHandler = async ({ setHeaders }) => {
 		navRoutes: routes.filter((r) => r.visibleInNav),
 		categories,
 		categoryLabels,
-		theme: { accent: theme.accent, defaultMode: theme.defaultMode }
+		theme: {
+			accent: theme.accent,
+			defaultMode: theme.defaultMode,
+			template: theme.template ?? 'editorial-lab'
+		}
 	});
 };
