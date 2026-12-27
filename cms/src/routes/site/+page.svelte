@@ -57,6 +57,57 @@
 	let pendingDelete = $state<SiteRouteView | null>(null);
 	let busy = $state(false);
 
+	// YouTube configuration state
+	let ytHandle = $state(untrack(() => data.youtube.channelHandle));
+	let ytApiKey = $state('');
+	let ytHasApiKey = $state(untrack(() => data.youtube.hasApiKey));
+	let ytSaving = $state(false);
+	let ytStatus = $state('');
+	let ytError = $state('');
+
+	async function saveYouTube(e: SubmitEvent) {
+		e.preventDefault();
+		ytSaving = true;
+		ytStatus = '';
+		ytError = '';
+		try {
+			const res = await api<{ channelHandle: string; hasApiKey: boolean }>('/api/site/youtube', {
+				method: 'PUT',
+				body: JSON.stringify({
+					channelHandle: ytHandle,
+					...(ytApiKey.trim() ? { apiKey: ytApiKey.trim() } : {})
+				})
+			});
+			ytHandle = res.channelHandle;
+			ytHasApiKey = res.hasApiKey;
+			ytApiKey = '';
+			ytStatus = 'Saved YouTube configuration.';
+		} catch (err) {
+			ytError = err instanceof Error ? err.message : 'Could not save YouTube settings';
+		} finally {
+			ytSaving = false;
+		}
+	}
+
+	async function clearYouTubeKey() {
+		ytSaving = true;
+		ytStatus = '';
+		ytError = '';
+		try {
+			const res = await api<{ channelHandle: string; hasApiKey: boolean }>('/api/site/youtube', {
+				method: 'PUT',
+				body: JSON.stringify({ channelHandle: ytHandle, clearApiKey: true })
+			});
+			ytHasApiKey = res.hasApiKey;
+			ytApiKey = '';
+			ytStatus = 'Removed stored YouTube API key.';
+		} catch (err) {
+			ytError = err instanceof Error ? err.message : 'Could not clear YouTube API key';
+		} finally {
+			ytSaving = false;
+		}
+	}
+
 	async function load() {
 		errorMsg = '';
 		try {
@@ -287,6 +338,86 @@
 			</div>
 		{/each}
 	</div>
+
+	<section
+		aria-labelledby="youtube-config-title"
+		class="mt-8 rounded-2xl border border-border bg-surface p-5 shadow-xs"
+	>
+		<div class="flex flex-wrap items-start justify-between gap-2">
+			<div>
+				<h2 id="youtube-config-title" class="text-sm font-semibold tracking-tight text-text">
+					YouTube Integration
+				</h2>
+				<p class="mt-0.5 text-xs text-muted">
+					Set the channel handle shown across <span class="font-mono text-text">{data.siteHost}</span> and optionally store your YouTube Data API key here (never exposed publicly).
+				</p>
+			</div>
+			{#if ytHasApiKey}
+				<span class="rounded-full bg-emerald-600/10 px-2.5 py-0.5 font-mono text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+					API key saved
+				</span>
+			{/if}
+		</div>
+
+		<form class="mt-4 grid gap-3 sm:grid-cols-2" onsubmit={saveYouTube}>
+			<div class="space-y-1">
+				<label for="yt-handle" class="text-xs font-medium text-muted">Channel handle</label>
+				<input
+					id="yt-handle"
+					type="text"
+					maxlength="120"
+					placeholder="@your-channel"
+					bind:value={ytHandle}
+					class="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text"
+				/>
+			</div>
+			<div class="space-y-1">
+				<label for="yt-api-key" class="text-xs font-medium text-muted">
+					YouTube Data API key {ytHasApiKey ? '(leave blank to keep saved key)' : '(optional)'}
+				</label>
+				<input
+					id="yt-api-key"
+					type="password"
+					autocomplete="off"
+					maxlength="300"
+					placeholder={ytHasApiKey ? '••••••••••••••••' : 'AIza...'}
+					bind:value={ytApiKey}
+					class="w-full rounded-lg border border-border bg-surface px-3 py-2 font-mono text-sm text-text"
+				/>
+			</div>
+
+			{#if ytError}
+				<p role="alert" class="rounded-lg bg-red-600/10 px-3 py-2 text-xs text-red-700 sm:col-span-2 dark:text-red-400">
+					{ytError}
+				</p>
+			{/if}
+			{#if ytStatus}
+				<p class="rounded-lg bg-emerald-600/10 px-3 py-2 text-xs text-emerald-700 sm:col-span-2 dark:text-emerald-400">
+					{ytStatus}
+				</p>
+			{/if}
+
+			<div class="flex flex-wrap items-center justify-end gap-2 pt-1 sm:col-span-2">
+				{#if ytHasApiKey}
+					<button
+						type="button"
+						disabled={ytSaving}
+						class="cursor-pointer rounded-lg border border-border px-3 py-2 text-xs font-medium text-muted hover:text-red-600 disabled:opacity-50"
+						onclick={() => void clearYouTubeKey()}
+					>
+						Clear API key
+					</button>
+				{/if}
+				<button
+					type="submit"
+					disabled={ytSaving}
+					class="cursor-pointer rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
+				>
+					{ytSaving ? 'Saving…' : 'Save YouTube settings'}
+				</button>
+			</div>
+		</form>
+	</section>
 </div>
 
 <Sheet bind:open={sheetOpen} side="right" widthClass="w-[min(92vw,440px)]" ariaLabel="Site route editor">

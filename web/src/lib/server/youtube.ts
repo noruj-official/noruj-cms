@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { fetchFlowSite } from "#lib/server/flow-api";
 import { parseEnv } from "#lib/shared/env";
 import { YOUTUBE_CHANNEL_HANDLE } from "#lib/shared/site";
 import { parseIsoDuration } from "#lib/shared/youtube";
@@ -258,8 +259,11 @@ export async function getChannelStats(rawEnv: object | undefined): Promise<YouTu
 	if (!env.YOUTUBE_API_KEY) return null;
 	const apiKey = env.YOUTUBE_API_KEY;
 
-	return cached("yt:channel", async () => {
-		const handle = YOUTUBE_CHANNEL_HANDLE.replace(/^@/, "");
+	const site = await fetchFlowSite();
+	const handle = (site.youtube.channelHandle || YOUTUBE_CHANNEL_HANDLE).replace(/^@/, "");
+	if (!handle) return null;
+
+	return cached(`yt:channel:${handle}`, async () => {
 		const { items } = await ytApi(apiKey, "channels", {
 			part: "snippet,statistics",
 			forHandle: handle,

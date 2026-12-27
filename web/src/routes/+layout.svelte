@@ -162,7 +162,7 @@
 		<div class="container footer-inner">
 			<span>© {new Date().getFullYear()} {SITE.name} · {SITE.tagline}</span>
 			<div class="social-links">
-				<a href={SOCIAL.youtube} target="_blank" rel="noopener noreferrer">YouTube</a>
+				<a href={data.youtubeUrl || SOCIAL.youtube} target="_blank" rel="noopener noreferrer">YouTube</a>
 				<a href={SOCIAL.linkedin} target="_blank" rel="noopener noreferrer">LinkedIn</a>
 				<a href={SOCIAL.github} target="_blank" rel="noopener noreferrer">GitHub</a>
 				<a href="/about#contact">Contact</a>

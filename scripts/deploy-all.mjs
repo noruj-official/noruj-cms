@@ -198,6 +198,19 @@ function deployWeb() {
 
 try {
 	console.log(DRY_RUN ? `=== DRY RUN: Noruj CMS Deploy (${CMS_URL} + ${SITE_URL}) ===` : `=== Deploying Noruj CMS (${CMS_URL} + ${SITE_URL}) ===`);
+
+	if (!DRY_RUN && !existsSync(SITE_CONFIG_PATH)) {
+		console.error('\nMissing site.config.json! Refusing to deploy with generic defaults.');
+		console.error('Run `npm run setup` first (or create site.config.json from site.config.example.json)');
+		console.error('so your existing worker names, domains, and URLs are not replaced by defaults.\n');
+		process.exit(1);
+	}
+	if (!DRY_RUN && (CMS_URL.includes('localhost') || SITE_URL.includes('localhost') || FLOW_API_URL.includes('localhost'))) {
+		console.error(`\nRefusing to deploy with localhost URLs (CMS_URL=${CMS_URL}, SITE_URL=${SITE_URL}, FLOW_API_URL=${FLOW_API_URL}).`);
+		console.error('Update site.config.json or run `npm run setup` with your real domains or *.workers.dev subdomain.\n');
+		process.exit(1);
+	}
+
 	ensureAuth();
 	const cmsVars = parseDotEnv(CMS_ENV);
 	const d1Id = ensureD1(cmsVars);

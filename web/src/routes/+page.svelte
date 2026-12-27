@@ -16,8 +16,10 @@
 	const categoryShortMap = $derived(
 		Object.fromEntries(categories.map((c) => [c.id, c.short])),
 	);
+	const ytHandle = $derived(data.youtubeHandle || YOUTUBE_CHANNEL_HANDLE);
+	const ytUrl = $derived(data.youtubeUrl || SOCIAL.youtube);
 
-	const schema = [
+	const schema = $derived([
 		{
 			"@context": "https://schema.org",
 			"@type": "WebSite",
@@ -38,9 +40,9 @@
 			url: `${SITE.url}/about`,
 			image: `${SITE.url}/images/noor-portrait.webp`,
 			jobTitle: "Technical Support Engineer",
-			sameAs: [SOCIAL.github, SOCIAL.linkedin, SOCIAL.youtube],
+			sameAs: [SOCIAL.github, SOCIAL.linkedin, ytUrl],
 		},
-	];
+	]);
 </script>
 
 <Seo {schema} />
@@ -52,7 +54,7 @@
 		<p class="lead">I’m Noor. I started out repairing circuit boards. Today I explore AI, robotics and automotive electronics, and share what I learn at the workbench.</p>
 		<div class="btn-row">
 			<a href="/lab" class="btn btn-primary">Explore the lab <ArrowRight size={15}/></a>
-			<a href={SOCIAL.youtube} target="_blank" rel="noopener noreferrer" class="btn">
+			<a href={ytUrl} target="_blank" rel="noopener noreferrer" class="btn">
 				<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 17a24.12 24.12 0 0 1 0-10 2 2 0 0 1 1.4-1.4 49.56 49.56 0 0 1 16.2 0A2 2 0 0 1 21.5 7a24.12 24.12 0 0 1 0 10 2 2 0 0 1-1.4 1.4 49.55 49.55 0 0 1-16.2 0A2 2 0 0 1 2.5 17"/><path d="m10 15 5-3-5-3z"/></svg> Watch on YouTube
 			</a>
 		</div>
@@ -92,7 +94,7 @@
 {#await data.videos}
 	<section class="section" aria-busy="true">
 		<div class="section-head">
-			<h2>Latest from {YOUTUBE_CHANNEL_HANDLE}</h2>
+			<h2>Latest from {ytHandle}</h2>
 			<a href="/videos" class="nav-link">All videos <ArrowRight size={16}/></a>
 		</div>
 		<div class="grid">
@@ -109,7 +111,7 @@
 	{#if videos.length > 0}
 		<section class="section">
 			<div class="section-head">
-				<h2>Latest from {YOUTUBE_CHANNEL_HANDLE}</h2>
+				<h2>Latest from {ytHandle}</h2>
 				<a href="/videos" class="nav-link">All videos <ArrowRight size={16}/></a>
 			</div>
 			<div class="grid">

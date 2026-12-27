@@ -92,6 +92,7 @@ export async function fetchFlowSite(): Promise<{
 	categories: CategoryItem[];
 	categoryLabels: TaxonomyLabels;
 	theme: SiteThemeConfig;
+	youtube: { channelHandle: string };
 }> {
 	try {
 		const res = await fetch(`${getFlowBaseUrl()}/api/public/site`, {
@@ -104,6 +105,7 @@ export async function fetchFlowSite(): Promise<{
 			categories?: CategoryItem[];
 			categoryLabels?: Partial<TaxonomyLabels>;
 			theme?: { accent?: string; defaultMode?: string; template?: string };
+			youtube?: { channelHandle?: string };
 		};
 		const routes = data.routes ?? [];
 		const visible = data.navRoutes ?? routes.filter((r) => r.visibleInNav);
@@ -128,6 +130,7 @@ export async function fetchFlowSite(): Promise<{
 			categories: data.categories ?? [],
 			categoryLabels: sanitizeTaxonomyLabels(data.categoryLabels),
 			theme: { accent, defaultMode, template },
+			youtube: { channelHandle: data.youtube?.channelHandle?.trim() || "" },
 		};
 	} catch {
 		return {
@@ -136,6 +139,7 @@ export async function fetchFlowSite(): Promise<{
 			categories: [],
 			categoryLabels: { ...DEFAULT_TAXONOMY_LABELS },
 			theme: { ...DEFAULT_SITE_THEME },
+			youtube: { channelHandle: "" },
 		};
 	}
 }

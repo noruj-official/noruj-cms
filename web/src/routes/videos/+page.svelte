@@ -55,19 +55,19 @@
 		name: `Videos · ${SITE.name}`,
 		description: "Videos, Shorts, and playlists on YouTube.",
 		url: `${SITE.url}/videos`,
-		sameAs: SOCIAL.youtube,
+		sameAs: data.youtubeUrl || SOCIAL.youtube,
 	}}
 />
 
 {#await data.catalog}
 	<section class="page-hero">
 		<div>
-			<p class="eyebrow">YouTube · {YOUTUBE_CHANNEL_HANDLE}</p>
+			<p class="eyebrow">YouTube · {data.youtubeHandle || YOUTUBE_CHANNEL_HANDLE}</p>
 			<h1>Lab <em>videos.</em></h1>
 			<p class="lead">
 				Real builds, hardware teardowns, AI benchmarks, and career notes from
-				<a href={SOCIAL.youtube} target="_blank" rel="noopener noreferrer" class="text-link">
-					{YOUTUBE_CHANNEL_HANDLE}
+				<a href={data.youtubeUrl || SOCIAL.youtube} target="_blank" rel="noopener noreferrer" class="text-link">
+					{data.youtubeHandle || YOUTUBE_CHANNEL_HANDLE}
 				</a>.
 			</p>
 		</div>
@@ -99,12 +99,12 @@
 {:then catalog}
 	<section class="page-hero">
 		<div>
-			<p class="eyebrow">YouTube · {YOUTUBE_CHANNEL_HANDLE}</p>
+			<p class="eyebrow">YouTube · {data.youtubeHandle || YOUTUBE_CHANNEL_HANDLE}</p>
 			<h1>Lab <em>videos.</em></h1>
 			<p class="lead">
 				Real builds, hardware teardowns, AI benchmarks, and career notes from
-				<a href={SOCIAL.youtube} target="_blank" rel="noopener noreferrer" class="text-link">
-					{YOUTUBE_CHANNEL_HANDLE}
+				<a href={data.youtubeUrl || SOCIAL.youtube} target="_blank" rel="noopener noreferrer" class="text-link">
+					{data.youtubeHandle || YOUTUBE_CHANNEL_HANDLE}
 				</a>.
 			</p>
 		</div>
@@ -146,8 +146,8 @@
 		<div class="lab-panel" style="text-align: center; padding: 2.5rem 1.5rem;">
 			<p style="margin: 0;">
 				The video library is temporarily unavailable. Visit
-				<a href={SOCIAL.youtube} target="_blank" rel="noopener noreferrer" class="text-link">
-					{SOCIAL.youtube}
+				<a href={data.youtubeUrl || SOCIAL.youtube} target="_blank" rel="noopener noreferrer" class="text-link">
+					{data.youtubeUrl || SOCIAL.youtube}
 				</a> directly.
 			</p>
 		</div>

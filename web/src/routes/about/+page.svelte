@@ -8,6 +8,8 @@
 	import Seo from "#lib/components/Seo.svelte";
 	import { SITE, SOCIAL, YOUTUBE_CHANNEL_HANDLE } from "#lib/shared/site";
 
+	let { data } = $props();
+
 	const pillars = [
 		{
 			icon: Cpu,
@@ -63,7 +65,7 @@
 		},
 	];
 
-	const schema = {
+	const schema = $derived({
 		"@context": "https://schema.org",
 		"@type": "AboutPage",
 		name: `About ${SITE.author}`,
@@ -75,9 +77,9 @@
 			url: `${SITE.url}/about`,
 			image: `${SITE.url}/images/noor-portrait.webp`,
 			jobTitle: "Technical Support Engineer",
-			sameAs: [SOCIAL.github, SOCIAL.linkedin, SOCIAL.youtube],
+			sameAs: [SOCIAL.github, SOCIAL.linkedin, data.youtubeUrl || SOCIAL.youtube],
 		},
-	};
+	});
 </script>
 
 <Seo
@@ -101,7 +103,7 @@
 			<code>src/routes/about/+page.svelte</code>.
 		</p>
 		<div class="btn-row">
-			<a href={SOCIAL.youtube} target="_blank" rel="noopener noreferrer" class="btn btn-primary">
+			<a href={data.youtubeUrl || SOCIAL.youtube} target="_blank" rel="noopener noreferrer" class="btn btn-primary">
 				YouTube <ArrowUpRight size={15} />
 			</a>
 			<a href={SOCIAL.linkedin} target="_blank" rel="noopener noreferrer" class="btn">
@@ -179,8 +181,8 @@
 				Reach out directly on LinkedIn, YouTube, or GitHub — I read messages and project notes regularly.
 			</p>
 			<div class="btn-row" style="margin-top: 0.5rem;">
-				<a href={SOCIAL.youtube} target="_blank" rel="noopener noreferrer" class="btn btn-sm">
-					{YOUTUBE_CHANNEL_HANDLE} <ArrowUpRight size={13} />
+				<a href={data.youtubeUrl || SOCIAL.youtube} target="_blank" rel="noopener noreferrer" class="btn btn-sm">
+					{data.youtubeHandle || YOUTUBE_CHANNEL_HANDLE} <ArrowUpRight size={13} />
 				</a>
 				<a href={SOCIAL.linkedin} target="_blank" rel="noopener noreferrer" class="btn btn-sm">
 					LinkedIn <ArrowUpRight size={13} />
@@ -201,7 +203,7 @@
 				<a class="btn btn-primary" href={SOCIAL.linkedin} target="_blank" rel="noopener noreferrer">
 					Message on LinkedIn <ArrowUpRight size={15} />
 				</a>
-				<a class="btn" href={SOCIAL.youtube} target="_blank" rel="noopener noreferrer">
+				<a class="btn" href={data.youtubeUrl || SOCIAL.youtube} target="_blank" rel="noopener noreferrer">
 					YouTube <ArrowUpRight size={15} />
 				</a>
 			</div>
