@@ -1,11 +1,16 @@
 {
-	"appName": "Flow",
-	"siteName": "Noruj",
-	"siteDomain": "www.noruj.com",
-	"cmsDomain": "flow.noruj.com",
+	"appName": "Noruj CMS",
+	"siteName": "My Site",
+	"cmsDir": "cms",
+	"webDir": "web",
+	"cmsWorkerName": "noruj-cms",
+	"siteWorkerName": "noruj-cms-site",
+	"deployMode": "workers-dev",
+	"siteDomain": "",
+	"cmsDomain": "",
+	"siteUrl": "http://localhost:5174",
+	"cmsUrl": "http://localhost:5173",
 	"accountId": "",
-	"d1Name": "flow",
-	"r2Bucket": "",
-	"siteWorkerName": "noruj-com",
-	"cmsWorkerName": "flow"
+	"d1Name": "noruj-cms",
+	"r2Bucket": ""
 }

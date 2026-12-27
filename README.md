@@ -1,52 +1,62 @@
-# Noruj Monorepo
+# Noruj CMS
 
-Unified repository for **Noruj**, combining both applications and centralized AI/LLM context into a single source of truth.
+**Noruj CMS** (by [noruj.com](https://noruj.com)) is an open-source, edge-native **Personal Workspace, Project Manager, Headless CMS & Public Website** built on **Svelte 5, SvelteKit, Tailwind v4, Bits UI v2, and Cloudflare Workers**.
 
-## Applications
+Track what you're learning or building privately — docs, Kanban boards, tables, calendars, sprints, and AI/RAG — and publish straight to a blazing-fast zero-database public site with your own branding.
 
-| App | Directory | Description | Local Dev URL |
-| --- | --- | --- | --- |
-| **Flow** | [`flow.noruj.com/`](./flow.noruj.com) | Owner-only workspace, Notion-style docs, Jira-lite issues/boards/calendar, and Lab Publisher | `http://localhost:5173` |
-| **Site** | [`noruj.com/`](./noruj.com) | Public lab & site (`noruj.com`, `/lab`, `/lab/[slug]`, `/videos`, `/about`) | `http://localhost:5174` |
-
-## Quick Start
+## Quick Start (npm CLI)
 
 ```sh
-# Install dependencies inside each app
-npm run install:all
-
-# Run both apps together
+npx create-noruj-cms@latest my-project
+cd my-project
+npm --prefix cms run db:migrate:local
 npm run dev
-
-# Or run one app
-npm run dev:flow
-npm run dev:site
-
-# Type-check & Svelte-check both apps
-npm run check
-
-# Build both apps
-npm run build
-
-# Deploy both apps to Cloudflare
-npm run deploy:dry-run   # preview steps
-npm run deploy           # real deploy
 ```
 
-## Centralized AI / LLM Context
+Or run non-interactively with your own folder names and domain-free `*.workers.dev` hosting:
 
-All agent instructions, MCP configuration, and documentation references live at the root so **any AI model or IDE** receives identical, up-to-date context without duplicating files inside each app:
+```sh
+npx create-noruj-cms@latest my-project \
+  --site-name "My Lab" \
+  --app-name "My Studio" \
+  --cms-dir studio \
+  --web-dir site \
+  --workers-dev \
+  --subdomain myname \
+  --owner-email you@example.com \
+  --yes
+```
 
-- [`AGENTS.md`](./AGENTS.md) — Canonical master instructions, hard rules, stack, and verification workflow.
-- [`CLAUDE.md`](./CLAUDE.md) — Pointer to `AGENTS.md` for Claude Code.
-- [`GEMINI.md`](./GEMINI.md) — Pointer to `AGENTS.md` for Gemini CLI / Antigravity.
-- [`.github/copilot-instructions.md`](./.github/copilot-instructions.md) — Pointer to `AGENTS.md` for GitHub Copilot.
-- [`.mcp.json`](./.mcp.json) — Official Svelte MCP server (`@sveltejs/mcp`) for live docs & `svelte-autofixer`.
-- [`docs/llm/bits-ui.md`](./docs/llm/bits-ui.md) — Bits UI v2 patterns and live `llms.txt` endpoints.
-- [`docs/llm/research-protocol.md`](./docs/llm/research-protocol.md) — Workflow for checking installed versions and fetching live docs via MCP / web search before coding.
+## Monorepo Layout
 
-## Repository Notes
+| Directory | Purpose | Local Dev |
+| --- | --- | --- |
+| [`cms/`](./cms) | Owner-only workspace, Tiptap v3 docs, Jira-lite databases/sprints, AI/RAG, media library (R2), dynamic site routes & theme studio | `http://localhost:5173` |
+| [`web/`](./web) | Zero-database public website reading `/api/public/*` from `FLOW_API_URL` | `http://localhost:5174` |
+| [`packages/ui/`](./packages/ui) | Internal shared design system (6 templates, 6 accent themes, Bits UI v2 primitives) — bundled directly into every scaffold | — |
+| [`packages/create-noruj-cms/`](./packages/create-noruj-cms) | The single published npm package (`npx create-noruj-cms`) | — |
+| [`scripts/`](./scripts) | Parallel dev runner, interactive setup wizard, and unified Cloudflare deploy pipeline | — |
 
-- **Database migrations:** Canonical SQL migrations live in [`flow.noruj.com/migrations/`](./flow.noruj.com/migrations).
-- **Secrets:** `.env`, `.env.*` (except examples/tests), `.dev.vars`, and `.cloudflare/` are ignored at the root — never commit them.
-- **Historical repos:** This monorepo merges the former standalone `noruj.com` and `flow.noruj.com` repositories into `noruj-official/noruj`.
+## Commands (From Repo Root)
+
+```sh
+npm run install:all     # install dependencies in cms/ and web/
+npm run setup           # interactive setup wizard (writes site.config.json)
+npm run dev             # run both apps together
+npm run check           # svelte-kit sync + svelte-check in both apps
+npm run build           # build both apps
+npm run deploy:dry-run  # preview Cloudflare deployment steps
+npm run deploy          # migrate D1 & deploy both Workers
+```
+
+## Documentation & Community
+
+- [Self-Hosting Guide](./docs/self-hosting.md) — custom domains & `*.workers.dev` setup
+- [Contributing](./CONTRIBUTING.md)
+- [Code of Conduct](./CODE_OF_CONDUCT.md)
+- [Security Policy](./SECURITY.md)
+- [Agent & MCP Instructions](./AGENTS.md) (`CLAUDE.md`, `GEMINI.md`, `.mcp.json`)
+
+## License
+
+MIT © 2026 Shaik Noor ([noruj.com](https://noruj.com)) — see [`LICENSE`](./LICENSE).

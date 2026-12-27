@@ -38,6 +38,10 @@ build/
 test-results/
 playwright-report/
 
+# Local Noruj CMS config & generated CLI template bundle
+site.config.json
+packages/create-noruj-cms/template/
+
 # Logs
 *.log
 npm-debug.log*

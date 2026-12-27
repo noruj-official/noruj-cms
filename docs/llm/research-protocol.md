@@ -5,15 +5,15 @@ Every AI model working in this monorepo (regardless of vendor or size) should fo
 ## 1. Check Installed Versions First
 
 Never assume a package version. Inspect the target app's `package.json` before writing code:
-- `flow.noruj.com/package.json`
-- `noruj.com/package.json`
+- `cms/package.json`
+- `web/package.json`
 
 Key fast-moving dependencies in this repo:
 - `svelte` (5.x), `@sveltejs/kit` (3.x), `vite` (8.x)
 - `bits-ui` (2.x)
 - `tailwindcss` (4.x), `@tailwindcss/vite`
 - `better-auth` (1.7.x)
-- `@tiptap/*` (3.x, in `flow.noruj.com`)
+- `@tiptap/*` (3.x, in `cms`)
 - `wrangler` (4.x), `@sveltejs/adapter-cloudflare` (10.x)
 
 ## 2. Fetch Authoritative Live Docs (Do Not Guess)

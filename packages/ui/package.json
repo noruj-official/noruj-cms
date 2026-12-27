@@ -1,0 +1,25 @@
+{
+	"name": "@noruj-cms/ui",
+	"version": "0.1.0",
+	"private": true,
+	"description": "Internal shared design system for Noruj CMS — bundled directly into scaffolded projects by create-noruj-cms.",
+	"license": "MIT",
+	"type": "module",
+	"author": "Shaik Noor (noruj.com)",
+	"keywords": ["noruj-cms", "design-system", "svelte5", "tailwindcss", "bits-ui"],
+	"files": ["src", "README.md"],
+	"exports": {
+		".": "./src/index.ts",
+		"./tokens.css": "./src/tokens.css",
+		"./templates.css": "./src/templates.css",
+		"./theme": "./src/theme.ts",
+		"./templates": "./src/templates.ts",
+		"./motion": "./src/motion.ts",
+		"./styles": "./src/styles.ts",
+		"./components/*": "./src/components/*"
+	},
+	"peerDependencies": {
+		"bits-ui": "^2.0.0",
+		"svelte": "^5.0.0"
+	}
+}

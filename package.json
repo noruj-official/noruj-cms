@@ -1,18 +1,21 @@
 {
-	"name": "noruj-workspace",
+	"name": "noruj-cms-workspace",
+	"version": "0.1.0",
 	"private": true,
+	"description": "Noruj CMS by noruj.com — open-source personal workspace, project manager, headless CMS, and edge-native public site on Cloudflare Workers.",
+	"license": "MIT",
 	"type": "module",
 	"scripts": {
-		"install:all": "npm --prefix flow.noruj.com install && npm --prefix noruj.com install",
-		"install:flow": "npm --prefix flow.noruj.com install",
-		"install:site": "npm --prefix noruj.com install",
+		"install:all": "npm --prefix cms install && npm --prefix web install",
+		"install:cms": "npm --prefix cms install",
+		"install:web": "npm --prefix web install",
 		"dev": "node scripts/dev-all.mjs",
-		"dev:flow": "npm --prefix flow.noruj.com run dev -- --port 5173",
-		"dev:site": "npm --prefix noruj.com run dev -- --port 5174",
-		"check": "npm --prefix flow.noruj.com run check && npm --prefix noruj.com run check",
-		"build": "npm --prefix flow.noruj.com run build && npm --prefix noruj.com run build",
+		"dev:cms": "npm --prefix cms run dev -- --port 5173",
+		"dev:web": "npm --prefix web run dev -- --port 5174",
+		"check": "npm --prefix cms run check && npm --prefix web run check",
+		"build": "npm --prefix cms run build && npm --prefix web run build",
+		"setup": "node scripts/setup.mjs",
 		"deploy": "node scripts/deploy-all.mjs",
-		"deploy:dry-run": "node scripts/deploy-all.mjs --dry-run",
-		"setup": "node scripts/setup.mjs"
+		"deploy:dry-run": "node scripts/deploy-all.mjs --dry-run"
 	}
 }

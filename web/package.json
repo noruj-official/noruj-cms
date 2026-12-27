@@ -1,0 +1,58 @@
+{
+	"name": "noruj-cms-site",
+	"version": "1.0.0",
+	"private": true,
+	"type": "module",
+	"imports": {
+		"#lib/*.svelte": "./src/lib/*.svelte",
+		"#lib/*": [
+			"./src/lib/*.ts",
+			"./src/lib/*.js",
+			"./src/lib/*/index.ts",
+			"./src/lib/*"
+		]
+	},
+	"scripts": {
+		"dev": "vite dev",
+		"build": "vite build",
+		"preview": "wrangler dev",
+		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+		"test": "node --test tests/*.test.ts",
+		"types": "wrangler types && svelte-kit sync"
+	},
+	"devDependencies": {
+		"@cloudflare/workers-types": "^5.20261216.1",
+		"@sveltejs/adapter-cloudflare": "^10.0.1",
+		"@sveltejs/kit": "^3.5.3",
+		"@sveltejs/ts-content-mapper": "^0.2.1",
+		"@sveltejs/vite-plugin-svelte": "^7.3.3",
+		"@tailwindcss/typography": "^0.5.20",
+		"@tailwindcss/vite": "^4.3.5",
+		"cf": "^1.1.0",
+		"svelte": "^5.61.1",
+		"svelte-check": "^4.8.1",
+		"tailwindcss": "^4.3.5",
+		"typescript": "^7.1.2",
+		"vite": "^8.4.4",
+		"wrangler": "^4.176.0"
+	},
+	"dependencies": {
+		"@fontsource-variable/inter": "^5.3.2",
+		"@fontsource/instrument-serif": "^5.3.1",
+		"@fontsource/jetbrains-mono": "^5.3.1",
+		"@lucide/svelte": "^1.94.0",
+		"bits-ui": "^2.24.3",
+		"highlight.js": "^11.13.0",
+		"marked": "^18.4.2",
+		"motion": "^15.0.3",
+		"zod": "^4.6.7"
+	},
+	"overrides": {
+		"esbuild": "^0.28.2"
+	},
+	"allowScripts": {
+		"esbuild@0.28.2": true,
+		"fsevents@2.3.3": true,
+		"workerd@1.20261216.1": true
+	}
+}

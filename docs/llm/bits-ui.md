@@ -1,6 +1,6 @@
 # Bits UI v2 — LLM Context & Reference
 
-Both `noruj.com` and `flow.noruj.com` use **Bits UI v2** (`bits-ui` `^2.24.3`).
+Both `web` and `cms` use **Bits UI v2** (`bits-ui` `^2.24.3`).
 
 ## Live Machine-Readable Docs (`llms.txt`)
 

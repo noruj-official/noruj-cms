@@ -1,28 +1,32 @@
-# Noruj Monorepo — Master Agent Instructions
+# Noruj CMS Monorepo — Master Agent Instructions
 
-This is the single source of truth for **every AI coding agent and LLM** working in this monorepo (`noruj.com` + `flow.noruj.com`). Keep all shared rules, context pointers, and MCP configuration here at the repository root — do not duplicate agent rules inside sub-apps.
+This is the single source of truth for **every AI coding agent and LLM** working in **Noruj CMS** (created by [noruj.com](https://noruj.com), MIT License). Keep all shared rules, context pointers, and MCP configuration here at the repository root — do not duplicate agent rules inside sub-apps.
 
 ## Monorepo Architecture
 
-| App | Path | Purpose | Dev Port |
+| App / Package | Path | Purpose | Dev Port |
 | --- | --- | --- | --- |
-| **Flow** | `flow.noruj.com/` | Owner-only workspace, Notion-like docs, Jira-lite issues/boards/calendar, and Lab Publisher | `5173` |
-| **Site** | `noruj.com/` | Public lab & marketing site (`noruj.com`, `/lab`, `/lab/[slug]`, `/videos`, `/about`) | `5174` |
+| **CMS / Workspace** | `cms/` | Owner-only workspace, Notion-like docs, Jira-lite issues/boards/calendar, AI/RAG, and Lab Publisher | `5173` |
+| **Public Site** | `web/` | Zero-database public website reading published content over HTTP (`FLOW_API_URL`) | `5174` |
+| **Shared UI** | `packages/ui/` | Internal shared Tailwind v4 tokens, 6 templates, 6 accent themes, motion helpers, Bits UI v2 primitives (bundled by `create-noruj-cms`) | — |
+| **CLI Scaffolder** | `packages/create-noruj-cms/` | Single published npm package (`npx create-noruj-cms`) that scaffolds custom-branded Noruj CMS repos | — |
 
-- **Shared backend direction:** Single Cloudflare D1 database (canonical schema & SQL migrations live in `flow.noruj.com/migrations/`), R2 media storage, and Better Auth (`camelCase` auth columns).
+- **Backend:** Single Cloudflare D1 database (canonical schema & SQL migrations live in `cms/migrations/`), optional R2 media storage (`FILES`), Workers AI, and Better Auth (`camelCase` auth columns).
+- **Config:** Runtime branding, folder names (`cmsDir`, `webDir`), and deploy target (`workers-dev` or `custom-domain`) live in `site.config.json` (git-ignored; see `site.config.example.json`).
 - **Root commands:**
   - `npm run dev` — run both apps via `scripts/dev-all.mjs`
-  - `npm run dev:flow` / `npm run dev:site` — run one app
+  - `npm run dev:cms` / `npm run dev:web` — run one app
   - `npm run check` — run `svelte-kit sync && svelte-check` in both apps
   - `npm run build` — build both apps
+  - `npm run setup` — interactive config wizard (custom domains or `*.workers.dev`)
+  - `npm run deploy:dry-run` / `npm run deploy` — unified Cloudflare deploy pipeline
 
-## Configured MCP & Skills (Use Maximum Context!)
+## Configured MCP & Skills
 
 1. **Svelte MCP Server** (`.mcp.json` → `npx -y @sveltejs/mcp`):
    - `list-sections` — discover available Svelte 5 & SvelteKit documentation sections.
-   - `get-documentation` — fetch official up-to-date docs for any section before writing non-trivial Svelte/SvelteKit code.
+   - `get-documentation` — fetch official up-to-date docs before writing non-trivial Svelte/SvelteKit code.
    - `svelte-autofixer` — **REQUIRED** on every created or edited `.svelte` / `.svelte.ts` file; fix all reported issues and re-run until clean.
-   - `playground-link` — generate shareable Svelte playground repros when helpful.
 2. **Svelte Skills** (when installed in the agent environment):
    - `svelte-code-writer` — Svelte 5 documentation lookup and code analysis.
    - `svelte-core-bestpractices` — modern Svelte 5 reactivity, event handling, styling, and library integration.
@@ -30,35 +34,34 @@ This is the single source of truth for **every AI coding agent and LLM** working
    - Local guide: [docs/llm/bits-ui.md](./docs/llm/bits-ui.md).
    - Live root index: `https://bits-ui.com/llms.txt`
    - Full consolidated docs: `https://bits-ui.com/docs/llms.txt`
-   - Per-component docs: `https://bits-ui.com/docs/components/<name>/llms.txt`
 4. **Live Web Research Protocol**:
-   - See [docs/llm/research-protocol.md](./docs/llm/research-protocol.md). Before relying on memory for Svelte 5, SvelteKit 3, Bits UI v2, Tailwind v4, Better Auth, Tiptap v3, or Cloudflare Workers/D1/R2 APIs, check the installed version in the app's `package.json`, fetch the latest official docs via MCP / `llms.txt` / web search, and verify locally.
+   - See [docs/llm/research-protocol.md](./docs/llm/research-protocol.md).
 
 ## Hard Rules (Always Enforce)
 
-1. **No remote mutations without explicit approval:** Never run `cf deploy`, `wrangler deploy`, remote D1 migrations, or push to Git unless the owner explicitly asks.
-2. **Svelte 5 + SvelteKit 3 standards:**
-   - Use runes (`$state`, `$derived`, `$effect` only when synchronizing with external systems, `$props`, `$bindable`).
+1. **No hardcoded personal branding or account IDs:** Never hardcode domains, emails, worker names, or Cloudflare account IDs. Read from `site.config.json` / environment variables.
+2. **No remote mutations without explicit approval:** Never run `cf deploy`, `wrangler deploy`, remote D1 migrations, `npm publish`, or push to Git unless the owner explicitly asks.
+3. **Svelte 5 + SvelteKit 3 standards:**
+   - Use runes (`$state`, `$derived`, `$effect` only for external sync, `$props`, `$bindable`).
    - Use `{@attach}` instead of `use:action` where applicable.
-   - Use standard `class={[...]}` / clsx arrays, keyed `{#each items as item (item.id)}`, and `{#snippet}` instead of `<slot>`.
+   - Use standard `class={[...]}` arrays, keyed `{#each items as item (item.id)}`, and `{#snippet}` instead of `<slot>`.
    - Avoid legacy Svelte 4 syntax (`export let`, `on:*`, `class:`, `svelte/store`).
    - Run `svelte-autofixer` on modified `.svelte` files.
-3. **Bits UI v2 & Overlays:**
+4. **Bits UI v2 & Overlays:**
    - Always use Bits UI v2 components for dialogs, alert dialogs, popovers, dropdown menus, comboboxes, tooltips, tabs, and drawers.
-   - For animated overlays, use `forceMount` + `{#snippet child({ props, open })}` + `svelte/transition` (`fade`/`fly`/`slide`).
    - Do not hand-roll `role="dialog"`, `role="menu"`, or custom focus traps.
-4. **Tailwind v4 & Design Consistency:**
-   - Prefer existing Noruj design tokens (warm editorial palette, `Inter Variable`, `Instrument Serif`, `JetBrains Mono`) and `@lucide/svelte` icons over ad-hoc colors or emojis.
-5. **Security & CSP (`flow.noruj.com`):**
-   - Preserve strict CSP (no inline `<script>` / `<style>`, no `{@html}` with untrusted data, explicit `img-src`).
-   - Every `flow.noruj.com` SQL query must scope by `user_id` and keep tenant-isolation tests passing.
-6. **Database Schema & Migrations:**
-   - **Canonical migrations (`flow.noruj.com/migrations/`):** add sequential SQL migration files (e.g., `0013_*.sql`) and apply locally with `npm --prefix flow.noruj.com run db:migrate:local`.
-7. **Secrets:** Never commit `.env`, `.env.*` (except `.example`/`.test`), `.dev.vars`, or local `.cloudflare/state`.
+5. **Tailwind v4 & Design Consistency:**
+   - Prefer shared `@noruj-cms/ui` semantic tokens (`Inter Variable`, `Instrument Serif`, `JetBrains Mono`) and `@lucide/svelte` icons.
+6. **Security & CSP:**
+   - Preserve strict CSP (no untrusted `{@html}`, explicit `img-src`/`connect-src`).
+   - Every `cms/` SQL query must scope by `user_id` and keep tenant-isolation tests passing.
+7. **Database Schema & Migrations:**
+   - Add sequential SQL migration files in `cms/migrations/` and apply locally with `npm --prefix cms run db:migrate:local`.
+8. **Secrets:** Never commit `.env`, `.env.*` (except `.example`/`.test`), `.dev.vars`, `site.config.json`, or local `.cloudflare/state`.
 
 ## Verification Before Finishing
 
 - Run `npm run check` (or the specific app's `check` script) after code changes.
-- Run unit tests in `flow.noruj.com` when touching `flow.noruj.com`: `npm --prefix flow.noruj.com run test:unit -- --run`.
-- Run `npm --prefix noruj.com run test` when touching `noruj.com`.
+- Run unit tests when touching `cms/`: `npm --prefix cms run test:unit -- --run`.
+- Run `npm --prefix web run test` when touching `web/`.
 - Run `svelte-autofixer` via the Svelte MCP on any modified `.svelte` file.

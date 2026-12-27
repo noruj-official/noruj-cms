@@ -1,0 +1,29 @@
+{
+	"name": "create-noruj-cms",
+	"version": "0.1.0",
+	"description": "Scaffold a complete Noruj CMS monorepo (CMS/Workspace + zero-DB Public Site + shared UI) on Cloudflare Workers.",
+	"license": "MIT",
+	"type": "module",
+	"author": "Shaik Noor (noruj.com)",
+	"bin": {
+		"create-noruj-cms": "./bin/cli.mjs"
+	},
+	"files": ["bin", "scripts", "template", "README.md"],
+	"engines": {
+		"node": ">=20"
+	},
+	"keywords": [
+		"noruj-cms",
+		"cms",
+		"cloudflare-workers",
+		"sveltekit",
+		"d1",
+		"r2",
+		"starter",
+		"cli"
+	],
+	"scripts": {
+		"bundle-template": "node scripts/bundle-template.mjs",
+		"prepublishOnly": "node scripts/bundle-template.mjs"
+	}
+}

@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 /**
- * Interactive & CLI-driven dual-domain setup for the Noruj Platform (Public Website + Flow CMS/PM).
+ * Interactive & CLI-driven setup wizard for Noruj CMS (CMS / Workspace + Public Site).
+ * Supports both custom domains and domain-free `*.workers.dev` deploys.
  *
  * Usage:
  *   npm run setup
- *   npm run setup -- --site-domain example.com --cms-domain cms.example.com --site-name "Acme" --app-name "Acme Flow" --owner-email you@example.com
+ *   npm run setup -- --site-name "Acme" --app-name "Acme CMS" --site-domain example.com --cms-domain cms.example.com --owner-email you@example.com
+ *   npm run setup -- --workers-dev --cms-worker my-cms --site-worker my-site --subdomain myname --owner-email you@example.com
  *   npm run setup -- --dry-run
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -16,8 +18,6 @@ import { spawnSync } from 'node:child_process';
 
 const ROOT = process.cwd();
 const CONFIG_PATH = resolve(ROOT, 'site.config.json');
-const FLOW_ENV_PATH = resolve(ROOT, 'flow.noruj.com/.env.production');
-const SITE_ENV_PATH = resolve(ROOT, 'noruj.com/.env.production');
 
 function parseArgs(argv) {
 	const args = {};
@@ -48,8 +48,8 @@ function isValidDomain(domain) {
 	return /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/i.test(domain);
 }
 
-function slugifyWorker(domain, fallback) {
-	const cleaned = domain
+function slugifyWorker(raw, fallback) {
+	const cleaned = String(raw ?? '')
 		.toLowerCase()
 		.replace(/[^a-z0-9]+/g, '-')
 		.replace(/^-+|-+$/g, '')
@@ -66,9 +66,9 @@ function readExistingConfig() {
 	}
 }
 
-function detectCloudflareAccountId() {
+function detectCloudflareAccountId(cwd) {
 	const res = spawnSync('npx', ['cf', 'auth', 'whoami', '--json'], {
-		cwd: resolve(ROOT, 'noruj.com'),
+		cwd,
 		stdio: 'pipe',
 		encoding: 'utf8'
 	});
@@ -112,20 +112,35 @@ function mergeDotEnv(filePath, defaults, dryRun) {
 async function main() {
 	const flags = parseArgs(process.argv.slice(2));
 	const dryRun = Boolean(flags['dry-run']);
-	const nonInteractive = Boolean(flags.yes || (flags['site-domain'] && flags['cms-domain']));
 	const current = readExistingConfig();
 
-	console.log('\n=== Noruj Dual-Domain Setup ===');
-	console.log('Configure your public website and Flow CMS/PM on separate domains.\n');
+	const cmsDir = String(flags['cms-dir'] || current.cmsDir || 'cms').trim();
+	const webDir = String(flags['web-dir'] || current.webDir || 'web').trim();
+	const cmsEnvPath = resolve(ROOT, cmsDir, '.env.production');
+	const webEnvPath = resolve(ROOT, webDir, '.env.production');
 
-	const detectedAccountId = flags['account-id'] || current.accountId || detectCloudflareAccountId();
+	const hasDomainFlags = Boolean(flags['site-domain'] && flags['cms-domain']);
+	const hasWorkersDevFlag = Boolean(flags['workers-dev']);
+	const nonInteractive = Boolean(flags.yes || hasDomainFlags || hasWorkersDevFlag);
 
+	console.log('\n=== Noruj CMS Setup ===');
+	console.log('Configure your CMS workspace and public website (custom domain or *.workers.dev).\n');
+
+	const detectedAccountId =
+		flags['account-id'] ||
+		current.accountId ||
+		detectCloudflareAccountId(resolve(ROOT, existsSync(resolve(ROOT, webDir)) ? webDir : '.'));
+
+	let deployMode = hasWorkersDevFlag ? 'workers-dev' : hasDomainFlags ? 'custom-domain' : current.deployMode || 'custom-domain';
+	let siteName = String(flags['site-name'] || current.siteName || 'My Site').trim();
+	let appName = String(flags['app-name'] || current.appName || `${siteName} CMS`).trim();
 	let siteDomain = normalizeDomain(flags['site-domain'] || current.siteDomain || '');
 	let cmsDomain = normalizeDomain(flags['cms-domain'] || current.cmsDomain || '');
-	let siteName = String(flags['site-name'] || current.siteName || 'My Lab').trim();
-	let appName = String(flags['app-name'] || current.appName || `${siteName} Flow`).trim();
+	let subdomain = String(flags.subdomain || '').trim().toLowerCase().replace(/\.workers\.dev$/, '');
+	let cmsWorkerName = slugifyWorker(flags['cms-worker'] || current.cmsWorkerName || appName, 'noruj-cms');
+	let siteWorkerName = slugifyWorker(flags['site-worker'] || current.siteWorkerName || siteName, 'noruj-cms-site');
 	let accountId = String(detectedAccountId || '').trim();
-	let d1Name = String(flags['d1-name'] || current.d1Name || 'flow').trim();
+	let d1Name = String(flags['d1-name'] || current.d1Name || cmsWorkerName).trim();
 	let r2Bucket = String(flags['r2-bucket'] || current.r2Bucket || '').trim();
 	let ownerEmail = String(flags['owner-email'] || '').trim();
 
@@ -139,11 +154,29 @@ async function main() {
 			};
 
 			siteName = await ask('Public site brand name', siteName);
-			appName = await ask('CMS / Flow workspace name', appName || `${siteName} Flow`);
-			siteDomain = normalizeDomain(await ask('Public website domain (e.g. www.example.com)', siteDomain || 'www.example.com'));
-			cmsDomain = normalizeDomain(await ask('CMS / Flow domain (e.g. flow.example.com)', cmsDomain || `flow.${siteDomain.replace(/^www\./, '')}`));
-			accountId = await ask('Cloudflare Account ID (blank to keep existing)', accountId);
-			d1Name = await ask('Cloudflare D1 database name', d1Name);
+			appName = await ask('CMS workspace name', appName || `${siteName} CMS`);
+			const modeAnswer = (await ask('Deploy mode ("custom-domain" or "workers-dev")', deployMode)).toLowerCase();
+			deployMode = modeAnswer.startsWith('w') ? 'workers-dev' : 'custom-domain';
+
+			if (deployMode === 'custom-domain') {
+				siteDomain = normalizeDomain(await ask('Public website domain (e.g. www.example.com)', siteDomain || 'www.example.com'));
+				cmsDomain = normalizeDomain(
+					await ask('CMS domain (e.g. cms.example.com)', cmsDomain || `cms.${siteDomain.replace(/^www\./, '')}`)
+				);
+				cmsWorkerName = slugifyWorker(cmsDomain, cmsWorkerName);
+				siteWorkerName = slugifyWorker(siteDomain, siteWorkerName);
+			} else {
+				siteDomain = '';
+				cmsDomain = '';
+				cmsWorkerName = slugifyWorker(await ask('CMS Worker name', cmsWorkerName), 'noruj-cms');
+				siteWorkerName = slugifyWorker(await ask('Public site Worker name', siteWorkerName), 'noruj-cms-site');
+				subdomain = (await ask('Your Cloudflare *.workers.dev subdomain (e.g. myname)', subdomain))
+					.toLowerCase()
+					.replace(/\.workers\.dev$/, '');
+			}
+
+			accountId = await ask('Cloudflare Account ID (blank to auto-detect on deploy)', accountId);
+			d1Name = await ask('Cloudflare D1 database name', d1Name || cmsWorkerName);
 			r2Bucket = await ask('Cloudflare R2 bucket name (optional, blank to skip)', r2Bucket);
 			ownerEmail = await ask('Owner email(s) for CMS login (comma-separated)', ownerEmail);
 		} finally {
@@ -151,34 +184,53 @@ async function main() {
 		}
 	}
 
-	if (!isValidDomain(siteDomain)) {
-		console.error(`Invalid website domain: "${siteDomain}"`);
-		process.exit(1);
-	}
-	if (!isValidDomain(cmsDomain)) {
-		console.error(`Invalid CMS domain: "${cmsDomain}"`);
-		process.exit(1);
-	}
-	if (siteDomain === cmsDomain) {
-		console.error('Website domain and CMS domain must be different.');
-		process.exit(1);
+	let cmsUrl = '';
+	let siteUrl = '';
+
+	if (deployMode === 'custom-domain') {
+		if (!isValidDomain(siteDomain)) {
+			console.error(`Invalid website domain: "${siteDomain}"`);
+			process.exit(1);
+		}
+		if (!isValidDomain(cmsDomain)) {
+			console.error(`Invalid CMS domain: "${cmsDomain}"`);
+			process.exit(1);
+		}
+		if (siteDomain === cmsDomain) {
+			console.error('Website domain and CMS domain must be different.');
+			process.exit(1);
+		}
+		cmsUrl = `https://${cmsDomain}`;
+		siteUrl = `https://${siteDomain}`;
+	} else {
+		if (!subdomain) {
+			console.error('Subdomain is required for workers-dev mode (e.g. --subdomain myname).');
+			process.exit(1);
+		}
+		cmsUrl = `https://${cmsWorkerName}.${subdomain}.workers.dev`;
+		siteUrl = `https://${siteWorkerName}.${subdomain}.workers.dev`;
 	}
 
 	const config = {
 		appName,
 		siteName,
+		cmsDir,
+		webDir,
+		deployMode,
 		siteDomain,
 		cmsDomain,
+		siteUrl,
+		cmsUrl,
 		accountId,
 		d1Name,
 		r2Bucket,
-		siteWorkerName: current.siteWorkerName || slugifyWorker(siteDomain, 'site'),
-		cmsWorkerName: current.cmsWorkerName || slugifyWorker(cmsDomain, 'cms')
+		siteWorkerName,
+		cmsWorkerName
 	};
 
 	console.log('\nPlanned configuration:');
-	console.log(`  Public site:  https://${siteDomain}  (worker: ${config.siteWorkerName})`);
-	console.log(`  CMS / Flow:   https://${cmsDomain}   (worker: ${config.cmsWorkerName})`);
+	console.log(`  Public site:  ${siteUrl}  (dir: ${webDir}/, worker: ${config.siteWorkerName})`);
+	console.log(`  CMS app:      ${cmsUrl}   (dir: ${cmsDir}/, worker: ${config.cmsWorkerName})`);
 	console.log(`  Brand / App:  ${siteName} / ${appName}`);
 	console.log(`  D1 Database:  ${d1Name}${r2Bucket ? `   R2 Bucket: ${r2Bucket}` : '   (R2 skipped)'}`);
 
@@ -190,8 +242,8 @@ async function main() {
 	writeFileSync(CONFIG_PATH, JSON.stringify(config, null, '\t') + '\n', 'utf8');
 	console.log(`\n✓ Wrote ${CONFIG_PATH}`);
 
-	const flowAdded = mergeDotEnv(
-		FLOW_ENV_PATH,
+	const cmsAdded = mergeDotEnv(
+		cmsEnvPath,
 		{
 			BETTER_AUTH_SECRET: randomBytes(32).toString('base64url'),
 			GOOGLE_CLIENT_ID: 'REPLACE_WITH_GOOGLE_CLIENT_ID',
@@ -199,30 +251,31 @@ async function main() {
 			ALLOWED_EMAILS: ownerEmail || 'you@example.com',
 			FLOW_D1_NAME: d1Name,
 			FLOW_R2_BUCKET: r2Bucket || 'REPLACE_WITH_R2_BUCKET',
-			SITE_URL: `https://${siteDomain}`
+			SITE_URL: siteUrl
 		},
 		dryRun
 	);
-	console.log(`✓ Updated flow.noruj.com/.env.production (${flowAdded} new key(s) added)`);
+	console.log(`✓ Updated ${cmsDir}/.env.production (${cmsAdded} new key(s) added)`);
 
-	const siteAdded = mergeDotEnv(
-		SITE_ENV_PATH,
+	const webAdded = mergeDotEnv(
+		webEnvPath,
 		{
-			PUBLIC_BASE_URL: `https://${siteDomain}`,
-			FLOW_API_URL: `https://${cmsDomain}`,
+			PUBLIC_BASE_URL: siteUrl,
+			FLOW_API_URL: cmsUrl,
 			PUBLIC_TURNSTILE_SITE_KEY: 'REPLACE_WITH_TURNSTILE_SITE_KEY',
 			TURNSTILE_SECRET_KEY: 'REPLACE_WITH_TURNSTILE_SECRET_KEY',
 			YOUTUBE_API_KEY: 'REPLACE_WITH_YOUTUBE_API_KEY'
 		},
 		dryRun
 	);
-	console.log(`✓ Updated noruj.com/.env.production (${siteAdded} new key(s) added)`);
+	console.log(`✓ Updated ${webDir}/.env.production (${webAdded} new key(s) added)`);
 
 	console.log('\nNext steps:');
-	console.log(`  1. Add this Google OAuth redirect URI in Google Cloud Console:`);
-	console.log(`     https://${cmsDomain}/api/auth/callback/google`);
-	console.log('  2. Fill in GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in flow.noruj.com/.env.production');
-	console.log('  3. Ensure both domains are on your Cloudflare account, then run:');
+	console.log('  1. Add this Google OAuth redirect URI in Google Cloud Console:');
+	console.log(`     ${cmsUrl}/api/auth/callback/google`);
+	console.log(`  2. Fill in GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in ${cmsDir}/.env.production`);
+	console.log('  3. Run: npx cf auth login');
+	console.log('  4. Preview and deploy:');
 	console.log('     npm run deploy:dry-run');
 	console.log('     npm run deploy\n');
 }

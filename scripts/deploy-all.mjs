@@ -3,10 +3,6 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const ROOT = process.cwd();
-const FLOW_DIR = resolve(ROOT, 'flow.noruj.com');
-const SITE_DIR = resolve(ROOT, 'noruj.com');
-const FLOW_ENV = resolve(FLOW_DIR, '.env.production');
-const SITE_ENV = resolve(SITE_DIR, '.env.production');
 const SITE_CONFIG_PATH = resolve(ROOT, 'site.config.json');
 const DRY_RUN = process.argv.includes('--dry-run');
 
@@ -20,13 +16,21 @@ function loadSiteConfig() {
 }
 
 const siteConfig = loadSiteConfig();
-const FLOW_D1_NAME = process.env.FLOW_D1_NAME || siteConfig.d1Name || 'flow';
-const CMS_DOMAIN = process.env.CMS_DOMAIN || siteConfig.cmsDomain || 'flow.noruj.com';
-const SITE_DOMAIN = process.env.SITE_DOMAIN || siteConfig.siteDomain || 'www.noruj.com';
-const FLOW_API_URL = process.env.FLOW_API_URL || `https://${CMS_DOMAIN}`;
-const SITE_URL = process.env.SITE_URL || `https://${SITE_DOMAIN}`;
+const CMS_DIR_NAME = siteConfig.cmsDir || 'cms';
+const WEB_DIR_NAME = siteConfig.webDir || 'web';
+const CMS_DIR = resolve(ROOT, CMS_DIR_NAME);
+const WEB_DIR = resolve(ROOT, WEB_DIR_NAME);
+const CMS_ENV = resolve(CMS_DIR, '.env.production');
+const WEB_ENV = resolve(WEB_DIR, '.env.production');
 
-const FLOW_SECRET_KEYS = [
+const FLOW_D1_NAME = process.env.FLOW_D1_NAME || siteConfig.d1Name || 'noruj-cms';
+const CMS_DOMAIN = (process.env.CMS_DOMAIN || siteConfig.cmsDomain || '').trim();
+const SITE_DOMAIN = (process.env.SITE_DOMAIN || siteConfig.siteDomain || '').trim();
+const CMS_URL = (process.env.CMS_URL || siteConfig.cmsUrl || (CMS_DOMAIN ? `https://${CMS_DOMAIN}` : 'http://localhost:5173')).replace(/\/+$/, '');
+const SITE_URL = (process.env.SITE_URL || siteConfig.siteUrl || (SITE_DOMAIN ? `https://${SITE_DOMAIN}` : 'http://localhost:5174')).replace(/\/+$/, '');
+const FLOW_API_URL = (process.env.FLOW_API_URL || CMS_URL).replace(/\/+$/, '');
+
+const CMS_SECRET_KEYS = [
 	'BETTER_AUTH_SECRET',
 	'GOOGLE_CLIENT_ID',
 	'GOOGLE_CLIENT_SECRET',
@@ -34,7 +38,7 @@ const FLOW_SECRET_KEYS = [
 	'OPENROUTER_API_KEY'
 ];
 
-const SITE_SECRET_KEYS = [
+const WEB_SECRET_KEYS = [
 	'PUBLIC_BASE_URL',
 	'PUBLIC_TURNSTILE_SITE_KEY',
 	'TURNSTILE_SECRET_KEY',
@@ -100,7 +104,11 @@ function parseJsonFromCf(stdout) {
 
 function ensureAuth() {
 	console.log('1/5 Checking Cloudflare authentication (cf)...');
-	const check = spawnSync('npx', ['cf', 'auth', 'whoami', '--json'], { cwd: SITE_DIR, stdio: 'pipe', encoding: 'utf8' });
+	if (DRY_RUN) {
+		console.log('   [dry-run] Skipping live auth check');
+		return;
+	}
+	const check = spawnSync('npx', ['cf', 'auth', 'whoami', '--json'], { cwd: WEB_DIR, stdio: 'pipe', encoding: 'utf8' });
 	if (check.status !== 0) {
 		console.error('Not logged in to Cloudflare. Run: npx cf auth login');
 		process.exit(1);
@@ -115,23 +123,23 @@ function ensureAuth() {
 	} catch {}
 }
 
-function ensureFlowD1(flowVars) {
-	console.log(`2/5 Checking Flow D1 database '${FLOW_D1_NAME}' (cf)...`);
-	if (flowVars.FLOW_D1_ID && !flowVars.FLOW_D1_ID.startsWith('REPLACE_')) {
-		console.log(`   Using configured FLOW_D1_ID=${flowVars.FLOW_D1_ID}`);
-		return flowVars.FLOW_D1_ID;
+function ensureD1(cmsVars) {
+	console.log(`2/5 Checking D1 database '${FLOW_D1_NAME}' (cf)...`);
+	if (cmsVars.FLOW_D1_ID && !cmsVars.FLOW_D1_ID.startsWith('REPLACE_')) {
+		console.log(`   Using configured FLOW_D1_ID=${cmsVars.FLOW_D1_ID}`);
+		return cmsVars.FLOW_D1_ID;
 	}
 	if (DRY_RUN) {
-		console.log(`   [dry-run] Would look up or create D1 '${FLOW_D1_NAME}' via cf (never touches legacy 'noruj-lab')`);
+		console.log(`   [dry-run] Would look up or create D1 '${FLOW_D1_NAME}' via cf`);
 		return 'REPLACE_WITH_D1_DATABASE_ID';
 	}
-	const listOut = run(FLOW_DIR, ['cf', 'd1', 'list', '--name', FLOW_D1_NAME, '-q'], { stdio: 'pipe' });
+	const listOut = run(CMS_DIR, ['cf', 'd1', 'list', '--name', FLOW_D1_NAME, '-q'], { stdio: 'pipe' });
 	const list = parseJsonFromCf(listOut);
 	let db = Array.isArray(list) ? list.find((d) => d.name === FLOW_D1_NAME) : undefined;
 	if (!db) {
 		console.log(`   Creating D1 database '${FLOW_D1_NAME}'...`);
-		run(FLOW_DIR, ['cf', 'd1', 'create', '--name', FLOW_D1_NAME]);
-		const afterOut = run(FLOW_DIR, ['cf', 'd1', 'list', '--name', FLOW_D1_NAME, '-q'], { stdio: 'pipe' });
+		run(CMS_DIR, ['cf', 'd1', 'create', '--name', FLOW_D1_NAME]);
+		const afterOut = run(CMS_DIR, ['cf', 'd1', 'list', '--name', FLOW_D1_NAME, '-q'], { stdio: 'pipe' });
 		const after = parseJsonFromCf(afterOut);
 		db = Array.isArray(after) ? after.find((d) => d.name === FLOW_D1_NAME) : undefined;
 	}
@@ -140,60 +148,61 @@ function ensureFlowD1(flowVars) {
 	return db.uuid;
 }
 
-function deployFlow(d1Id, flowVars) {
-	console.log(`3/5 Migrating D1 & deploying ${CMS_DOMAIN} (cf)...`);
-	const r2 = flowVars.FLOW_R2_BUCKET || siteConfig.r2Bucket;
+function deployCms(d1Id, cmsVars) {
+	console.log(`3/5 Migrating D1 & deploying CMS (${CMS_URL})...`);
+	const r2 = cmsVars.FLOW_R2_BUCKET || siteConfig.r2Bucket;
 	const hasR2 = Boolean(r2 && !r2.startsWith('REPLACE_'));
 	if (!hasR2) {
-		console.warn('   ⚠️  FLOW_R2_BUCKET is not configured yet (placeholder). Deploying Flow WITHOUT R2 FILES binding.');
+		console.warn('   ⚠️  FLOW_R2_BUCKET is not configured yet. Deploying CMS without R2 FILES binding.');
 	}
 
-	const tmpSecrets = resolve(FLOW_DIR, '.env.deploy.tmp');
+	const tmpSecrets = resolve(CMS_DIR, '.env.deploy.tmp');
 	try {
-		run(FLOW_DIR, ['cf', 'd1', 'migrations', 'apply', d1Id, '--dir', 'migrations']);
+		run(CMS_DIR, ['cf', 'd1', 'migrations', 'apply', d1Id, '--dir', 'migrations']);
 
-		const openRouterKey = flowVars.OPENROUTER_API_KEY;
+		const openRouterKey = cmsVars.OPENROUTER_API_KEY;
 		const hasOpenRouterKey = Boolean(openRouterKey && !openRouterKey.startsWith('REPLACE_'));
 		const buildEnv = {
 			CMS_DOMAIN,
 			SITE_DOMAIN,
+			CMS_URL,
 			SITE_URL,
 			FLOW_D1_NAME,
 			FLOW_D1_ID: d1Id,
 			...(hasR2 ? { FLOW_R2_BUCKET: r2 } : {}),
 			...(hasOpenRouterKey ? { OPENROUTER_API_KEY: openRouterKey } : {})
 		};
-		run(FLOW_DIR, ['vite', 'build', '--mode', 'production'], { env: buildEnv });
+		run(CMS_DIR, ['vite', 'build', '--mode', 'production'], { env: buildEnv });
 
-		const count = writeFilteredSecrets(FLOW_ENV, FLOW_SECRET_KEYS, tmpSecrets);
-		console.log(`   Passing ${count} active Flow secrets (excluding placeholder/resource vars).`);
-		run(FLOW_DIR, ['cf', 'deploy', '--secrets-file', tmpSecrets], { env: buildEnv });
+		const count = writeFilteredSecrets(CMS_ENV, CMS_SECRET_KEYS, tmpSecrets);
+		console.log(`   Passing ${count} active CMS secrets.`);
+		run(CMS_DIR, ['cf', 'deploy', '--secrets-file', tmpSecrets], { env: buildEnv });
 	} finally {
 		rmSync(tmpSecrets, { force: true });
 	}
 }
 
-function deploySite() {
-	console.log(`4/5 Building & deploying ${SITE_DOMAIN} (zero-DB, FLOW_API_URL=${FLOW_API_URL})...`);
+function deployWeb() {
+	console.log(`4/5 Building & deploying public site (${SITE_URL}, FLOW_API_URL=${FLOW_API_URL})...`);
 	const buildEnv = { CMS_DOMAIN, SITE_DOMAIN, FLOW_API_URL };
-	run(SITE_DIR, ['vite', 'build', '--mode', 'production'], { env: buildEnv });
-	const tmpSecrets = resolve(SITE_DIR, '.env.deploy.tmp');
+	run(WEB_DIR, ['vite', 'build', '--mode', 'production'], { env: buildEnv });
+	const tmpSecrets = resolve(WEB_DIR, '.env.deploy.tmp');
 	try {
-		const count = writeFilteredSecrets(SITE_ENV, SITE_SECRET_KEYS, tmpSecrets);
-		console.log(`   Passing ${count} active Site secrets (dropping legacy D1/OAuth/ImageKit keys).`);
-		run(SITE_DIR, ['cf', 'deploy', '--secrets-file', tmpSecrets], { env: buildEnv });
+		const count = writeFilteredSecrets(WEB_ENV, WEB_SECRET_KEYS, tmpSecrets);
+		console.log(`   Passing ${count} active site secrets.`);
+		run(WEB_DIR, ['cf', 'deploy', '--secrets-file', tmpSecrets], { env: buildEnv });
 	} finally {
 		rmSync(tmpSecrets, { force: true });
 	}
 }
 
 try {
-	console.log(DRY_RUN ? `=== DRY RUN: Dual-App Deploy (${CMS_DOMAIN} + ${SITE_DOMAIN}) ===` : `=== Deploying ${CMS_DOMAIN} + ${SITE_DOMAIN} ===`);
+	console.log(DRY_RUN ? `=== DRY RUN: Noruj CMS Deploy (${CMS_URL} + ${SITE_URL}) ===` : `=== Deploying Noruj CMS (${CMS_URL} + ${SITE_URL}) ===`);
 	ensureAuth();
-	const flowVars = parseDotEnv(FLOW_ENV);
-	const d1Id = ensureFlowD1(flowVars);
-	deployFlow(d1Id, flowVars);
-	deploySite();
+	const cmsVars = parseDotEnv(CMS_ENV);
+	const d1Id = ensureD1(cmsVars);
+	deployCms(d1Id, cmsVars);
+	deployWeb();
 	console.log('\n5/5 Done! Both apps are ready.');
 } catch (err) {
 	console.error('\nDeploy failed:', err instanceof Error ? err.message : err);

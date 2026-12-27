@@ -1,8 +1,26 @@
 import { spawn } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+function loadSiteConfig() {
+	const file = resolve(process.cwd(), 'site.config.json');
+	if (!existsSync(file)) return {};
+	try {
+		return JSON.parse(readFileSync(file, 'utf8'));
+	} catch {
+		return {};
+	}
+}
+
+const cfg = loadSiteConfig();
+const cmsDir = cfg.cmsDir || 'cms';
+const webDir = cfg.webDir || 'web';
+const cmsPort = process.env.CMS_PORT || '5173';
+const webPort = process.env.WEB_PORT || '5174';
 
 const apps = [
-	{ name: 'flow', color: '\x1b[36m', cwd: 'flow.noruj.com', args: ['run', 'dev', '--', '--port', '5173'] },
-	{ name: 'site', color: '\x1b[33m', cwd: 'noruj.com', args: ['run', 'dev', '--', '--port', '5174'] }
+	{ name: 'cms', color: '\x1b[36m', cwd: cmsDir, args: ['run', 'dev', '--', '--port', cmsPort] },
+	{ name: 'web', color: '\x1b[33m', cwd: webDir, args: ['run', 'dev', '--', '--port', webPort] }
 ];
 
 const reset = '\x1b[0m';
@@ -26,7 +44,11 @@ function prefix(label, color, stream, target) {
 for (const app of apps) {
 	const child = spawn('npm', app.args, {
 		cwd: app.cwd,
-		env: { ...process.env, FLOW_API_URL: 'http://localhost:5173' },
+		env: {
+			...process.env,
+			FLOW_API_URL: `http://localhost:${cmsPort}`,
+			SITE_URL: `http://localhost:${webPort}`
+		},
 		stdio: ['ignore', 'pipe', 'pipe']
 	});
 	prefix(app.name, app.color, child.stdout, process.stdout);
@@ -39,9 +61,9 @@ for (const app of apps) {
 	children.push(child);
 }
 
-console.log('Starting both apps in parallel:');
-console.log('  flow.noruj.com -> http://localhost:5173');
-console.log('  noruj.com      -> http://localhost:5174 (syncs Lab from http://localhost:5173)');
+console.log('Starting Noruj CMS apps in parallel:');
+console.log(`  ${cmsDir}/ -> http://localhost:${cmsPort}`);
+console.log(`  ${webDir}/ -> http://localhost:${webPort} (syncs from http://localhost:${cmsPort})`);
 
 const shutdown = () => {
 	for (const child of children) {
