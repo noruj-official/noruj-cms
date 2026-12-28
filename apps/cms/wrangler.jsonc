@@ -15,11 +15,6 @@
 			"database_name": "flow-local",
 			"database_id": "00000000-0000-0000-0000-000000000000",
 			"migrations_dir": "migrations"
-		},
-		{
-			"binding": "flow",
-			"database_name": "flow",
-			"database_id": "3fc2d3cf-f31b-4f78-8452-80f61e88c160"
 		}
 	],
 	"r2_buckets": [

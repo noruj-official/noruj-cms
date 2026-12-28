@@ -1,4 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('cloudflare:workers', () => ({
+	env: { ALLOWED_EMAILS: 'owner@example.test' }
+}));
 import { sanitizeBlockUrl } from '#ui/blocks.js';
 import { schemaIssues } from '#lib/schemas.js';
 import { cloneDefaultSiteContent } from '../site-content.js';

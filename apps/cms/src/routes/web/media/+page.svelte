@@ -34,10 +34,10 @@
 	}
 </script>
 
-<div class="mx-auto max-w-5xl px-6 pt-1 pb-8">
-	<div class="mb-6">
-		<p class="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-accent">Web · Storage</p>
-		<h1 class="mt-1 font-serif text-3xl font-normal tracking-tight sm:text-4xl">Media Library</h1>
+<div class="pb-8">
+	<div class="mb-5">
+		<p class="font-mono text-[10.5px] font-medium uppercase tracking-[0.1em] text-muted">{data.siteHost}</p>
+		<h1 class="mt-0.5 text-xl font-semibold tracking-tight text-text">Media Library</h1>
 	</div>
 
 	{#if files.length === 0}

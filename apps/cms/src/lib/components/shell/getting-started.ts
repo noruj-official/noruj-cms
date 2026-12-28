@@ -53,20 +53,21 @@ export function gettingStartedDoc(): { type: 'doc'; content: Node[] } {
 			),
 			heading(2, 'Organise'),
 			bullets(
-				['Drag pages in the sidebar to put them in order, or onto another page to nest them.'],
-				['Create a database for tasks and projects, and switch between a table and a board.'],
+				['Drag pages inside a project to put them in order or nest them.'],
+				['Create a project for tasks, notes, and docs, and switch between table, board, and calendar.'],
 				['The ', text('Recent', 'bold'), ' list in the sidebar holds the pages you opened last.']
 			),
 			heading(2, 'Shortcuts to remember'),
-			table(['Keys', 'What they do'], ['Alt+N', 'Create a new page'], ['Ctrl+K', 'Search everything'], ['Ctrl+\\', 'Show or hide the sidebar']),
+			table(['Keys', 'What they do'], ['Alt+Shift+N', 'Create a new project'], ['Ctrl+K', 'Search everything'], ['Ctrl+\\', 'Show or hide the sidebar']),
 			para('That is all you need. Happy writing!')
 		]
 	};
 }
 
-/** Creates the page (POST, then PATCH its content), refreshes the sidebar and opens it. */
+/** Creates a starter project with the Getting started guide page nested inside it. */
 export async function createGettingStarted(): Promise<Page> {
-	const created = await api<Page>('/api/pages', { method: 'POST', json: { kind: 'doc', title: GETTING_STARTED_TITLE, icon: GETTING_STARTED_ICON } });
+	const project = await api<Page>('/api/pages', { method: 'POST', json: { kind: 'project', title: 'My First Project', icon: 'rocket' } });
+	const created = await api<Page>('/api/pages', { method: 'POST', json: { kind: 'doc', parent_id: project.id, title: GETTING_STARTED_TITLE, icon: GETTING_STARTED_ICON } });
 	await api(`/api/pages/${created.id}`, { method: 'PATCH', json: { content: gettingStartedDoc() } });
 	await workspace.refresh();
 	await goto(`/p/${created.id}`);

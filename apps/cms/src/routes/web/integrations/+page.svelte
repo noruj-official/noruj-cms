@@ -24,6 +24,7 @@
 	import { invalidateAll } from '$app/navigation';
 	import { api } from '#lib/api.js';
 	import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
+	import Select from '#lib/components/ui/Select.svelte';
 	import type {
 		IntegrationView,
 		IntegrationWebhookEventView
@@ -339,23 +340,24 @@
 	}
 </script>
 
-<svelte:head><title>Integrations · Web</title></svelte:head>
+<svelte:head><title>Integrations · Website</title></svelte:head>
 
-<header class="mb-6 flex flex-wrap items-end justify-between gap-4">
+<div class="pb-8">
+<header class="mb-5 flex flex-wrap items-end justify-between gap-3">
 	<div>
-		<p class="font-mono text-[11px] font-medium tracking-[0.12em] text-accent uppercase">
-			Extensible CMS Registry
+		<p class="font-mono text-[10.5px] font-medium uppercase tracking-[0.1em] text-muted">
+			{data.siteHost}
 		</p>
-		<h1 class="mt-1 font-serif text-4xl tracking-tight text-text">Integrations</h1>
-		<p class="mt-2 max-w-2xl text-sm text-muted">
-			{enabledCount} of {data.integrations.length} enabled for {data.siteHost}. Permissions,
+		<h1 class="mt-0.5 text-xl font-semibold tracking-tight text-text">Integrations</h1>
+		<p class="mt-1 max-w-2xl text-xs text-muted">
+			{enabledCount} of {data.integrations.length} enabled. Permissions,
 			CSP origins, and AES-GCM encrypted secrets are enforced automatically.
 		</p>
 	</div>
 
 	<div class="flex flex-wrap items-center gap-2">
 		{#if !data.canManage}
-			<span class="rounded-lg border border-border bg-surface-alt px-2.5 py-1.5 text-xs text-muted">
+			<span class="rounded-full border border-border bg-surface-alt px-2.5 py-1 text-xs text-muted">
 				Read-only (owner access required)
 			</span>
 		{/if}
@@ -363,10 +365,10 @@
 			<Dialog.Trigger
 				disabled={!data.canManage}
 				onclick={() => openInstallDialog()}
-				class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-text px-4 py-2 text-sm font-medium text-bg shadow-xs transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-40"
+				class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-white shadow-xs transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"
 				data-testid="install-integration-open"
 			>
-				<Plus size={15} aria-hidden="true" />
+				<Plus size={14} aria-hidden="true" />
 				Install integration
 			</Dialog.Trigger>
 			<Dialog.Portal>
@@ -473,18 +475,18 @@
 </header>
 
 <!-- Filter bar -->
-<div class="mb-4 flex flex-wrap items-center gap-2">
-	<div class="relative min-w-[14rem] flex-1">
-		<Search size={14} class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" aria-hidden="true" />
+<div class="mb-5 flex flex-wrap items-center gap-3">
+	<div class="relative min-w-52 flex-1">
+		<Search size={15} class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" aria-hidden="true" />
 		<input
 			type="search"
 			bind:value={searchQuery}
 			placeholder="Search integrations…"
 			aria-label="Search integrations"
-			class="w-full rounded-xl border border-border bg-surface py-2 pr-3 pl-9 text-sm text-text placeholder:text-muted outline-none focus:border-accent focus:ring-2 focus:ring-accent/20"
+			class="w-full rounded-xl border border-border bg-surface/80 py-2 pr-3 pl-9 text-sm text-text placeholder:text-muted transition-colors outline-none focus:border-border-strong focus:ring-2 focus:ring-accent/20"
 		/>
 	</div>
-	<div class="inline-flex rounded-xl border border-border bg-surface p-1" role="group" aria-label="Filter by status">
+	<div class="inline-flex rounded-xl border border-border bg-surface-alt p-1" role="group" aria-label="Filter by status">
 		{#each (['all', 'enabled', 'disabled'] as const) as tab (tab)}
 			<button
 				type="button"
@@ -492,7 +494,7 @@
 				aria-pressed={statusFilter === tab}
 				class={[
 					'cursor-pointer rounded-lg px-3 py-1 text-xs font-medium capitalize transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
-					statusFilter === tab ? 'bg-text text-bg' : 'text-muted hover:text-text'
+					statusFilter === tab ? 'bg-surface text-text shadow-xs' : 'text-muted hover:text-text'
 				]}
 			>
 				{tab}
@@ -529,28 +531,28 @@
 			{const Icon = $derived(iconFor(item.manifest.icon))}
 			{const panelId = $derived(`integration-panel-${item.manifest.id}`)}
 			<section
-				class="overflow-hidden rounded-2xl border border-border bg-surface shadow-xs"
+				class="overflow-hidden rounded-xl border border-border bg-surface"
 				data-testid="integration-card-{item.manifest.id}"
 			>
-				<div class="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
-					<div class="flex min-w-0 items-start gap-3.5">
-						<span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-border bg-surface-alt text-text">
-							<Icon size={18} class="text-accent" aria-hidden="true" />
+				<div class="flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5">
+					<div class="flex min-w-0 items-center gap-3">
+						<span class="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-border bg-surface-alt text-muted">
+							<Icon size={14} aria-hidden="true" />
 						</span>
 						<div class="min-w-0">
 							<div class="flex flex-wrap items-center gap-2">
-								<h2 class="text-base font-semibold tracking-tight text-text">
+								<h2 class="text-[13px] font-medium tracking-tight text-text">
 									{item.manifest.name}
 								</h2>
-								<span class="rounded-md border border-border bg-surface-alt px-1.5 py-0.5 font-mono text-[10px] text-muted uppercase">
+								<span class="rounded-full border border-border bg-surface-alt px-1.5 py-0.5 text-[10.5px] font-medium text-muted capitalize">
 									{item.manifest.kind}
 								</span>
-								<span class="rounded-md border border-border bg-accent-soft/60 px-1.5 py-0.5 font-mono text-[10px] text-accent uppercase">
+								<span class="rounded-full bg-accent-soft px-1.5 py-0.5 text-[10.5px] font-medium text-accent capitalize">
 									{item.manifest.category}
 								</span>
-								<span class="font-mono text-[11px] text-muted">v{item.manifest.version}</span>
+								<span class="font-mono text-[10.5px] text-muted">v{item.manifest.version}</span>
 							</div>
-							<p class="mt-0.5 text-sm text-muted">{item.manifest.description}</p>
+							<p class="mt-0.5 text-xs text-muted">{item.manifest.description}</p>
 						</div>
 					</div>
 
@@ -685,17 +687,15 @@
 												<Switch.Thumb class="block h-4 w-4 rounded-full bg-surface shadow-xs transition-transform data-[state=checked]:translate-x-4 data-[state=unchecked]:translate-x-0.5" />
 											</Switch.Root>
 										{:else if field.type === 'select' && field.options?.length}
-											<select
-												id={fid}
-												disabled={!data.canManage}
+											<Select
 												value={String(getFieldValue(item, field.key, field.defaultValue))}
-												onchange={(e) => setFieldValue(item.manifest.id, field.key, e.currentTarget.value)}
-												class="w-full rounded-lg border border-border bg-bg px-3 py-1.5 text-xs text-text outline-none focus:border-accent"
-											>
-												{#each field.options as opt (opt.value)}
-													<option value={opt.value}>{opt.label}</option>
-												{/each}
-											</select>
+												options={field.options}
+												ariaLabel={field.label}
+												size="sm"
+												disabled={!data.canManage}
+												onValueChange={(v) => setFieldValue(item.manifest.id, field.key, v)}
+												class="w-full"
+											/>
 										{:else}
 											<input
 												id={fid}
@@ -870,6 +870,7 @@
 		{/each}
 	</div>
 {/if}
+</div>
 
 <ConfirmDialog
 	bind:open={confirmState.open}

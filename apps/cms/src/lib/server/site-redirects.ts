@@ -1,3 +1,4 @@
+import { publicSiteOwnerEmail } from './public-owner.js';
 import { error } from '@sveltejs/kit';
 import { env } from 'cloudflare:workers';
 import { z } from 'zod';
@@ -235,9 +236,11 @@ export async function getPublicSiteRedirects(db: D1Database): Promise<PublicSite
 				`SELECT from_path, to_path, status_code
 				 FROM site_redirects
 				 WHERE enabled = 1
+				   AND user_id = (SELECT id FROM "user" WHERE email = ?1 COLLATE NOCASE)
 				 ORDER BY from_path ASC
 				 LIMIT 500`
 			)
+			.bind(publicSiteOwnerEmail())
 			.all<{ from_path: string; to_path: string; status_code: number }>();
 		return results
 			.filter((r) => isSafeRedirectTarget(r.to_path))

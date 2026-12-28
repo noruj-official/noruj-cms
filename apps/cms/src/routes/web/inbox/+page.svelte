@@ -13,25 +13,35 @@
 	let messages = $state<ContactMessageView[]>(untrack(() => data.messages));
 	let pendingDelete = $state<ContactMessageView | null>(null);
 	let busy = $state(false);
+	let errorMsg = $state('');
 
 	async function confirmDelete() {
 		if (!pendingDelete) return;
 		busy = true;
+		errorMsg = '';
 		try {
 			await api(`/api/lab/inbox?id=${encodeURIComponent(pendingDelete.id)}`, { method: 'DELETE' });
 			messages = messages.filter((m) => m.id !== pendingDelete?.id);
 			pendingDelete = null;
+		} catch (e) {
+			errorMsg = e instanceof Error ? e.message : 'Could not delete message';
 		} finally {
 			busy = false;
 		}
 	}
 </script>
 
-<div class="mx-auto max-w-5xl px-6 pt-1 pb-8">
-	<div class="mb-6">
-		<p class="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-accent">Web</p>
-		<h1 class="mt-1 font-serif text-3xl font-normal tracking-tight sm:text-4xl">Contact Inbox</h1>
+<div class="pb-8">
+	<div class="mb-5">
+		<p class="font-mono text-[10.5px] font-medium uppercase tracking-[0.1em] text-muted">{data.siteHost}</p>
+		<h1 class="mt-0.5 text-xl font-semibold tracking-tight text-text">Contact Inbox</h1>
 	</div>
+
+	{#if errorMsg}
+		<p role="alert" class="mb-4 rounded-xl bg-red-600/10 px-4 py-3 text-sm text-red-700 dark:text-red-400">
+			{errorMsg}
+		</p>
+	{/if}
 
 	{#if messages.length === 0}
 		<div class="rounded-2xl border border-dashed border-border bg-surface/60 p-10 text-center">
@@ -43,15 +53,15 @@
 			{#each messages as msg (msg.id)}
 				<article
 					transition:slide={{ duration: 180, easing: cubicOut }}
-					class="rounded-2xl border border-border bg-surface p-5 shadow-xs transition-colors hover:border-border-strong"
+					class="rounded-xl border border-border bg-surface p-4 transition-colors hover:border-border-strong"
 				>
 					<div class="flex items-start justify-between gap-4">
 						<div>
-							<span class="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-accent">
+							<span class="rounded-full bg-accent-soft px-1.5 py-0.5 text-[10.5px] font-medium capitalize text-accent">
 								{msg.topic}
 							</span>
-							<h2 class="mt-1.5 text-base font-semibold">{msg.name}</h2>
-							<p class="text-xs text-muted">{msg.email}</p>
+							<h2 class="mt-1 text-[13px] font-medium text-text">{msg.name}</h2>
+							<p class="text-[11px] text-muted">{msg.email} · {new Date(msg.createdAt).toLocaleString()}</p>
 						</div>
 						<button
 							type="button"

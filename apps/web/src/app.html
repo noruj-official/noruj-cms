@@ -10,17 +10,23 @@
 		<meta name="theme-color" content="#faf9f5" />
 		<script>
 			try {
+				const root = document.documentElement;
 				const theme = localStorage.getItem('noruj-cms-theme');
 				const tpl = localStorage.getItem('noruj-cms-template');
-				if (tpl) document.documentElement.dataset.template = tpl;
-				if (theme === 'dark' || (!theme && matchMedia('(prefers-color-scheme: dark)').matches)) {
-					document.documentElement.dataset.theme = 'dark';
-					document.documentElement.dataset.themeMode = 'dark';
+				const accent = localStorage.getItem('noruj-cms-accent');
+				if (!root.dataset.template && tpl) root.dataset.template = tpl;
+				if (!root.dataset.accent && accent) root.dataset.accent = accent;
+				if (theme === 'dark' || (!theme && !root.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches)) {
+					root.dataset.theme = 'dark';
+					root.dataset.themeMode = 'dark';
 					const meta = document.querySelector('meta[name="theme-color"]');
 					if (meta) meta.setAttribute('content', '#111112');
 				} else if (theme === 'light') {
-					document.documentElement.dataset.theme = 'light';
-					document.documentElement.dataset.themeMode = 'light';
+					root.dataset.theme = 'light';
+					root.dataset.themeMode = 'light';
+				} else if (root.dataset.theme === 'dark') {
+					const meta = document.querySelector('meta[name="theme-color"]');
+					if (meta) meta.setAttribute('content', '#111112');
 				}
 			} catch {}
 		</script>

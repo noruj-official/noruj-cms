@@ -137,8 +137,11 @@ export function isSafeSvgBytes(bytes: Uint8Array): boolean {
 		if (!/^(<\?xml[\s\S]*?\?>\s*)?<svg[\s>]/i.test(text)) return false;
 		if (/<script\b/i.test(text)) return false;
 		if (/<foreignObject\b/i.test(text)) return false;
+		if (/<(animate|set|use|iframe|embed|object)\b/i.test(text)) return false;
 		if (/\son[a-z]+\s*=/i.test(text)) return false;
 		if (/javascript:/i.test(text)) return false;
+		if (/&#x?[0-9a-f]+;/i.test(text)) return false;
+		if (/(?:xlink:)?href\s*=\s*["']\s*(?!#)/i.test(text)) return false;
 		return true;
 	} catch {
 		return false;

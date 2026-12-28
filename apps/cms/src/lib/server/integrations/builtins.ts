@@ -158,6 +158,46 @@ export const STORAGE_R2_INTEGRATION_MANIFEST: IntegrationManifest = {
 	defaultEnabled: true
 };
 
+export const RESEND_INTEGRATION_MANIFEST: IntegrationManifest = {
+	id: 'resend',
+	name: 'Resend Email Alerts',
+	version: '1.0.0',
+	description: 'Send email alerts via Resend for scheduled reminders, due project tasks, and published posts.',
+	author: 'Noruj CMS',
+	category: 'productivity',
+	kind: 'builtin',
+	icon: 'bell',
+	permissions: {
+		scopes: ['secrets', 'network:outbound', 'cms:settings'],
+		outboundHosts: ['api.resend.com']
+	},
+	fields: [
+		{
+			key: 'fromEmail',
+			label: 'From email',
+			type: 'text',
+			placeholder: 'alerts@yourdomain.com',
+			description: 'Verified sender address in your Resend account.'
+		},
+		{
+			key: 'recipientEmail',
+			label: 'Recipient email',
+			type: 'text',
+			placeholder: 'you@yourdomain.com',
+			description: 'Where reminder and schedule alert emails will be sent.'
+		}
+	],
+	secrets: [
+		{
+			key: 'RESEND_API_KEY',
+			label: 'Resend API Key',
+			placeholder: 're_…',
+			description: 'Encrypted in the AES-GCM secret vault and never exposed to the browser.'
+		}
+	],
+	defaultEnabled: false
+};
+
 export const BUILTIN_INTEGRATIONS: readonly IntegrationManifest[] = [
 	YOUTUBE_INTEGRATION_MANIFEST,
 	AI_RAG_INTEGRATION_MANIFEST,
@@ -165,6 +205,7 @@ export const BUILTIN_INTEGRATIONS: readonly IntegrationManifest[] = [
 	LAB_PUBLISHER_INTEGRATION_MANIFEST,
 	PROJECTS_INTEGRATION_MANIFEST,
 	REMINDERS_INTEGRATION_MANIFEST,
+	RESEND_INTEGRATION_MANIFEST,
 	STORAGE_R2_INTEGRATION_MANIFEST
 ];
 

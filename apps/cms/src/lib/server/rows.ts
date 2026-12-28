@@ -9,6 +9,7 @@ import { byteLength } from './http.js';
 import { place, type Placement, type Sibling, type Slot } from './placement.js';
 import { allocateIssueKey } from './projects.js';
 import { checkProps, isBlankDoc, remapProperties, remapRowProps, withoutNulls, type CheckedProps } from './rows-pure.js';
+import { WEB_PROJECT_SYSTEM_KEY } from './web-project.js';
 import { assertIconFile, assertOwnsFile, lockedCol, lockedError, MAX_DOC_BYTES, notLockedSql } from './workspace.js';
 
 // All the row logic of a database: list / get / create / update / delete, duplicate, bulk edits, the search index of the
@@ -65,7 +66,15 @@ const toFull = (r: RowDb, doc: unknown = r.content ? JSON.parse(r.content) : nul
 });
 
 // -------------------------------------------------------------------------------------------------------- loading
-type DbHead = { id: string; kind: 'doc' | 'project'; trashed_at: number | null; schema: string | null; locked: number };
+type DbHead = { id: string; kind: 'doc' | 'project'; trashed_at: number | null; schema: string | null; locked: number; system_key: string | null };
+
+const WEB_MIRROR_READONLY_MESSAGE = 'Website pages are read-only here. Edit or delete them in Studio (/web/builder).';
+
+function assertNotWebMirror(systemKey: string | null | undefined): void {
+	if (systemKey === WEB_PROJECT_SYSTEM_KEY) {
+		error(403, WEB_MIRROR_READONLY_MESSAGE);
+	}
+}
 
 /** The properties of a stored schema ([] when it is missing or damaged: a row write then refuses every property). */
 export function propertiesOf(schemaJson: string | null): Property[] {
@@ -81,7 +90,7 @@ export function propertiesOf(schemaJson: string | null): Property[] {
 async function loadDatabase(userId: string, pageId: string, withSchema: boolean): Promise<{ page: DbHead; properties: Property[] }> {
 	const page = await db()
 		.prepare(
-			`SELECT p.id, p.kind, p.trashed_at, ${withSchema ? 'p.schema' : 'NULL'} AS schema, ${lockedCol('s.settings')} AS locked
+			`SELECT p.id, p.kind, p.trashed_at, p.system_key, ${withSchema ? 'p.schema' : 'NULL'} AS schema, ${lockedCol('s.settings')} AS locked
 			   FROM pages p LEFT JOIN page_settings s ON s.page_id = p.id AND s.user_id = p.user_id
 			  WHERE p.id = ? AND p.user_id = ?`
 		)
@@ -93,13 +102,13 @@ async function loadDatabase(userId: string, pageId: string, withSchema: boolean)
 	return { page, properties: withSchema ? propertiesOf(page.schema) : [] };
 }
 
-type RowHead = { id: string; page_id: string; schema: string | null; page_trashed: number | null; page_locked: number };
+type RowHead = { id: string; page_id: string; schema: string | null; page_trashed: number | null; page_locked: number; system_key: string | null };
 
-/** The row's database state (schema, trashed, locked) without the row's data. 404 when the row is not the user's. */
+/** The row's database state (schema, trashed, locked, system_key) without the row's data. 404 when the row is not the user's. */
 async function loadRowHead(userId: string, id: string, withSchema: boolean): Promise<RowHead> {
 	const head = await db()
 		.prepare(
-			`SELECT r.id, r.page_id, ${withSchema ? 'p.schema' : 'NULL'} AS schema, p.trashed_at AS page_trashed, ${lockedCol('s.settings')} AS page_locked
+			`SELECT r.id, r.page_id, p.system_key, ${withSchema ? 'p.schema' : 'NULL'} AS schema, p.trashed_at AS page_trashed, ${lockedCol('s.settings')} AS page_locked
 			   FROM db_rows r JOIN pages p ON p.id = r.page_id AND p.user_id = ?2 LEFT JOIN page_settings s ON s.page_id = p.id AND s.user_id = p.user_id
 			  WHERE r.id = ?1 AND r.user_id = ?2`
 		)
@@ -262,6 +271,7 @@ export type CreatedRow = { row: RowFull; created: boolean };
  */
 export async function createRow(userId: string, pageId: string, input: CreateRowInput): Promise<CreatedRow> {
 	const { page, properties } = await loadDatabase(userId, pageId, true);
+	assertNotWebMirror(page.system_key);
 	if (page.locked === 1) lockedError();
 
 	if (input.id !== undefined) {
@@ -327,6 +337,7 @@ async function explainRefusedInsert(userId: string, pageId: string, id: string |
 export async function updateRow(userId: string, id: string, patch: UpdateRowInput): Promise<RowFull> {
 	const reindexes = patch.props !== undefined || patch.content !== undefined;
 	const head = await loadRowHead(userId, id, reindexes);
+	assertNotWebMirror(head.system_key);
 	assertWritable({ trashed: head.page_trashed, locked: head.page_locked });
 
 	const sets: string[] = [];
@@ -412,6 +423,7 @@ export async function updateRow(userId: string, id: string, patch: UpdateRowInpu
 /** Deletes a row; with `wantRow` the deleted row is returned whole (what the client needs to undo the delete). */
 export async function deleteRow(userId: string, id: string, wantRow = false): Promise<RowFull | null> {
 	const head = await loadRowHead(userId, id, false);
+	assertNotWebMirror(head.system_key);
 	assertWritable({ trashed: head.page_trashed, locked: head.page_locked });
 	const row = wantRow ? await getRow(userId, id) : null;
 	const r = await db()
@@ -420,6 +432,7 @@ export async function deleteRow(userId: string, id: string, wantRow = false): Pr
 		.run();
 	if ((r.meta.changes ?? 0) !== 1) {
 		const again = await loadRowHead(userId, id, false); // 404 when it is already gone
+		assertNotWebMirror(again.system_key);
 		assertWritable({ trashed: again.page_trashed, locked: again.page_locked });
 		error(409, 'the row changed while it was being deleted; try again');
 	}
@@ -430,6 +443,7 @@ export async function deleteRow(userId: string, id: string, wantRow = false): Pr
 /** Copies a row (values, body, icon, cover; relation and media values as they are) to the place right after it. */
 export async function duplicateRow(userId: string, id: string): Promise<RowFull> {
 	const head = await loadRowHead(userId, id, false);
+	assertNotWebMirror(head.system_key);
 	assertWritable({ trashed: head.page_trashed, locked: head.page_locked });
 	const placement = await placeRow(userId, head.page_id, { after: id }, null);
 	const copyId = crypto.randomUUID();
@@ -462,6 +476,7 @@ export async function duplicateRow(userId: string, id: string): Promise<RowFull>
  */
 export async function bulkRows(userId: string, pageId: string, input: BulkRowsInput): Promise<{ deleted: number; updated: RowSummary[] }> {
 	const { page, properties } = await loadDatabase(userId, pageId, true);
+	assertNotWebMirror(page.system_key);
 	if (page.locked === 1) lockedError();
 	const toDelete = [...new Set(input.delete ?? [])];
 	const edits = input.update ?? [];

@@ -1,3 +1,4 @@
+import { publicSiteOwnerEmail } from './public-owner.js';
 import { env } from 'cloudflare:workers';
 import { z } from 'zod';
 import {
@@ -64,7 +65,15 @@ export async function saveSiteTheme(
 	input: z.infer<typeof siteThemeSchema>
 ): Promise<SiteTheme> {
 	const now = Date.now();
-	const template: SiteTemplateId = input.template ?? DEFAULT_SITE_TEMPLATE;
+	let template: SiteTemplateId = input.template ?? DEFAULT_SITE_TEMPLATE;
+	if (input.template === undefined) {
+		const existing = await env.DB.prepare('SELECT template FROM site_theme WHERE user_id = ?1')
+			.bind(userId)
+			.first<{ template?: string | null }>();
+		if (existing?.template && isSiteTemplate(existing.template)) {
+			template = existing.template;
+		}
+	}
 	await env.DB.prepare(
 		`INSERT INTO site_theme (user_id, accent, default_mode, template, updated_at)
 		 VALUES (?1, ?2, ?3, ?4, ?5)
@@ -82,7 +91,13 @@ export async function saveSiteTheme(
 export async function getPublicSiteTheme(db: D1Database): Promise<SiteTheme> {
 	try {
 		const row = await db
-			.prepare('SELECT accent, default_mode, template, updated_at FROM site_theme ORDER BY updated_at DESC LIMIT 1')
+			.prepare(
+				`SELECT accent, default_mode, template, updated_at
+				 FROM site_theme
+				 WHERE user_id = (SELECT id FROM "user" WHERE email = ?1 COLLATE NOCASE)
+				 LIMIT 1`
+			)
+			.bind(publicSiteOwnerEmail())
 			.first<SiteThemeRow>();
 		return rowToTheme(row);
 	} catch {

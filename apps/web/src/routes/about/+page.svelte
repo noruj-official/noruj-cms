@@ -145,7 +145,7 @@
 	});
 </script>
 
-{#if hasBuilderAbout && data.aboutPage}
+{#if data.aboutPage}
 	<Seo
 		title={builderAboutTitle}
 		description={builderAboutDescription}
@@ -156,13 +156,19 @@
 		type="profile"
 		schema={builderAboutSchema}
 	/>
-	<PageBlocks
-		blocks={data.aboutPage.blocks}
-		siteData={{
-			brand: { name: SITE.name },
-			currentPath: '/about'
-		}}
-	/>
+	{#if hasBuilderAbout}
+		<PageBlocks
+			blocks={data.aboutPage.blocks}
+			siteData={{
+				brand: { name: SITE.name },
+				currentPath: '/about'
+			}}
+		/>
+	{:else}
+		<section style="max-width: 42rem; margin: 0 auto; padding: 6rem 1.5rem; text-align: center;">
+			<p style="color: var(--text-muted); font-size: 0.9rem;">This page has no sections yet. Add blocks in Studio to build your about page.</p>
+		</section>
+	{/if}
 {:else}
 <Seo
 	title="About {seoAuthor}"

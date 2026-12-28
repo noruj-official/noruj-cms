@@ -809,7 +809,7 @@
 				{:else if popover === 'ai'}
 					<div
 						class="studio-popover space-y-2.5 rounded-2xl border border-border p-3.5 text-sm text-text"
-						role="dialog"
+						role="region"
 						aria-label="Ask AI"
 						data-testid="ai-popover"
 						in:fly={{ y: -6, duration: 150 }}
@@ -829,7 +829,7 @@
 										<Trash2 class="h-3 w-3" aria-hidden="true" /> Clear
 									</button>
 								{/if}
-								<a href="/settings#ai-title" class="text-[11px] font-medium text-accent hover:underline">Configure</a>
+								<a href="/settings#ai" class="text-[11px] font-medium text-accent hover:underline">Configure</a>
 							</div>
 						</div>
 

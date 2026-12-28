@@ -20,11 +20,18 @@ export async function getShareForPage(userId: string, pageId: string): Promise<S
 }
 
 export async function enableShareForPage(userId: string, pageId: string): Promise<ShareInfo> {
-	const page = await env.DB.prepare('SELECT id, kind, trashed_at FROM pages WHERE id = ?1 AND user_id = ?2')
+	const page = await env.DB.prepare(
+		`SELECT p.id, p.kind, p.trashed_at,
+		        COALESCE(CASE WHEN json_valid(s.settings) THEN json_extract(s.settings, '$.locked') = 1 END, 0) AS locked
+		   FROM pages p
+		   LEFT JOIN page_settings s ON s.page_id = p.id AND s.user_id = p.user_id
+		  WHERE p.id = ?1 AND p.user_id = ?2`
+	)
 		.bind(pageId, userId)
-		.first<{ id: string; kind: string; trashed_at: number | null }>();
+		.first<{ id: string; kind: string; trashed_at: number | null; locked: number }>();
 	if (!page || page.trashed_at !== null) error(404, 'page not found');
 	if (page.kind !== 'doc') error(400, 'only document pages can be shared');
+	if (page.locked === 1) error(423, 'This page is locked. Unlock it to change sharing.');
 
 	const existing = await getShareForPage(userId, pageId);
 	if (existing) return existing;

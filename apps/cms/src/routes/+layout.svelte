@@ -96,10 +96,26 @@
 		if (!action) return;
 		if (document.querySelector('[aria-modal="true"]')) return; // a dialog is open: its own keys only
 		switch (action) {
-			case 'new-page':
+			case 'new-page': {
+				e.preventDefault();
+				if (e.repeat) break;
+				const activeId = page.params.id;
+				const activePage = activeId ? workspace.pages.find((p) => p.id === activeId) : undefined;
+				const parentProject = activePage
+					? activePage.kind === 'project'
+						? activePage
+						: workspace.pages.find((p) => p.id === activePage.parent_id && p.kind === 'project')
+					: undefined;
+				if (parentProject && parentProject.system_key !== 'web' && !parentProject.locked) {
+					void workspace.create('doc', parentProject.id);
+				} else {
+					void createPage('project');
+				}
+				break;
+			}
 			case 'new-database':
 				e.preventDefault();
-				if (!e.repeat) void createPage(action === 'new-page' ? 'doc' : 'project');
+				if (!e.repeat) void createPage('project');
 				break;
 			case 'toggle-sidebar':
 				e.preventDefault();

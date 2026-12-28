@@ -74,6 +74,7 @@ export function lockedError(message: string = LOCKED_MESSAGE): never {
 const toPage = ({ user_id: _u, locked, search_title: _st, search_body: _sb, ...r }: PageDb): Page => ({
 	...r,
 	locked: locked === 1,
+	is_system: r.is_system === 1,
 	favorite: r.favorite === 1,
 	content: r.content ? JSON.parse(r.content) : null,
 	schema: r.schema ? JSON.parse(r.schema) : null
@@ -84,13 +85,14 @@ const toPage = ({ user_id: _u, locked, search_title: _st, search_body: _sb, ...r
 export async function listPages(userId: string): Promise<PageSummary[]> {
 	const { results } = await db()
 		.prepare(
-			`SELECT p.id, p.parent_id, p.kind, p.title, p.icon, p.position, p.favorite, p.updated_at, ${lockedCol('s.settings')} AS locked
+			`SELECT p.id, p.parent_id, p.kind, p.title, p.icon, p.position, p.favorite, p.updated_at,
+			        p.is_system, p.system_key, ${lockedCol('s.settings')} AS locked
 			   FROM pages p LEFT JOIN page_settings s ON s.page_id = p.id AND s.user_id = p.user_id
 			  WHERE p.user_id = ? AND p.trashed_at IS NULL ORDER BY p.position, p.created_at`
 		)
 		.bind(userId)
-		.all<Omit<PageSummary, 'favorite' | 'locked'> & { favorite: number; locked: number }>();
-	return results.map((r) => ({ ...r, favorite: r.favorite === 1, locked: r.locked === 1 }));
+		.all<Omit<PageSummary, 'favorite' | 'locked' | 'is_system'> & { favorite: number; locked: number; is_system?: number }>();
+	return results.map((r) => ({ ...r, favorite: r.favorite === 1, locked: r.locked === 1, is_system: r.is_system === 1 }));
 }
 
 /** Top-level items of the trash: pages trashed directly (not merely because an ancestor was). */
@@ -144,6 +146,9 @@ async function isDescendant(userId: string, ancestorId: string, candidateId: str
 }
 
 export async function createPage(userId: string, input: z.infer<typeof createPageSchema>): Promise<Page> {
+	if (input.kind === 'doc' && !input.parent_id) {
+		error(400, 'Every page must belong to a project.');
+	}
 	if (input.parent_id) await assertParent(userId, input.parent_id);
 	if (input.icon) await assertIconFile(userId, input.icon);
 	const id = crypto.randomUUID();
@@ -165,6 +170,9 @@ export async function createPage(userId: string, input: z.infer<typeof createPag
 export async function updatePage(userId: string, id: string, patch: z.infer<typeof updatePageSchema>): Promise<Page> {
 	const cur = await loadPage(userId, id);
 	if (cur.trashed_at !== null) error(409, 'page is in the trash');
+	if (cur.is_system === 1 && Object.entries(patch).some(([k, v]) => k !== 'favorite' && v !== undefined)) {
+		error(403, 'The Website system project cannot be modified.');
+	}
 	// A locked page can still be (un)favorited; everything else about it is frozen until it is unlocked.
 	if (cur.locked === 1 && Object.entries(patch).some(([k, v]) => k !== 'favorite' && v !== undefined)) lockedError();
 
@@ -332,6 +340,7 @@ function renumberStatements(userId: string, parentId: string | null, renumber: P
 export async function movePage(userId: string, id: string, input: MovePageInput): Promise<Page> {
 	const cur = await loadPage(userId, id);
 	if (cur.trashed_at !== null) error(409, 'page is in the trash');
+	if (cur.is_system === 1) error(403, 'The Website system project cannot be moved.');
 	if (cur.locked === 1) lockedError();
 	const parentId = input.parent_id;
 	if (parentId !== null) {
@@ -402,6 +411,7 @@ const SQL_UUID = `lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' 
 export async function duplicatePage(userId: string, id: string, input: DuplicatePageInput): Promise<Page> {
 	const src = await loadPage(userId, id);
 	if (src.trashed_at !== null) error(409, 'page is in the trash');
+	if (src.is_system === 1) error(403, 'The Website system project cannot be duplicated.');
 	// Copying a locked page is fine (the copy is not locked), but the copy lands next to the original: a new sub-page of its parent.
 	if (src.parent_id !== null) await assertParent(userId, src.parent_id);
 

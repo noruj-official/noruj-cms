@@ -9,7 +9,7 @@ import {
 	type PublicIntegrationPolicy,
 } from "#ui/integrations.js";
 
-const REDIRECT_CACHE_TTL_MS = 60_000;
+const REDIRECT_CACHE_TTL_MS = 3_000;
 const REDIRECT_FAILURE_BACKOFF_MS = 5_000;
 let cachedSite: { site: FlowSiteData | null; rules: SiteRedirectRule[]; integrations: PublicIntegrationPolicy[]; expiresAt: number } | null = null;
 
@@ -129,7 +129,22 @@ export const handle: Handle = async ({ event, resolve }) => {
 		if (old) redirect(308, "/lab" + (old[1] ?? "") + event.url.search);
 	}
 
-	const response = await resolve(event);
+	const ssrTheme = event.locals.site?.theme;
+	const escapeAttr = (v: string) => v.replace(/[^a-z0-9-]/gi, "");
+	const response = await resolve(event, {
+		transformPageChunk: ({ html }) => {
+			if (!ssrTheme) return html;
+			const attrs: string[] = [];
+			if (ssrTheme.accent) attrs.push(`data-accent="${escapeAttr(ssrTheme.accent)}"`);
+			if (ssrTheme.template) attrs.push(`data-template="${escapeAttr(ssrTheme.template)}"`);
+			if (ssrTheme.defaultMode === "dark" || ssrTheme.defaultMode === "light") {
+				attrs.push(`data-theme="${ssrTheme.defaultMode}"`);
+				attrs.push(`data-theme-mode="${ssrTheme.defaultMode}"`);
+			}
+			if (attrs.length === 0) return html;
+			return html.replace("<html lang=\"en\">", `<html lang="en" ${attrs.join(" ")}>`);
+		},
+	});
 	const headers = buildSecurityHeaders(activeIntegrations);
 	if (response.status >= 500) response.headers.set("cache-control", "no-store");
 	if (event.url.protocol === "https:") {

@@ -45,8 +45,8 @@
 
 	const message = (e: unknown, fallback: string) => (e instanceof Error && e.message ? e.message : fallback);
 	const focus = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
-	const primary = `inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-text px-3.5 py-2 text-xs font-medium text-bg shadow-xs transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 ${focus}`;
-	const secondary = `inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-2 text-xs font-medium text-text shadow-xs transition-colors hover:border-border-strong hover:bg-surface-alt disabled:cursor-not-allowed disabled:opacity-60 ${focus}`;
+	const primary = `inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-white shadow-xs transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 ${focus}`;
+	const secondary = `inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 text-xs font-medium text-text transition-colors hover:border-border-strong hover:bg-surface-alt disabled:cursor-not-allowed disabled:opacity-60 ${focus}`;
 
 	// ---------------------------------------------------------------------------------------------- filter
 	let query = $state('');
@@ -69,9 +69,21 @@
 		usingId = t.id;
 		useError = null;
 		try {
+			let resolvedParentId = parentId;
+			if (t.kind === 'doc' && !resolvedParentId) {
+				const fallbackProject = workspace.pages.find(
+					(p) => p.kind === 'project' && p.system_key !== 'web' && !p.locked
+				);
+				if (fallbackProject) {
+					resolvedParentId = fallbackProject.id;
+				} else {
+					const created = await workspace.create('project');
+					resolvedParentId = created?.id ?? null;
+				}
+			}
 			const r = await api<{ url: string }>(`/api/templates/${t.id}/use`, {
 				method: 'POST',
-				json: parentId ? { parent_id: parentId } : {}
+				json: resolvedParentId ? { parent_id: resolvedParentId } : {}
 			});
 			await workspace.refresh();
 			await goto(r.url);
@@ -219,11 +231,11 @@
 			</span>
 		</button>
 
-		<div class="flex flex-1 flex-col gap-3 p-5">
+		<div class="flex flex-1 flex-col gap-2.5 p-4">
 			<div class="flex items-start justify-between gap-3">
 				<div class="min-w-0 flex-1">
-					<h3 class="text-[15px] font-semibold tracking-tight text-text [overflow-wrap:anywhere]" data-testid="template-name-text">{t.name}</h3>
-					<p class="mt-1 line-clamp-2 text-[13px] leading-relaxed text-muted [overflow-wrap:anywhere]" data-testid="template-description-text">
+					<h3 class="text-[13px] font-medium tracking-tight text-text [overflow-wrap:anywhere]" data-testid="template-name-text">{t.name}</h3>
+					<p class="mt-0.5 line-clamp-2 text-xs leading-relaxed text-muted [overflow-wrap:anywhere]" data-testid="template-description-text">
 						{t.description || 'No description'}
 					</p>
 				</div>
@@ -258,21 +270,15 @@
 	</article>
 {/snippet}
 
-<div class="mx-auto max-w-5xl px-4 pb-12 text-text sm:px-6" data-testid="templates-page">
-	<!-- Editorial studio hero header -->
-	<header class="studio-dot-grid -mx-4 border-b border-border px-4 pt-9 pb-7 sm:-mx-6 sm:px-6 sm:pt-12 sm:pb-8">
-		<div class="flex flex-wrap items-end justify-between gap-4">
-			<div class="flex items-start gap-4">
-				<span class="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-border bg-surface text-text shadow-xs">
-					<LayoutTemplate size={20} aria-hidden="true" />
-				</span>
-				<div>
-					<p class="font-mono text-[11px] font-medium tracking-[0.12em] text-accent uppercase">Gallery</p>
-					<h1 class="mt-1 font-serif text-4xl font-normal tracking-tight text-text sm:text-5xl">Templates</h1>
-					<p class="mt-1.5 max-w-xl text-sm leading-relaxed text-muted">
-						Start from a ready-made structure, or save any page to reuse. Templates are always copied, never modified.
-					</p>
-				</div>
+<div class="mx-auto max-w-5xl px-4 pb-12 pt-6 text-text sm:px-6" data-testid="templates-page">
+	<header class="border-b border-border pb-4">
+		<div class="flex flex-wrap items-end justify-between gap-3">
+			<div>
+				<p class="font-mono text-[10.5px] font-medium tracking-[0.1em] text-muted uppercase">Gallery</p>
+				<h1 class="mt-0.5 text-xl font-semibold tracking-tight text-text">Templates</h1>
+				<p class="mt-1 max-w-xl text-xs text-muted">
+					Start from a ready-made structure, or save any page to reuse. Templates are always copied, never modified.
+				</p>
 			</div>
 			<button type="button" class={primary} onclick={openSave} data-testid="save-as-template">
 				<Plus size={14} aria-hidden="true" />

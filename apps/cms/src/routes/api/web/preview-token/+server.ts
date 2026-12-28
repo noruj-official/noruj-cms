@@ -3,6 +3,7 @@ import { env } from 'cloudflare:workers';
 import { z } from 'zod';
 import { parseBody, requireUser } from '#lib/server/http.js';
 import { signPreviewToken } from '#lib/server/preview-token.js';
+import { publicSiteOwnerEmail } from '#lib/server/public-owner.js';
 import type { RequestHandler } from './$types';
 
 const previewTokenRequestSchema = z.object({
@@ -16,7 +17,10 @@ const previewTokenRequestSchema = z.object({
 });
 
 export const POST: RequestHandler = async (event) => {
-	requireUser(event);
+	const user = requireUser(event);
+	if (user.email.toLowerCase() !== publicSiteOwnerEmail()) {
+		error(403, 'Only the site owner can generate preview links');
+	}
 	const data = await parseBody(event, previewTokenRequestSchema, 4_000);
 
 	if (!env.BETTER_AUTH_SECRET) {

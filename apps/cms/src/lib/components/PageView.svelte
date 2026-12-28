@@ -20,7 +20,7 @@
 	import { fadeQuick } from './page/motion.js';
 	import Outline from './page/Outline.svelte';
 	import PageIcon from './page/PageIcon.svelte';
-	import { Globe, ImagePlus, Lock, Maximize2, Minimize2, Share2, Star, Trash2 } from '@lucide/svelte';
+	import { Globe, ImagePlus, LayoutTemplate, Lock, Maximize2, Minimize2, Share2, Star, Trash2 } from '@lucide/svelte';
 	import PageOptionsMenu from './page/PageOptionsMenu.svelte';
 	import PublishLabSheet from './page/PublishLabSheet.svelte';
 	import VersionHistory from './page/VersionHistory.svelte';
@@ -562,6 +562,15 @@
 			{stateLabel[saveState]}
 		</span>
 		{#if !readOnly}
+			<a
+				href="/templates?parent={page.kind === 'project' ? page.id : (page.parent_id ?? page.id)}"
+				class={btn}
+				aria-label="Browse templates"
+				data-testid="page-templates-link"
+			>
+				<LayoutTemplate size={14} aria-hidden="true" />
+				<span class="hidden sm:inline">Templates</span>
+			</a>
 			<CoverMenu
 				open={popover === 'cover'}
 				preset={settings.coverPreset}

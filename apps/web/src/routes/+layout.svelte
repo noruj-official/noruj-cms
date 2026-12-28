@@ -44,7 +44,7 @@
 	const logoAltText = $derived(brand.logoAlt || brand.name);
 
 	const currentYear = new Date().getFullYear();
-	const footerTagline = $derived(footer.tagline || brand.tagline || SITE.tagline);
+	const footerTagline = $derived(brand.tagline || "");
 	const footerCopyright = $derived(
 		footer.copyright
 			? footer.copyright.replaceAll("{year}", String(currentYear))
@@ -72,11 +72,7 @@
 		return items;
 	});
 
-	const footerLinks = $derived(
-		footer.links.length > 0
-			? footer.links
-			: [{ label: "Contact", href: "/about#contact" }],
-	);
+	const footerLinks = $derived(footer.links);
 
 	const hasCustomHeader = $derived(
 		Boolean(data.customHeader && data.customHeader.blocks.some((b) => !b.hidden)),
@@ -111,6 +107,7 @@
 		root.dataset.accent = siteTheme.accent;
 		root.dataset.template = siteTheme.template;
 		try {
+			localStorage.setItem("noruj-cms-accent", siteTheme.accent);
 			localStorage.setItem("noruj-cms-template", siteTheme.template);
 			const saved = localStorage.getItem("noruj-cms-theme");
 			if (!saved) {
@@ -352,34 +349,38 @@
 		{@render children()}
 	</main>
 
-	{#if hasCustomFooter && data.customFooter}
-		<footer class="site-footer">
-			<PageBlocks blocks={data.customFooter.blocks} siteData={chromeSiteData} />
-		</footer>
+	{#if data.customFooter}
+		{#if hasCustomFooter}
+			<footer class="site-footer">
+				<PageBlocks blocks={data.customFooter.blocks} siteData={chromeSiteData} />
+			</footer>
+		{/if}
 	{:else}
 	<footer class="site-footer">
 		<div class="container footer-inner">
 			<span>{footerCopyright}{footerTagline ? ` · ${footerTagline}` : ""}</span>
-			<div class="social-links">
-				{#each socialItems as item (item.label)}
-					<a
-						href={item.href}
-						target={item.external ? "_blank" : undefined}
-						rel={item.external ? "noopener noreferrer" : undefined}
-					>
-						{item.label}
-					</a>
-				{/each}
-				{#each footerLinks as item (`${item.label}:${item.href}`)}
-					<a
-						href={item.href}
-						target={isExternalHref(item.href) ? "_blank" : undefined}
-						rel={isExternalHref(item.href) ? "noopener noreferrer" : undefined}
-					>
-						{item.label}
-					</a>
-				{/each}
-			</div>
+			{#if socialItems.length > 0 || footerLinks.length > 0}
+				<div class="social-links">
+					{#each socialItems as item (item.label)}
+						<a
+							href={item.href}
+							target={item.external ? "_blank" : undefined}
+							rel={item.external ? "noopener noreferrer" : undefined}
+						>
+							{item.label}
+						</a>
+					{/each}
+					{#each footerLinks as item (`${item.label}:${item.href}`)}
+						<a
+							href={item.href}
+							target={isExternalHref(item.href) ? "_blank" : undefined}
+							rel={isExternalHref(item.href) ? "noopener noreferrer" : undefined}
+						>
+							{item.label}
+						</a>
+					{/each}
+				</div>
+			{/if}
 		</div>
 	</footer>
 	{/if}

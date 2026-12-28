@@ -682,6 +682,10 @@ export type PageSummary = {
 	updated_at: number;
 	/** The page is locked (read-only until unlocked). Always set by the server; optional so older callers need not know it. */
 	locked?: boolean;
+	/** Protected system project flag (e.g. the built-in Website project). */
+	is_system?: boolean;
+	/** Stable system key (e.g. `'web'` for the built-in Website project). */
+	system_key?: string | null;
 };
 
 export type Page = PageSummary & {

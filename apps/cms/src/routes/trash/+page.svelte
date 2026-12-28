@@ -95,26 +95,20 @@
 
 <svelte:head><title>Trash</title></svelte:head>
 
-<div class="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-10">
-	<!-- Editorial header -->
-	<header class="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-6">
-		<div class="flex items-start gap-3.5">
-			<span class="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-surface-alt text-muted shadow-xs ring-1 ring-border">
-				<Trash2 size={20} aria-hidden="true" />
-			</span>
-			<div>
-				<p class="font-mono text-[11px] font-medium tracking-wider text-muted uppercase">Archive</p>
-				<h1 class="mt-0.5 text-2xl font-semibold tracking-tight text-text sm:text-3xl">Trash</h1>
-				<p class="mt-1 text-sm text-muted" data-testid="trash-summary">
-					{#if !loaded}
-						Loading…
-					{:else if items.length === 0}
-						Nothing here. Deleted pages wait here until you remove them forever.
-					{:else}
-						{plural(items.length, 'item')} · {plural(totalPages, 'page')} in total. Pages stay here until you delete them forever.
-					{/if}
-				</p>
-			</div>
+<div class="mx-auto max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
+	<header class="flex flex-wrap items-end justify-between gap-3 border-b border-border pb-4">
+		<div>
+			<p class="font-mono text-[10.5px] font-medium tracking-[0.1em] text-muted uppercase">Archive</p>
+			<h1 class="mt-0.5 text-xl font-semibold tracking-tight text-text">Trash</h1>
+			<p class="mt-1 text-xs text-muted" data-testid="trash-summary">
+				{#if !loaded}
+					Loading…
+				{:else if items.length === 0}
+					Nothing here. Deleted pages wait here until you remove them forever.
+				{:else}
+					{plural(items.length, 'item')} · {plural(totalPages, 'page')} in total. Pages stay here until you delete them forever.
+				{/if}
+			</p>
 		</div>
 		{#if items.length}
 			<div class="flex flex-wrap gap-2">

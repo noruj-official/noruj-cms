@@ -22,15 +22,11 @@ type SearchEntryRow = {
 	published_at: number | null;
 };
 
-function escapeLikePattern(value: string): string {
-	return value.replaceAll('\\', '\\\\').replaceAll('%', '\\%').replaceAll('_', '\\_');
-}
-
 function toLabEntrySummaryView(row: SearchEntryRow): LabEntryView {
 	return {
 		id: row.id,
-		sourcePageId: row.source_page_id,
-		sourceRowId: row.source_row_id ?? null,
+		sourcePageId: null,
+		sourceRowId: null,
 		routeId: row.route_id ?? 'lab',
 		routeSlug: row.route_slug ?? undefined,
 		slug: row.slug,
@@ -70,7 +66,7 @@ export const GET: RequestHandler = async ({ url, setHeaders }) => {
 		? Math.min(Math.max(Math.trunc(parsedLimit), 1), 50)
 		: 20;
 
-	const pattern = `%${escapeLikePattern(query)}%`;
+	const needle = query.toLowerCase();
 
 	const { results } = await env.DB.prepare(
 		`SELECT e.id, e.source_page_id, e.source_row_id, e.route_id, r.slug AS route_slug,
@@ -79,11 +75,11 @@ export const GET: RequestHandler = async ({ url, setHeaders }) => {
 		   FROM lab_entries e
 		   LEFT JOIN site_routes r ON r.id = e.route_id
 		  WHERE e.status = 'published'
-		    AND (e.title LIKE ?1 ESCAPE '\\' OR e.summary LIKE ?1 ESCAPE '\\' OR e.body_md LIKE ?1 ESCAPE '\\')
+		    AND (instr(lower(e.title), ?1) > 0 OR instr(lower(e.summary), ?1) > 0 OR instr(lower(e.body_md), ?1) > 0)
 		  ORDER BY e.featured DESC, e.published_at DESC
 		  LIMIT ?2`
 	)
-		.bind(pattern, limit)
+		.bind(needle, limit)
 		.all<SearchEntryRow>();
 
 	return json({

@@ -1,14 +1,35 @@
 <script lang="ts">
-	import { Globe, Image as ImageIcon, Inbox, LayoutTemplate, Plug } from '@lucide/svelte';
+	import {
+		FileStack,
+		Globe,
+		Image as ImageIcon,
+		Inbox,
+		LayoutTemplate,
+		Plug,
+		Settings
+	} from '@lucide/svelte';
 	import { page } from '$app/state';
 
-	const TABS = [
+	let { webProjectId = null }: { webProjectId?: string | null } = $props();
+
+	const tabs = $derived([
 		{ href: '/web/builder', label: 'Studio', icon: LayoutTemplate, testId: 'web-tab-builder' },
-		{ href: '/web/integrations', label: 'Integrations', icon: Plug, testId: 'web-tab-integrations' },
+		...(webProjectId
+			? [
+					{
+						href: `/p/${webProjectId}`,
+						label: 'Pages',
+						icon: FileStack,
+						testId: 'web-tab-pages'
+					}
+				]
+			: []),
 		{ href: '/web/content', label: 'Posts', icon: Globe, testId: 'web-tab-content' },
 		{ href: '/web/media', label: 'Media', icon: ImageIcon, testId: 'web-tab-media' },
-		{ href: '/web/inbox', label: 'Inbox', icon: Inbox, testId: 'web-tab-inbox' }
-	] as const;
+		{ href: '/web/inbox', label: 'Inbox', icon: Inbox, testId: 'web-tab-inbox' },
+		{ href: '/web/integrations', label: 'Integrations', icon: Plug, testId: 'web-tab-integrations' },
+		{ href: '/web/settings', label: 'Settings', icon: Settings, testId: 'web-tab-settings' }
+	]);
 
 	const path = $derived(page.url.pathname);
 
@@ -21,11 +42,11 @@
 </script>
 
 <nav
-	aria-label="Web sections"
+	aria-label="Website sections"
 	class="flex h-full min-w-0 items-stretch gap-0.5 overflow-x-auto"
 	data-testid="web-tabs"
 >
-	{#each TABS as tab (tab.href)}
+	{#each tabs as tab (tab.href)}
 		{const active = $derived(isTabActive(tab.href, path))}
 		{const Icon = $derived(tab.icon)}
 		<a

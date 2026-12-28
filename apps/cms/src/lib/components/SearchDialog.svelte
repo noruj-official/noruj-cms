@@ -93,10 +93,10 @@
 		await goto(hit.row_id ? `/p/${hit.page_id}?row=${hit.row_id}` : `/p/${hit.page_id}`);
 	}
 
-	async function runQuick(action: 'doc' | 'project' | 'site' | 'settings') {
+	async function runQuick(action: 'project' | 'site' | 'settings') {
 		close();
-		if (action === 'doc' || action === 'project') {
-			await workspace.create(action);
+		if (action === 'project') {
+			await workspace.create('project');
 		} else if (action === 'site') {
 			await goto('/web');
 		} else {
@@ -172,19 +172,11 @@
 										<p class="px-3 pt-1.5 pb-1 text-[10.5px] font-semibold tracking-[0.07em] text-muted uppercase">Quick actions</p>
 										<div class="mb-2 space-y-0.5">
 											<Command.Item
-												value="action:new-doc"
-												onSelect={() => void runQuick('doc')}
-												class="flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2 text-left text-sm transition-colors outline-none data-[selected]:bg-surface-alt"
-											>
-												<span class="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent"><FilePlus2 size={14} aria-hidden="true" /></span>
-												<span class="flex-1 font-medium text-text">New page</span>
-											</Command.Item>
-											<Command.Item
 												value="action:new-project"
 												onSelect={() => void runQuick('project')}
 												class="flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2 text-left text-sm transition-colors outline-none data-[selected]:bg-surface-alt"
 											>
-												<span class="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-blue-500/12 text-blue-600 dark:text-blue-400"><Database size={14} aria-hidden="true" /></span>
+												<span class="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent"><Database size={14} aria-hidden="true" /></span>
 												<span class="flex-1 font-medium text-text">New project</span>
 											</Command.Item>
 											<Command.Item
@@ -193,7 +185,7 @@
 												class="flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2 text-left text-sm transition-colors outline-none data-[selected]:bg-surface-alt"
 											>
 												<span class="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"><Globe size={14} aria-hidden="true" /></span>
-												<span class="flex-1 font-medium text-text">Open Web</span>
+												<span class="flex-1 font-medium text-text">Open Website</span>
 											</Command.Item>
 											<Command.Item
 												value="action:settings"

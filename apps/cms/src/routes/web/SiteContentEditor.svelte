@@ -2,34 +2,22 @@
 	import {
 		Check,
 		Globe,
-		Home,
 		Image,
 		Loader2,
-		PanelTop,
 		RotateCcw,
-		Save,
-		User,
-		Video
+		Save
 	} from '@lucide/svelte';
 	import { Tabs } from 'bits-ui';
 	import { untrack } from 'svelte';
 	import { api } from '#lib/api.js';
 	import { sanitizeSiteContent, type SiteContent } from '#lib/site-content.js';
-	import AboutSection from './content-editor/AboutSection.svelte';
 	import BrandSection from './content-editor/BrandSection.svelte';
-	import ChromeSection from './content-editor/ChromeSection.svelte';
-	import HomeSection from './content-editor/HomeSection.svelte';
 	import SocialSeoSection from './content-editor/SocialSeoSection.svelte';
-	import VideosLabSection from './content-editor/VideosLabSection.svelte';
 
-	type TabId = 'brand' | 'chrome' | 'home' | 'about' | 'videos-lab' | 'social-seo';
+	type TabId = 'brand' | 'social-seo';
 
 	const TAB_ITEMS: { id: TabId; label: string; icon: typeof Image }[] = [
 		{ id: 'brand', label: 'Brand & Logo', icon: Image },
-		{ id: 'chrome', label: 'Header & Footer', icon: PanelTop },
-		{ id: 'home', label: 'Home Page', icon: Home },
-		{ id: 'about', label: 'About Page', icon: User },
-		{ id: 'videos-lab', label: 'Videos & Lab', icon: Video },
 		{ id: 'social-seo', label: 'Social & SEO', icon: Globe }
 	];
 
@@ -37,7 +25,6 @@
 		initialContent,
 		siteHost,
 		siteUrl,
-		youtubeHandle = '',
 		onManageYouTube,
 		onSaved
 	}: {
@@ -79,9 +66,9 @@
 			draft = next;
 			onSaved(next);
 			lastSavedJson = JSON.stringify(next);
-			saveStatus = 'Saved site content & branding.';
+			saveStatus = 'Saved site branding & SEO settings.';
 		} catch (err) {
-			saveError = err instanceof Error ? err.message : 'Could not save site content';
+			saveError = err instanceof Error ? err.message : 'Could not save site settings';
 		} finally {
 			saving = false;
 		}
@@ -103,7 +90,7 @@
 		<div>
 			<div class="flex flex-wrap items-center gap-2">
 				<h2 id="site-content-title" class="text-base font-semibold tracking-tight text-text">
-					Site Content &amp; Branding
+					Brand &amp; Global SEO
 				</h2>
 				{#if isDirty}
 					<span class="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10.5px] font-medium text-amber-700 dark:text-amber-300">
@@ -112,8 +99,8 @@
 				{/if}
 			</div>
 			<p class="mt-0.5 max-w-2xl text-xs text-muted">
-				Customize branding, logos, header &amp; footer chrome, page copy, social links, and SEO metadata served to
-				<span class="font-mono text-text">{siteHost}</span>.
+				Global logo, favicon, social links, and default SEO metadata for
+				<span class="font-mono text-text">{siteHost}</span>. Page content, header, and footer are managed in <a href="/web/builder" class="font-medium text-accent hover:underline">Studio</a>.
 			</p>
 		</div>
 
@@ -141,7 +128,7 @@
 					Saving…
 				{:else}
 					<Save size={14} aria-hidden="true" />
-					Save site content
+					Save settings
 				{/if}
 			</button>
 		</div>
@@ -160,13 +147,13 @@
 	{/if}
 
 	<Tabs.Root bind:value={activeTab} class="w-full">
-		<div class="overflow-x-auto border-b border-border px-5 pt-3">
-			<Tabs.List class="grid grid-cols-2 items-center gap-1 sm:grid-cols-3" aria-label="Site content sections">
+		<div class="overflow-x-auto border-b border-border px-5 pt-2">
+			<Tabs.List class="flex min-w-max items-center gap-1" aria-label="Brand and SEO sections">
 				{#each TAB_ITEMS as item (item.id)}
 					{const Icon = $derived(item.icon)}
 					<Tabs.Trigger
 						value={item.id}
-						class="inline-flex cursor-pointer items-center gap-1.5 border-b-2 border-transparent px-1 sm:px-3 py-2.5 text-xs font-medium text-muted transition-colors hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none data-[state=active]:border-accent data-[state=active]:text-text"
+						class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap border-b-2 border-transparent px-3 py-2.5 text-xs font-medium text-muted transition-colors hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none data-[state=active]:border-accent data-[state=active]:text-text"
 						data-testid="content-tab-{item.id}"
 					>
 						<Icon size={13} aria-hidden="true" />
@@ -178,22 +165,6 @@
 
 		<Tabs.Content value="brand" class="space-y-5 p-5">
 			<BrandSection bind:brand={draft.brand} />
-		</Tabs.Content>
-
-		<Tabs.Content value="chrome" class="space-y-6 p-5">
-			<ChromeSection bind:header={draft.header} bind:footer={draft.footer} />
-		</Tabs.Content>
-
-		<Tabs.Content value="home" class="space-y-5 p-5">
-			<HomeSection bind:home={draft.home} />
-		</Tabs.Content>
-
-		<Tabs.Content value="about" class="space-y-5 p-5">
-			<AboutSection bind:about={draft.about} />
-		</Tabs.Content>
-
-		<Tabs.Content value="videos-lab" class="space-y-6 p-5">
-			<VideosLabSection bind:videos={draft.videos} bind:lab={draft.lab} {youtubeHandle} {onManageYouTube} />
 		</Tabs.Content>
 
 		<Tabs.Content value="social-seo" class="space-y-6 p-5">
@@ -231,7 +202,7 @@
 					Saving…
 				{:else}
 					<Save size={14} aria-hidden="true" />
-					Save site content
+					Save settings
 				{/if}
 			</button>
 		</div>

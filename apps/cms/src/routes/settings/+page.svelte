@@ -3,15 +3,12 @@
 		Bell,
 		Check,
 		Download,
-		ExternalLink,
-		Globe,
 		HardDrive,
 		Monitor,
 		Moon,
 		Palette,
 		Plus,
 		Plug,
-		Settings as SettingsIcon,
 		Sparkles,
 		Sun
 	} from '@lucide/svelte';
@@ -41,7 +38,7 @@
 	let slideHeights = $state<Partial<Record<SectionId, number>>>({});
 
 	const SECTIONS: { id: SectionId; label: string; icon: typeof Palette }[] = [
-		{ id: 'theme', label: 'Theme & Brand', icon: Palette },
+		{ id: 'theme', label: 'Appearance', icon: Palette },
 		{ id: 'ai', label: 'AI & RAG', icon: Sparkles },
 		{ id: 'reminders', label: 'Reminders', icon: Bell },
 		{ id: 'data', label: 'Export & Import', icon: Download },
@@ -192,34 +189,16 @@
 
 <svelte:head><title>Settings</title></svelte:head>
 
-<div class="mx-auto max-w-5xl px-4 pb-12 sm:px-6" data-testid="settings-page">
-	<!-- Editorial studio hero header -->
-	<header class="studio-dot-grid -mx-4 border-b border-border px-4 pt-9 pb-7 sm:-mx-6 sm:px-6 sm:pt-12 sm:pb-8">
-		<div class="flex flex-wrap items-end justify-between gap-4">
-			<div class="flex items-start gap-4">
-				<span class="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-border bg-surface text-text shadow-xs">
-					<SettingsIcon size={20} aria-hidden="true" />
-				</span>
-				<div>
-					<p class="font-mono text-[11px] font-medium tracking-[0.12em] text-accent uppercase">Workspace &amp; CMS</p>
-					<h1 class="mt-1 font-serif text-4xl font-normal tracking-tight text-text sm:text-5xl">Settings</h1>
-					<p class="mt-1.5 max-w-xl text-sm leading-relaxed text-muted">
-						Manage {data.appName} appearance, the live <span class="font-medium text-text">{data.siteHost}</span> brand theme, AI &amp; RAG, reminders, and your data.
-					</p>
-				</div>
-			</div>
-			<a
-				href="/web"
-				class="inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface/90 px-3.5 py-2 text-xs font-medium text-text shadow-xs transition-colors hover:border-border-strong hover:bg-surface-alt"
-			>
-				<Globe size={13} class="text-muted" aria-hidden="true" />
-				Site &amp; Routes
-				<ExternalLink size={11} class="text-muted" aria-hidden="true" />
-			</a>
-		</div>
+<div class="mx-auto max-w-5xl px-4 pb-12 pt-6 sm:px-6" data-testid="settings-page">
+	<header class="border-b border-border pb-4">
+		<p class="font-mono text-[10.5px] font-medium tracking-[0.1em] text-muted uppercase">Workspace &amp; CMS</p>
+		<h1 class="mt-0.5 text-xl font-semibold tracking-tight text-text">Settings</h1>
+		<p class="mt-1 max-w-xl text-xs text-muted">
+			Manage {data.appName} appearance, AI &amp; RAG, reminders, data exports, storage, and MCP access.
+		</p>
 	</header>
 
-	<Tabs.Root value={activeSection} onValueChange={handleTabChange} class="mt-6">
+	<Tabs.Root value={activeSection} onValueChange={handleTabChange} class="mt-4">
 		<!-- Sleek gallery tab bar with smooth sliding active indicator -->
 		<div class="relative border-b border-border">
 			<Tabs.List
@@ -231,16 +210,16 @@
 					<Tabs.Trigger
 						value={section.id}
 						data-testid="settings-tab-{section.id}"
-						class="group relative inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-t-lg px-3.5 py-2.5 text-[13px] font-medium whitespace-nowrap text-muted transition-colors duration-150 outline-none hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset data-[state=active]:text-text"
+						class="group relative inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-t-lg px-3 py-2 text-xs font-medium whitespace-nowrap text-muted transition-colors duration-150 outline-none hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset data-[state=active]:text-text"
 					>
 						<section.icon
-							size={14}
+							size={13}
 							class="shrink-0 transition-colors group-data-[state=active]:text-accent"
 							aria-hidden="true"
 						/>
 						<span>{section.label}</span>
 						<span
-							class="pointer-events-none absolute inset-x-2 -bottom-px h-[2px] origin-center scale-x-0 rounded-full bg-text opacity-0 transition-all duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] group-data-[state=active]:scale-x-100 group-data-[state=active]:opacity-100"
+							class="pointer-events-none absolute inset-x-2 -bottom-px h-[2px] origin-center scale-x-0 rounded-full bg-accent opacity-0 transition-all duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] group-data-[state=active]:scale-x-100 group-data-[state=active]:opacity-100"
 							aria-hidden="true"
 						></span>
 					</Tabs.Trigger>
@@ -250,7 +229,7 @@
 
 		<!-- Horizontal gallery slider viewport -->
 		<div
-			class="mt-6 overflow-hidden transition-[height] duration-350 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+			class="mt-5 overflow-hidden transition-[height] duration-350 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
 			style:height={activeHeight ? `${activeHeight}px` : undefined}
 			data-testid="settings-gallery"
 		>
@@ -259,7 +238,7 @@
 				style:transform="translateX(-{activeIndex * 100}%)"
 				data-active-index={activeIndex}
 			>
-				<!-- Slide 1: Theme & Brand -->
+				<!-- Slide 1: Appearance -->
 				<Tabs.Content value="theme">
 					{#snippet child({ props })}
 						<div
@@ -268,48 +247,16 @@
 							inert={activeSection !== 'theme'}
 							class="w-full shrink-0 outline-none transition-opacity duration-350 motion-reduce:transition-none {activeSection === 'theme' ? 'opacity-100' : 'opacity-25'}"
 						>
-							<div bind:offsetHeight={slideHeights.theme} id="settings-theme" class="space-y-5 pb-1">
-								<!-- Compact link to Web → Design (single source of truth for the public site's theme & template) -->
-								<section
-									class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-surface px-6 py-4 shadow-xs"
-									aria-labelledby="public-theme-title"
-									data-testid="public-theme-section"
-								>
-									<div class="flex items-center gap-3">
-										<span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent">
-											<Globe size={17} aria-hidden="true" />
-										</span>
-										<div>
-											<h2 id="public-theme-title" class="text-sm font-semibold tracking-tight text-text">Public Website Design</h2>
-											<p class="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted">
-												<span>{activeSiteTemplate.name}</span>
-												<span>·</span>
-												<span class="inline-flex items-center gap-1">
-													<span class="h-2 w-2 rounded-full" style:background-color={activeSiteAccent.bright}></span>
-													{activeSiteAccent.label}
-												</span>
-												<span>·</span>
-												<span class="capitalize">{data.siteTheme.defaultMode} mode</span>
-											</p>
-										</div>
-									</div>
-									<a
-										href="/web/builder?panel=theme"
-										class="inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface-alt/70 px-3.5 py-2 text-xs font-medium text-text transition-colors hover:border-border-strong hover:bg-surface-alt"
-									>
-										Manage in Web → Studio
-									</a>
-								</section>
-
+							<div bind:offsetHeight={slideHeights.theme} id="settings-theme" class="space-y-4 pb-1">
 								<!-- Flow Workspace Local Appearance -->
-								<section class="rounded-2xl border border-border bg-surface p-6 shadow-xs" aria-labelledby="theme-title" data-testid="theme-section">
+								<section class="rounded-xl border border-border bg-surface p-5" aria-labelledby="theme-title" data-testid="theme-section">
 									<div class="flex items-center gap-2.5">
-										<span class="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-surface-alt text-muted">
-											<Palette size={16} aria-hidden="true" />
+										<span class="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-surface-alt text-muted">
+											<Palette size={14} aria-hidden="true" />
 										</span>
 										<div>
-											<h2 id="theme-title" class="text-base font-semibold tracking-tight text-text">Flow Workspace Appearance</h2>
-											<p class="text-xs text-muted">Applies only to this browser.</p>
+											<h2 id="theme-title" class="text-[13px] font-medium text-text">Workspace Appearance</h2>
+											<p class="text-xs text-muted">Applies only to this browser. Public site theme lives in <a href="/web/settings?tab=theme" class="font-medium text-accent hover:underline">Website → Settings</a>.</p>
 										</div>
 									</div>
 									<div class="mt-5 flex flex-wrap items-start gap-8">
@@ -393,8 +340,8 @@
 												<Bell size={16} aria-hidden="true" />
 											</span>
 											<div>
-												<h2 id="reminders-title" class="text-base font-semibold tracking-tight text-text">Reminders</h2>
-												<p class="text-xs text-muted">Schedule personal nudges and enable browser notifications.</p>
+												<h2 id="reminders-title" class="text-[13px] font-medium text-text">Reminders</h2>
+												<p class="text-xs text-muted">Schedule personal nudges. Configure email alerts via <a href="/web/integrations" class="font-medium text-accent hover:underline">Resend Integration</a>.</p>
 											</div>
 										</div>
 										{#if notifPermission === 'default'}

@@ -309,9 +309,15 @@ class Workspace {
 	}
 
 	async toggleFavorite(p: PageSummary) {
-		this.patchLocal(p.id, { favorite: !p.favorite });
-		await api(`/api/pages/${p.id}`, { method: 'PATCH', json: { favorite: !p.favorite } });
-		void this.syncFavorites(); // the server appends a new favorite to the order
+		const previous = p.favorite;
+		this.patchLocal(p.id, { favorite: !previous });
+		try {
+			await api(`/api/pages/${p.id}`, { method: 'PATCH', json: { favorite: !previous } });
+			void this.syncFavorites(); // the server appends a new favorite to the order
+		} catch (e) {
+			this.patchLocal(p.id, { favorite: previous });
+			throw e;
+		}
 	}
 
 	/** Sets a page's title from the sidebar. (A page that is open keeps showing its own copy until it is reopened.) */

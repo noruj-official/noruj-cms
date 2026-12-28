@@ -57,6 +57,11 @@ export function createAutosave<T>(save: (value: T) => Promise<void>, onState: (s
 			timer = undefined;
 			await run();
 		},
+		cancel() {
+			clearTimeout(timer);
+			timer = undefined;
+			pending = undefined;
+		},
 		get hasPending() {
 			return pending !== undefined;
 		}

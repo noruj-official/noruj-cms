@@ -1,4 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('cloudflare:workers', () => ({
+	env: { ALLOWED_EMAILS: 'owner@example.test' }
+}));
 import {
 	buildMessages,
 	callOpenRouter,

@@ -109,6 +109,11 @@ export async function createSprint(
 	userId: string,
 	input: { pageId: string; name: string; goal: string; startsAt: number | null; endsAt: number | null }
 ): Promise<SprintView> {
+	const project = await db
+		.prepare(`SELECT id FROM pages WHERE id = ? AND user_id = ? AND kind = 'project' AND trashed_at IS NULL LIMIT 1`)
+		.bind(input.pageId, userId)
+		.first<{ id: string }>();
+	if (!project) throw error(404, 'Project not found');
 	const id = crypto.randomUUID();
 	const now = Date.now();
 	await db
@@ -149,6 +154,11 @@ export async function linkDocAndIssue(
 	pageId: string,
 	rowId: string
 ): Promise<void> {
+	const [page, row] = await Promise.all([
+		db.prepare(`SELECT id FROM pages WHERE id = ? AND user_id = ? LIMIT 1`).bind(pageId, userId).first<{ id: string }>(),
+		db.prepare(`SELECT id FROM db_rows WHERE id = ? AND user_id = ? LIMIT 1`).bind(rowId, userId).first<{ id: string }>()
+	]);
+	if (!page || !row) throw error(404, 'Page or issue not found');
 	await db
 		.prepare(
 			`INSERT OR IGNORE INTO doc_issue_links (user_id, page_id, row_id, created_at)

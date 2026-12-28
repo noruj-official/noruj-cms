@@ -12,7 +12,7 @@ import {
 	type SitePageSummary
 } from '#ui/blocks.js';
 import { CUSTOM_CHROME_SLUGS } from '#ui/custom-blocks.js';
-import { WEB_PROJECT_SYSTEM_KEY, syncWebProjectRows } from './web-project.js';
+import { WEB_PROJECT_SYSTEM_KEY, ensureWebProject, syncWebProjectRows } from './web-project.js';
 
 export type PublicSitemapPage = {
 	slug: string;
@@ -161,7 +161,8 @@ async function findWebProjectIdSafe(userId: string, db: D1Database): Promise<str
 			.bind(userId, WEB_PROJECT_SYSTEM_KEY)
 			.first<{ id: string }>();
 		return row?.id ?? null;
-	} catch {
+	} catch (err) {
+		console.error('[site-pages] findWebProjectIdSafe failed:', err);
 		return null;
 	}
 }
@@ -252,7 +253,15 @@ export async function createSitePage(
 	const blocks = sanitizePageBlocks(input.blocks);
 	const seoJson = JSON.stringify(seo);
 	const blocksJson = JSON.stringify(blocks);
-	const sourceProjectId = await findWebProjectIdSafe(userId, db);
+	let sourceProjectId = await findWebProjectIdSafe(userId, db);
+	if (!sourceProjectId) {
+		try {
+			const ensured = await ensureWebProject(userId, db);
+			sourceProjectId = ensured.projectId;
+		} catch (err) {
+			console.error('[site-pages] ensureWebProject during createSitePage failed:', err);
+		}
+	}
 
 	try {
 		await db
@@ -498,7 +507,8 @@ export async function getPublicSitePageSummaries(db: D1Database): Promise<SitePa
 			.bind(publicSiteOwnerEmail())
 			.all<SitePageSummaryRow>();
 		return results.map(rowToSummary);
-	} catch {
+	} catch (err) {
+		console.error('[site-pages] getPublicSitePageSummaries failed:', err);
 		return [];
 	}
 }
@@ -523,7 +533,8 @@ export async function getPublicSitePageBySlug(
 			.bind(normalized, publicSiteOwnerEmail())
 			.first<SitePageRow>();
 		return row ? rowToRecord(row) : null;
-	} catch {
+	} catch (err) {
+		console.error('[site-pages] getPublicSitePageBySlug failed:', err);
 		return null;
 	}
 }
@@ -557,7 +568,8 @@ export async function getPublicSitemapPages(db: D1Database): Promise<PublicSitem
 			});
 		}
 		return pages;
-	} catch {
+	} catch (err) {
+		console.error('[site-pages] getPublicSitemapPages failed:', err);
 		return [];
 	}
 }

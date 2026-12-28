@@ -3,11 +3,9 @@
 		ChevronRight,
 		ChevronsDownUp,
 		ChevronsUpDown,
-		Database,
 		Globe,
 		Home,
 		Keyboard,
-		LayoutTemplate,
 		LogOut,
 		Moon,
 		PanelLeftClose,
@@ -28,6 +26,7 @@
 	import BrandMark from './BrandMark.svelte';
 	import FavoritesSection from './shell/FavoritesSection.svelte';
 	import { getLayout } from './shell/layout.svelte.js';
+	import NotificationsMenu from './shell/NotificationsMenu.svelte';
 	import RecentSection from './shell/RecentSection.svelte';
 	import { isMacPlatform, keyLabel } from './shell/shortcuts.js';
 	import { focusRing, rowActive, sectionLabel } from './shell/styles.js';
@@ -81,12 +80,13 @@
 	}
 
 	const currentId = $derived(page.params.id ?? null);
-	const roots = $derived(workspace.childrenOf(null));
+	const webProject = $derived(workspace.pages.find((p) => p.system_key === 'web') ?? null);
+	const roots = $derived(workspace.childrenOf(null).filter((p) => p.system_key !== 'web'));
 	const hasParents = $derived(workspace.parentIds.length > 0);
 	const anyExpanded = $derived(workspace.parentIds.some((id) => workspace.openState(id) === true));
 	const path = $derived(page.url.pathname);
 	const isHome = $derived(path === '/');
-	const inWeb = $derived(path.startsWith('/web'));
+	const inWeb = $derived(path.startsWith('/web') || (webProject !== null && currentId === webProject.id));
 	const initials = $derived((user.name || user.email || 'U').trim().charAt(0).toUpperCase());
 
 	$effect(() => {
@@ -167,16 +167,16 @@
 		{/if}
 	</div>
 
-	<!-- Primary accent Create CTA (always pinned in the rail, smoothly widens with label when expanded) -->
-	<div class="flex shrink-0 items-center gap-1.5 px-3 pb-3">
+	<!-- Primary accent New project CTA (always pinned in the rail, smoothly widens with label when expanded) -->
+	<div class="flex shrink-0 items-center px-3 pb-3">
 		<button
 			type="button"
 			disabled={workspace.creating}
 			class="flex h-10 min-w-10 flex-1 cursor-pointer items-center overflow-hidden rounded-xl bg-accent text-white shadow-xs transition-[opacity,transform,background-color] duration-150 hover:opacity-92 active:scale-[0.98] disabled:cursor-wait disabled:opacity-65 {focusRing}"
-			title="New page ({alt}+N)"
-			aria-label="New page"
-			onclick={() => workspace.create('doc')}
-			data-testid="new-page"
+			title="New project ({alt}+Shift+N)"
+			aria-label="New project"
+			onclick={() => workspace.create('project')}
+			data-testid="new-database"
 		>
 			<span class="grid h-10 w-10 shrink-0 place-items-center">
 				<Plus size={18} strokeWidth={2.25} aria-hidden="true" />
@@ -184,29 +184,11 @@
 			<span
 				class={[
 					'overflow-hidden whitespace-nowrap pr-3 text-[13px] font-semibold transition-[opacity,max-width] duration-220 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
-					isRail ? 'pointer-events-none max-w-0 opacity-0 pr-0' : 'max-w-[140px] opacity-100'
+					isRail ? 'pointer-events-none max-w-0 opacity-0 pr-0' : 'max-w-[160px] opacity-100'
 				]}
 			>
-				Create
+				New project
 			</span>
-		</button>
-
-		<button
-			type="button"
-			disabled={workspace.creating || isRail}
-			class={[
-				'grid h-10 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-xl border border-border bg-surface text-muted transition-[opacity,width,border-color,color,background-color] duration-220 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-border-strong hover:bg-surface-alt hover:text-text disabled:cursor-wait disabled:opacity-65 motion-reduce:transition-none',
-				focusRing,
-				isRail ? 'pointer-events-none w-0 border-transparent opacity-0' : 'w-10 opacity-100'
-			]}
-			tabindex={isRail ? -1 : 0}
-			aria-hidden={isRail}
-			title="New project ({alt}+Shift+N)"
-			aria-label="New project"
-			onclick={() => workspace.create('project')}
-			data-testid="new-database"
-		>
-			<Database size={16} aria-hidden="true" />
 		</button>
 	</div>
 
@@ -267,7 +249,7 @@
 						<a
 							{...props}
 							href="/web"
-							aria-label="Web"
+							aria-label="Website"
 							aria-current={inWeb ? 'page' : undefined}
 							class={[railRow, inWeb && rowActive]}
 							data-testid="site-routes-link"
@@ -275,35 +257,12 @@
 							<span class={railIcon}>
 								<Globe size={17} strokeWidth={1.85} class={inWeb ? 'text-accent' : ''} aria-hidden="true" />
 							</span>
-							<span class={railLabel(isRail)}>Web</span>
+							<span class={railLabel(isRail)}>Website</span>
 						</a>
 					{/snippet}
 				</Tooltip.Trigger>
 				<Tooltip.Portal>
-					<Tooltip.Content side="right" sideOffset={12} class="z-95 rounded-lg bg-text px-2.5 py-1 text-xs font-medium text-bg shadow-lg">Web</Tooltip.Content>
-				</Tooltip.Portal>
-			</Tooltip.Root>
-
-			<Tooltip.Root disabled={!isRail}>
-				<Tooltip.Trigger>
-					{#snippet child({ props })}
-						<a
-							{...props}
-							href="/templates"
-							aria-label="Templates"
-							aria-current={path.startsWith('/templates') ? 'page' : undefined}
-							class={[railRow, path.startsWith('/templates') && rowActive]}
-							data-testid="templates-link"
-						>
-							<span class={railIcon}>
-								<LayoutTemplate size={17} strokeWidth={1.85} aria-hidden="true" />
-							</span>
-							<span class={railLabel(isRail)}>Templates</span>
-						</a>
-					{/snippet}
-				</Tooltip.Trigger>
-				<Tooltip.Portal>
-					<Tooltip.Content side="right" sideOffset={12} class="z-95 rounded-lg bg-text px-2.5 py-1 text-xs font-medium text-bg shadow-lg">Templates</Tooltip.Content>
+					<Tooltip.Content side="right" sideOffset={12} class="z-95 rounded-lg bg-text px-2.5 py-1 text-xs font-medium text-bg shadow-lg">Website</Tooltip.Content>
 				</Tooltip.Portal>
 			</Tooltip.Root>
 
@@ -454,6 +413,8 @@
 						<Tooltip.Content side="right" sideOffset={12} class="z-95 rounded-lg bg-text px-2.5 py-1 text-xs font-medium text-bg shadow-lg">{isDark ? 'Light mode' : 'Dark mode'}</Tooltip.Content>
 					</Tooltip.Portal>
 				</Tooltip.Root>
+
+				<NotificationsMenu {isRail} {railUtil} />
 
 				<Tooltip.Root disabled={!isRail}>
 					<Tooltip.Trigger>

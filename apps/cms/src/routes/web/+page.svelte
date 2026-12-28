@@ -3,5 +3,5 @@
 </script>
 
 <p class="p-6 text-sm text-muted">
-	Redirecting to <a href="/web/builder" class="text-accent underline">Web Studio</a>…
+	Redirecting to <a href="/web/builder" class="text-accent underline">Website Studio</a>…
 </p>

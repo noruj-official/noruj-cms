@@ -149,7 +149,7 @@
 	});
 </script>
 
-{#if hasBuilderHome && data.homePage}
+{#if data.homePage}
 	<Seo
 		title={builderHomeTitle}
 		description={builderHomeDescription}
@@ -159,19 +159,25 @@
 		noindex={data.homePage.seo.noindex}
 		schema={builderHomeSchema}
 	/>
-	<PageBlocks
-		blocks={data.homePage.blocks}
-		siteData={{
-			brand: data.siteContent?.brand,
-			navLinks: data.navLinks,
-			youtubeUrl: data.youtubeUrl,
-			entries: data.latest,
-			videos: data.videoCatalog?.videos ?? [],
-			shorts: data.videoCatalog?.shorts ?? [],
-			playlists: data.videoCatalog?.playlists ?? [],
-			videoStats: data.videoCatalog?.stats ?? null,
-		}}
-	/>
+	{#if hasBuilderHome}
+		<PageBlocks
+			blocks={data.homePage.blocks}
+			siteData={{
+				brand: data.siteContent?.brand,
+				navLinks: data.navLinks,
+				youtubeUrl: data.youtubeUrl,
+				entries: data.latest,
+				videos: data.videoCatalog?.videos ?? [],
+				shorts: data.videoCatalog?.shorts ?? [],
+				playlists: data.videoCatalog?.playlists ?? [],
+				videoStats: data.videoCatalog?.stats ?? null,
+			}}
+		/>
+	{:else}
+		<section style="max-width: 42rem; margin: 0 auto; padding: 6rem 1.5rem; text-align: center;">
+			<p style="color: var(--text-muted); font-size: 0.9rem;">This page has no sections yet. Add blocks in Studio to build your home page.</p>
+		</section>
+	{/if}
 {:else}
 <Seo title={seoTitle} description={seoDescription} author={seoAuthor} {schema} />
 

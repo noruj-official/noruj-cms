@@ -33,30 +33,20 @@
 	const hour = new Date().getHours();
 	const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
 
-	let busy = $state<'doc' | 'lab' | 'project' | 'tour' | null>(null);
+	let busy = $state<'project' | 'tour' | null>(null);
 	let failure = $state<string | null>(null);
 
 	const labStats = $derived(data.labStats);
 
-	async function start(what: 'doc' | 'lab' | 'project' | 'tour') {
+	async function start(what: 'project' | 'tour') {
 		if (busy) return;
 		busy = what;
 		failure = null;
 		try {
 			if (what === 'tour') {
 				await createGettingStarted();
-			} else if (what === 'lab') {
-				const page = await api<Page>('/api/pages', {
-					method: 'POST',
-					json: { kind: 'doc', parent_id: null }
-				});
-				const { cover_key: _c, content: _b, schema: _s, trashed_at: _t, created_at: _a, ...summary } = page;
-				if (!workspace.pages.some((p) => p.id === page.id)) {
-					workspace.pages = [...workspace.pages, summary];
-				}
-				await goto(`/p/${page.id}?publish=1`);
 			} else {
-				await workspace.create(what);
+				await workspace.create('project');
 			}
 		} catch (e) {
 			failure = describeError(e);
@@ -176,13 +166,10 @@
 			</span>
 			<h2 id="empty-h" class="mt-4 text-lg font-semibold">Your workspace is empty</h2>
 			<p class="mx-auto mt-1 max-w-md text-sm text-muted">
-				Start with a page for notes and Lab docs, or a project to track tasks and issues as a table or kanban board.
+				Start with a project to organize pages, boards, tables, calendars, and media inside one workspace.
 			</p>
 			<div class="mt-6 flex flex-col justify-center gap-2 sm:flex-row">
-				<button type="button" class="cursor-pointer rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60" disabled={busy !== null} onclick={() => start('doc')} data-testid="home-new-page">
-					New page
-				</button>
-				<button type="button" class="cursor-pointer rounded-lg border border-border bg-surface px-4 py-2 text-sm font-medium hover:bg-surface-alt disabled:opacity-60" disabled={busy !== null} onclick={() => start('project')} data-testid="home-new-database">
+				<button type="button" class="cursor-pointer rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60" disabled={busy !== null} onclick={() => start('project')} data-testid="home-new-database">
 					New project
 				</button>
 			</div>
@@ -197,26 +184,26 @@
 		</section>
 	{:else}
 		<div class="mt-8 grid gap-4 sm:grid-cols-2">
-			<button type="button" class={tile} disabled={busy !== null} onclick={() => start('doc')} data-testid="home-new-page">
-				<span class="grid size-10 place-items-center rounded-xl border border-border bg-surface-alt text-text">
-					<FilePlus2 size={18} aria-hidden="true" />
-				</span>
-				<div class="mt-4 text-[15px] font-semibold tracking-tight">New page</div>
-				<div class="mt-1 text-[13px] leading-relaxed text-muted">Write notes, docs, or articles. Publish directly to any section on <span class="font-mono text-text">{data.siteHost}</span> when ready.</div>
-				<span class="mt-5 inline-flex w-full items-center justify-center rounded-lg bg-text px-3 py-2 text-[13px] font-medium text-bg transition-opacity group-hover:opacity-90">
-					Create page
-				</span>
-			</button>
 			<button type="button" class={labTile} disabled={busy !== null} onclick={() => start('project')} data-testid="home-new-database">
 				<span class="grid size-10 place-items-center rounded-xl border border-accent/25 bg-accent-soft text-accent">
 					<KanbanSquare size={18} aria-hidden="true" />
 				</span>
 				<div class="mt-4 text-[15px] font-semibold tracking-tight">New project</div>
 				<div class="mt-1 text-[13px] leading-relaxed text-muted">A complete workspace with table, board, calendar, sprints, and full pages inside every row.</div>
-				<span class="mt-5 inline-flex w-full items-center justify-center rounded-lg border border-accent/35 bg-surface px-3 py-2 text-[13px] font-medium text-text transition-colors group-hover:border-accent/60">
+				<span class="mt-5 inline-flex w-full items-center justify-center rounded-lg bg-accent px-3 py-2 text-[13px] font-semibold text-white transition-opacity group-hover:opacity-90">
 					Create project
 				</span>
 			</button>
+			<a href="/web/builder" class={tile}>
+				<span class="grid size-10 place-items-center rounded-xl border border-border bg-surface-alt text-text">
+					<Globe size={18} aria-hidden="true" />
+				</span>
+				<div class="mt-4 text-[15px] font-semibold tracking-tight">Website project</div>
+				<div class="mt-1 text-[13px] leading-relaxed text-muted">Manage pages, posts, media, inbox, integrations, and settings for <span class="font-mono text-text">{data.siteHost}</span>.</div>
+				<span class="mt-5 inline-flex w-full items-center justify-center rounded-lg border border-border bg-surface px-3 py-2 text-[13px] font-medium text-text transition-colors group-hover:border-border-strong group-hover:bg-surface-alt">
+					Open Website
+				</span>
+			</a>
 		</div>
 
 		{#if workspace.loaded}

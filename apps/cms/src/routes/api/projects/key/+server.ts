@@ -41,9 +41,26 @@ export const POST: RequestHandler = async (event) => {
 export const PATCH: RequestHandler = async (event) => {
 	const user = requireUser(event);
 	const body = await parseBody(event, allocateSchema);
+	const target = await env.DB.prepare(
+		`SELECT r.issue_key, p.trashed_at,
+		        COALESCE(CASE WHEN json_valid(s.settings) THEN json_extract(s.settings, '$.locked') = 1 END, 0) AS locked
+		   FROM db_rows r
+		   JOIN pages p ON p.id = r.page_id AND p.user_id = r.user_id
+		   LEFT JOIN page_settings s ON s.page_id = p.id AND s.user_id = p.user_id
+		  WHERE r.id = ? AND r.page_id = ? AND r.user_id = ?`
+	)
+		.bind(body.rowId, body.pageId, user.id)
+		.first<{ issue_key: string | null; trashed_at: number | null; locked: number }>();
+	if (!target) throw error(404, 'Row not found');
+	if (target.trashed_at !== null) throw error(409, 'Project is in the trash');
+	if (target.locked === 1) throw error(423, 'This project is locked');
+	if (target.issue_key) return json({ issueKey: target.issue_key });
+
 	const key = await allocateIssueKey(env.DB, user.id, body.pageId);
-	if (!key) throw error(400, 'Project key is not enabled on this database');
-	await env.DB.prepare(`UPDATE db_rows SET issue_key = ? WHERE id = ? AND page_id = ? AND user_id = ?`)
+	if (!key) throw error(400, 'Project key is not enabled on this project');
+	await env.DB.prepare(
+		`UPDATE db_rows SET issue_key = ? WHERE id = ? AND page_id = ? AND user_id = ? AND issue_key IS NULL`
+	)
 		.bind(key, body.rowId, body.pageId, user.id)
 		.run();
 	return json({ issueKey: key });

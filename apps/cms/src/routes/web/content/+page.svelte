@@ -46,7 +46,7 @@
 		try {
 			const created = await api<Page>('/api/pages', {
 				method: 'POST',
-				json: { kind: 'doc', title: 'Untitled Lab Post' }
+				json: { kind: 'doc', parent_id: data.webProjectId ?? undefined, title: 'Untitled Lab Post' }
 			});
 			const { cover_key: _c, content: _b, schema: _s, trashed_at: _t, created_at: _a, ...summary } = created;
 			if (!workspace.pages.some((p) => p.id === created.id)) {
@@ -78,29 +78,37 @@
 	}
 
 	async function toggleStatus(entry: LabEntryView) {
+		errorMsg = '';
 		const next = entry.status === 'published' ? 'draft' : 'published';
-		await api('/api/lab', { method: 'PATCH', json: { id: entry.id, status: next } });
-		entries = entries.map((e) => (e.id === entry.id ? { ...e, status: next } : e));
+		try {
+			await api('/api/lab', { method: 'PATCH', json: { id: entry.id, status: next } });
+			entries = entries.map((e) => (e.id === entry.id ? { ...e, status: next } : e));
+		} catch (e) {
+			errorMsg = e instanceof Error ? e.message : 'Could not update post status';
+		}
 	}
 
 	async function confirmDelete() {
 		if (!pendingDelete) return;
 		busy = true;
+		errorMsg = '';
 		try {
 			await api(`/api/lab?id=${encodeURIComponent(pendingDelete.id)}`, { method: 'DELETE' });
 			entries = entries.filter((e) => e.id !== pendingDelete?.id);
 			pendingDelete = null;
+		} catch (e) {
+			errorMsg = e instanceof Error ? e.message : 'Could not delete post';
 		} finally {
 			busy = false;
 		}
 	}
 </script>
 
-<div class="mx-auto max-w-5xl px-6 pt-1 pb-8">
-	<div class="mb-6 flex flex-wrap items-center justify-between gap-4">
+<div class="pb-8">
+	<div class="mb-5 flex flex-wrap items-center justify-between gap-3">
 		<div>
-			<p class="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-accent">{data.siteHost}</p>
-			<h1 class="mt-1 font-serif text-3xl font-normal tracking-tight sm:text-4xl">Lab Posts</h1>
+			<p class="font-mono text-[10.5px] font-medium uppercase tracking-[0.1em] text-muted">{data.siteHost}</p>
+			<h1 class="mt-0.5 text-xl font-semibold tracking-tight text-text">Lab Posts</h1>
 		</div>
 		<div class="flex flex-wrap items-center gap-2 text-xs text-muted">
 			<span class="rounded-full border border-border bg-surface-alt px-2.5 py-1 tabular-nums">
@@ -186,31 +194,31 @@
 			{#each filtered as entry (entry.id)}
 				<div
 					animate:flip={{ duration: 240, easing: cubicOut }}
-					class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-surface p-4 shadow-xs transition-colors hover:border-border-strong"
+					class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-3.5 py-2.5 transition-colors hover:border-border-strong"
 				>
 					<div class="min-w-0 flex-1">
-						<div class="mb-1 flex flex-wrap items-center gap-2">
+						<div class="flex flex-wrap items-center gap-2">
+							<h2 class="truncate text-[13px] font-medium text-text">{entry.title}</h2>
 							<span
 								class={[
-									'rounded-full px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide',
+									'rounded-full px-1.5 py-0.5 text-[10.5px] font-medium capitalize',
 									entry.status === 'published'
-										? 'bg-emerald-600/15 text-emerald-700 dark:text-emerald-400'
+										? 'bg-emerald-600/12 text-emerald-700 dark:text-emerald-400'
 										: 'bg-surface-alt text-muted'
 								]}
 							>
 								{entry.status}
 							</span>
-							<span class="rounded-full border border-border px-2 py-0.5 text-[11px] text-muted">
+							<span class="rounded-full border border-border px-1.5 py-0.5 text-[10.5px] text-muted">
 								{catMap[entry.category] ?? entry.category}
 							</span>
 							{#if entry.featured}
-								<span class="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent">
+								<span class="rounded-full bg-accent-soft px-1.5 py-0.5 text-[10.5px] font-medium text-accent">
 									Featured
 								</span>
 							{/if}
 						</div>
-						<h2 class="truncate text-base font-semibold">{entry.title}</h2>
-						<p class="truncate font-mono text-xs text-muted">/lab/{entry.slug}</p>
+						<p class="mt-0.5 truncate font-mono text-[11px] text-muted">/lab/{entry.slug}</p>
 					</div>
 					<div class="flex flex-wrap items-center gap-2">
 						{#if entry.sourcePageId}

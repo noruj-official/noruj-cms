@@ -15,6 +15,7 @@
 		Loader2,
 		Lock,
 		Moon,
+		PanelLeft,
 		PanelTop,
 		Plus,
 		Redo2,
@@ -30,8 +31,6 @@
 	import { api } from '#lib/api.js';
 	import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
 	import Select from '#lib/components/ui/Select.svelte';
-	import Sheet from '#lib/components/ui/Sheet.svelte';
-	import YouTubeSettings from '../YouTubeSettings.svelte';
 	import ToggleGroup from '#lib/components/ui/ToggleGroup.svelte';
 	import Tooltip from '#lib/components/ui/Tooltip.svelte';
 	import {
@@ -52,8 +51,6 @@
 	import PageBlocks from '#ui/components/PageBlocks.svelte';
 	import { DEFAULT_SITE_TEMPLATE, getSiteTemplate } from '#ui/templates.js';
 	import { DEFAULT_SITE_THEME, getAccentOption, type SiteTheme } from '#ui/theme.js';
-	import RedirectsEditor from '../RedirectsEditor.svelte';
-	import SiteContentEditor from '../SiteContentEditor.svelte';
 	import BlockCatalogPanel from './BlockCatalogPanel.svelte';
 	import BlockInspector from './BlockInspector.svelte';
 	import BlocksOutlinePanel from './BlocksOutlinePanel.svelte';
@@ -105,6 +102,7 @@
 	let previewDark = $state(untrack(() => (data.siteTheme?.defaultMode ?? 'system') === 'dark'));
 	let showChrome = $state(false);
 	let inspectorOpen = $state(false);
+	let mobileRailOpen = $state(false);
 	let emptyDropActive = $state(false);
 	let activeDrag = $state<BuilderDragPayload | null>(null);
 	let insertAtIndex = $state<number | null>(null);
@@ -113,34 +111,8 @@
 	let pendingSwitchPageId = $state<string | null>(null);
 	let discardConfirmOpen = $state(false);
 	let selectedBlockId = $state<string | null>(null);
-	type SettingsTab = 'content' | 'integrations' | 'redirects';
-	const initialSettingsTab = initialPanel === 'youtube' ? 'integrations' : initialPanel;
-	let siteSettingsOpen = $state(['settings', 'content', 'integrations', 'redirects'].includes(initialSettingsTab ?? ''));
-	let settingsTab = $state<SettingsTab>(initialSettingsTab === 'integrations' || initialSettingsTab === 'redirects' ? initialSettingsTab : 'content');
-	let youtube = $state(untrack(() => data.youtube));
-	let content = $state(untrack(() => data.siteContent));
-	let redirects = $state(untrack(() => data.redirects));
-	let youtubeDirty = $state(false);
-	let youtubeBusy = $state(false);
-	let discardSettings = $state(false);
-	let contentEditor = $state<SiteContentEditor>();
-	let redirectEditor = $state<RedirectsEditor>();
-
-	function openSettings(tab: SettingsTab) {
-		settingsTab = tab;
-		siteSettingsOpen = true;
-	}
-
-	function changeSettingsOpen(open: boolean) {
-		if (!open) {
-			if (youtubeBusy || contentEditor?.isSaving() || redirectEditor?.isSaving()) return;
-			if (youtubeDirty || contentEditor?.hasChanges() || redirectEditor?.hasChanges()) {
-				discardSettings = true;
-				return;
-			}
-		}
-		siteSettingsOpen = open;
-	}
+	const youtube = $derived(data.youtube);
+	const content = $derived(data.siteContent);
 
 	// Dialog & feedback state
 	let newPageOpen = $state(false);
@@ -556,7 +528,6 @@
 	}
 
 	function handleKeydown(e: KeyboardEvent) {
-		if (siteSettingsOpen) return;
 		const mod = e.metaKey || e.ctrlKey;
 		if (mod && e.key.toLowerCase() === 'k') {
 			e.preventDefault();
@@ -769,14 +740,23 @@
 	}
 </script>
 
-<svelte:head><title>Builder · Web</title></svelte:head>
+<svelte:head><title>Studio · Website</title></svelte:head>
 <svelte:window onkeydown={handleKeydown} onbeforeunload={handleBeforeUnload} ondragend={() => (activeDrag = null)} />
 
-<div class="flex h-[calc(100vh-2.75rem)] min-h-[600px] flex-col bg-bg" data-testid="builder-studio">
+<div class="flex h-[calc(100dvh-5.75rem)] min-h-[520px] flex-col bg-bg md:h-[calc(100dvh-3.75rem)]" data-testid="builder-studio">
 	<!-- Top Studio Bar -->
 	<header class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-surface px-4 py-2">
 		<!-- Left: Page switcher & New -->
 		<div class="flex min-w-0 items-center gap-2">
+			<button
+				type="button"
+				onclick={() => (mobileRailOpen = !mobileRailOpen)}
+				aria-label={mobileRailOpen ? 'Close studio panel' : 'Open studio panel'}
+				aria-expanded={mobileRailOpen}
+				class="grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg border border-border bg-surface text-muted transition-colors hover:border-border-strong hover:text-text lg:hidden"
+			>
+				<PanelLeft size={14} aria-hidden="true" />
+			</button>
 			{#if pages.length > 0 && activePageId}
 				<Select
 					value={activePageId}
@@ -844,11 +824,6 @@
 				{/if}
 			{/if}
 		</div>
-
-		<button type="button" onclick={() => openSettings('content')} data-testid="builder-site-settings"
-			class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-medium hover:bg-surface-alt">
-			<Settings size={14} aria-hidden="true" /> Site settings
-		</button>
 
 		<!-- Center: Viewport & Preview Mode -->
 		<div class="flex items-center gap-2">
@@ -1045,9 +1020,24 @@
 	{/if}
 
 	<!-- 3-Pane Studio Workspace -->
-	<div class="flex min-h-0 flex-1 overflow-hidden">
+	<div class="relative flex min-h-0 flex-1 overflow-hidden">
+		{#if mobileRailOpen}
+			<button
+				type="button"
+				aria-label="Close studio panel"
+				onclick={() => (mobileRailOpen = false)}
+				class="fixed inset-0 z-30 bg-black/35 lg:hidden"
+			></button>
+		{/if}
 		<!-- Left Rail -->
-		<aside class="flex w-72 shrink-0 flex-col border-r border-border bg-surface">
+		<aside
+			class={[
+				'flex w-72 shrink-0 flex-col border-r border-border bg-surface',
+				mobileRailOpen
+					? 'fixed inset-y-0 left-0 z-40 shadow-xl lg:static lg:z-auto lg:shadow-none'
+					: 'hidden lg:flex'
+			]}
+		>
 			<Tabs.Root bind:value={leftTab} class="flex min-h-0 flex-1 flex-col">
 				<Tabs.List class="grid shrink-0 grid-cols-4 border-b border-border px-2 pt-2">
 					<Tabs.Trigger
@@ -1136,17 +1126,17 @@
 				<!-- Site Theme & Brand Settings Tab -->
 				<Tabs.Content value="site" class="min-h-0 flex-1 overflow-y-auto outline-none">
 					<div class="space-y-2 border-b border-border p-3">
-						<button type="button" onclick={() => openSettings('content')} data-testid="builder-open-site-settings-btn"
-							class="flex w-full cursor-pointer items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs font-medium hover:bg-surface-alt">
-							<Settings size={14} aria-hidden="true" /> Site content &amp; SEO
-						</button>
-						<button type="button" onclick={() => openSettings('integrations')} data-testid="builder-open-youtube"
-							class="flex w-full cursor-pointer items-center gap-2 rounded-lg border border-border px-3 py-2 text-left hover:bg-surface-alt">
+						<a href="/web/settings" data-testid="builder-open-site-settings-btn"
+							class="flex w-full items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs font-medium text-text hover:bg-surface-alt">
+							<Settings size={14} aria-hidden="true" /> Site settings
+						</a>
+						<a href="/web/integrations" data-testid="builder-open-youtube"
+							class="flex w-full items-center gap-2 rounded-lg border border-border px-3 py-2 text-left text-text hover:bg-surface-alt">
 							<Video size={14} class="shrink-0 text-accent" aria-hidden="true" />
 							<span class="min-w-0 text-xs font-medium">YouTube integration
 								<span class="block truncate text-[11px] font-normal text-muted">{!youtube.enabled ? 'Disabled' : youtube.channelHandle || 'Set up channel'}</span>
 							</span>
-						</button>
+						</a>
 					</div>
 					<ThemeCustomizerPanel
 						theme={siteTheme}
@@ -1157,14 +1147,14 @@
 						}}
 						onSaved={flashStatus}
 						onError={flashError}
-						onOpenSettings={() => openSettings('content')}
 					/>
 				</Tabs.Content>
 			</Tabs.Root>
 		</aside>
 
 		<!-- Center Canvas -->
-		<main
+		<section
+			aria-label="Page canvas"
 			class="relative min-w-0 flex-1 overflow-y-auto bg-surface-alt/60 p-6 studio-dot-grid"
 			ondragover={(e) => {
 				if (!activePage) return;
@@ -1314,11 +1304,11 @@
 					{/if}
 				</div>
 			{/if}
-		</main>
+		</section>
 
 		<!-- Collapsible Right Inspector (closed by default for full live canvas) -->
 		{#if inspectorOpen}
-			<aside class="flex w-80 shrink-0 flex-col border-l border-border bg-surface">
+			<aside class="fixed inset-y-0 right-0 z-40 flex w-[min(92vw,20rem)] shrink-0 flex-col border-l border-border bg-surface shadow-xl lg:static lg:z-auto lg:w-80 lg:shadow-none">
 				{#if !activePage}
 					<div class="flex h-full items-center justify-center p-6 text-center text-xs text-muted">
 						Select or create a page to inspect its settings.
@@ -1407,43 +1397,6 @@
 	error={createError}
 	onCreate={(payload) => void createPage(payload)}
 />
-
-<Sheet bind:open={() => siteSettingsOpen, changeSettingsOpen} side="right" widthClass="w-[min(96vw,800px)]" ariaLabel="Site settings">
-	<div class="flex shrink-0 items-center justify-between px-4 pt-5 sm:px-6">
-		<div>
-			<h2 class="text-base font-semibold text-text">Site settings</h2>
-			<p class="text-xs text-muted">{data.siteHost}</p>
-		</div>
-		<button type="button" onclick={() => changeSettingsOpen(false)} aria-label="Close site settings" class="cursor-pointer rounded-lg p-2 text-muted hover:bg-surface-alt hover:text-text">
-			<X size={18} aria-hidden="true" />
-		</button>
-	</div>
-	<Tabs.Root bind:value={settingsTab} class="flex min-h-0 flex-1 flex-col">
-		<Tabs.List aria-label="Site settings" class="mt-3 flex shrink-0 gap-1 overflow-x-auto border-b border-border px-2 sm:px-5">
-			{#each [{ id: 'content', label: 'Content & SEO' }, { id: 'integrations', label: 'Integrations' }, { id: 'redirects', label: 'Redirects' }] as tab (tab.id)}
-				<Tabs.Trigger value={tab.id} class="shrink-0 cursor-pointer border-b-2 border-transparent px-2 py-3 text-xs font-medium text-muted hover:text-text data-[state=active]:border-accent data-[state=active]:text-text sm:px-4">
-					{tab.label}
-				</Tabs.Trigger>
-			{/each}
-		</Tabs.List>
-		<Tabs.Content value="content" class="min-h-0 flex-1 overflow-y-auto p-3 sm:p-5">
-			<SiteContentEditor bind:this={contentEditor} initialContent={content} siteHost={data.siteHost} siteUrl={data.siteUrl}
-				youtubeHandle={youtube.channelHandle} onManageYouTube={() => settingsTab = 'integrations'} onSaved={(value) => content = value} />
-		</Tabs.Content>
-		<Tabs.Content value="integrations" class="min-h-0 flex-1 overflow-y-auto p-3 sm:p-5">
-			<YouTubeSettings initial={youtube} siteUrl={data.siteUrl} canManage={data.canManage}
-				bind:dirty={youtubeDirty} bind:busy={youtubeBusy} onSaved={(value) => youtube = value} />
-		</Tabs.Content>
-		<Tabs.Content value="redirects" class="min-h-0 flex-1 overflow-y-auto p-3 sm:p-5">
-			<RedirectsEditor bind:this={redirectEditor} initialRedirects={redirects} siteHost={data.siteHost} onSaved={(value) => redirects = value} />
-		</Tabs.Content>
-	</Tabs.Root>
-</Sheet>
-
-<ConfirmDialog bind:open={discardSettings} title="Discard site changes?"
-	message="You have unsaved edits in site settings." confirmLabel="Discard changes" danger
-	onconfirm={() => { discardSettings = false; youtubeDirty = false; siteSettingsOpen = false; }}
-	oncancel={() => discardSettings = false} />
 
 <!-- Unsaved Changes Switch Guard -->
 <ConfirmDialog

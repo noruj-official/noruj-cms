@@ -1,7 +1,7 @@
+import { redirect } from '@sveltejs/kit';
 import { publicSiteOwnerEmail } from '#lib/server/public-owner.js';
 import { env } from 'cloudflare:workers';
 import { cloneDefaultSiteContent, getSiteContent } from '#lib/server/site-content.js';
-import { listSiteRedirects } from '#lib/server/site-redirects.js';
 import { getYouTubeSettings } from '#lib/server/site-settings.js';
 import { getSiteTheme } from '#lib/server/site-theme.js';
 import { ensureWebProject } from '#lib/server/web-project.js';
@@ -109,6 +109,17 @@ async function listSitePagesSafe(userId: string): Promise<SitePageRecord[]> {
 }
 
 export const load: PageServerLoad = async ({ locals, url }) => {
+	const panelParam = url.searchParams.get('panel')?.trim() || '';
+	if (panelParam === 'settings' || panelParam === 'content') {
+		redirect(302, '/web/settings');
+	}
+	if (panelParam === 'redirects') {
+		redirect(302, '/web/settings?tab=redirects');
+	}
+	if (panelParam === 'youtube') {
+		redirect(302, '/web/integrations');
+	}
+
 	const initialPageParam = url.searchParams.get('page')?.trim() || null;
 
 	if (!locals.user) {
@@ -118,7 +129,6 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			siteTheme: null,
 			webProjectId: null as string | null,
 			siteContent: cloneDefaultSiteContent(),
-			redirects: [],
 			youtube: { enabled: true, channelHandle: '', routeSlug: 'videos', hasApiKey: false },
 			initialPageParam
 		};
@@ -126,11 +136,10 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 
 	const ensuredProjectId = await ensureWebProjectSafe(locals.user.id);
 
-	const [sitePages, siteTheme, siteContent, redirects, youtube] = await Promise.all([
+	const [sitePages, siteTheme, siteContent, youtube] = await Promise.all([
 		listSitePagesSafe(locals.user.id),
 		getSiteTheme(locals.user.id),
 		getSiteContent(locals.user.id),
-		listSiteRedirects(locals.user.id),
 		getYouTubeSettings(locals.user.id)
 	]);
 
@@ -143,7 +152,6 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		siteTheme,
 		webProjectId,
 		siteContent,
-		redirects,
 		youtube,
 		initialPageParam
 	};

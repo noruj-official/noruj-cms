@@ -62,7 +62,7 @@ export default defineConfig(({ command }) => ({
 			// before hooks run and has no per-route exceptions. hooks.server.ts
 			// enforces the equivalent form check with two stateless exceptions.
 			csrf: { trustedOrigins: ['*'] },
-			adapter: adapter()
+			adapter: process.env.VITEST ? undefined : adapter()
 		})
 	],
 	test: {

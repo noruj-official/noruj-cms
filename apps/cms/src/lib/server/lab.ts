@@ -615,6 +615,60 @@ export async function publishLabEntry(
 		.bind(id)
 		.first<LabEntryRow>();
 	if (!saved) throw error(500, 'Failed to read saved Lab entry');
+
+	// Auto-sync published posts back to the linked project task & calendar!
+	if (saved.status === 'published' && saved.source_row_id) {
+		try {
+			const linked = await db
+				.prepare(
+					`SELECT r.id, r.page_id, r.props, p.schema
+					   FROM db_rows r
+					   JOIN pages p ON p.id = r.page_id AND p.user_id = r.user_id
+					  WHERE r.id = ? AND r.user_id = ?
+					  LIMIT 1`
+				)
+				.bind(saved.source_row_id, userId)
+				.first<{ id: string; page_id: string; props: string; schema: string | null }>();
+			if (linked) {
+				const props = JSON.parse(linked.props || '{}') as Record<string, unknown>;
+				const schema = JSON.parse(linked.schema || '{}') as {
+					properties?: { id: string; name?: string; type: string; options?: { id: string; name: string }[] }[];
+				};
+				let changed = false;
+				const today = new Date().toISOString().slice(0, 10);
+				for (const prop of schema.properties ?? []) {
+					if (prop.type === 'select' && /status/i.test(prop.name ?? '') && Array.isArray(prop.options)) {
+						const doneOpt = prop.options.find((o) => /done|complete|publish/i.test(o.name));
+						if (doneOpt && props[prop.id] !== doneOpt.id) {
+							props[prop.id] = doneOpt.id;
+							changed = true;
+						}
+					} else if (prop.type === 'date' && !props[prop.id]) {
+						props[prop.id] = today;
+						changed = true;
+					}
+				}
+				if (changed) {
+					await db
+						.prepare(`UPDATE db_rows SET props = ?, updated_at = ? WHERE id = ? AND user_id = ?`)
+						.bind(JSON.stringify(props), now, linked.id, userId)
+						.run();
+				}
+				const { createNotification } = await import('./notifications.js');
+				await createNotification(userId, {
+					pageId: linked.page_id,
+					rowId: linked.id,
+					sourceKey: `published:${saved.id}`,
+					kind: 'published',
+					title: `Published: ${saved.title}`,
+					body: `Live at /${saved.route_slug ?? 'lab'}/${saved.slug}. Task status & calendar updated automatically.`
+				});
+			}
+		} catch (err) {
+			console.error('[lab] auto-sync task on publish failed:', err);
+		}
+	}
+
 	return toLabEntryView(saved);
 }
 

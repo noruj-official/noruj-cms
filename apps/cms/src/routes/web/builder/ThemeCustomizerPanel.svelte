@@ -250,10 +250,10 @@
 			</button>
 		{:else}
 			<a
-				href="/web/builder?panel=settings"
+				href="/web/settings"
 				class="flex items-center justify-between gap-2 rounded-xl border border-border bg-surface-alt/60 px-3 py-2.5 text-xs font-medium text-text transition-colors hover:border-border-strong hover:bg-surface-alt"
 			>
-				<span>Brand, Header &amp; Footer</span>
+				<span>Site Settings</span>
 				<ArrowUpRight size={13} class="text-muted" aria-hidden="true" />
 			</a>
 		{/if}
