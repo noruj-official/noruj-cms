@@ -46,7 +46,7 @@
 		try {
 			const created = await api<Page>('/api/pages', {
 				method: 'POST',
-				json: { kind: 'doc', parent_id: data.webProjectId ?? undefined, title: 'Untitled Lab Post' }
+				json: { kind: 'doc', parent_id: data.webProjectId ?? undefined, title: 'Untitled Studio Post' }
 			});
 			const { cover_key: _c, content: _b, schema: _s, trashed_at: _t, created_at: _a, ...summary } = created;
 			if (!workspace.pages.some((p) => p.id === created.id)) {
@@ -54,7 +54,7 @@
 			}
 			await goto(`/p/${created.id}?publish=1`);
 		} catch (e) {
-			errorMsg = e instanceof Error ? e.message : 'Could not create Lab post';
+			errorMsg = e instanceof Error ? e.message : 'Could not create Studio post';
 			creating = false;
 		}
 	}
@@ -81,7 +81,7 @@
 		errorMsg = '';
 		const next = entry.status === 'published' ? 'draft' : 'published';
 		try {
-			const saved = await api<{ entry: LabEntryView }>('/api/lab', { method: 'PATCH', json: { id: entry.id, status: next, expectedUpdatedAt: entry.updatedAt } });
+			const saved = await api<{ entry: LabEntryView }>('/api/studio', { method: 'PATCH', json: { id: entry.id, status: next, expectedUpdatedAt: entry.updatedAt } });
 			entries = entries.map((e) => (e.id === entry.id ? saved.entry : e));
 		} catch (e) {
 			errorMsg = e instanceof Error ? e.message : 'Could not update post status';
@@ -93,7 +93,7 @@
 		busy = true;
 		errorMsg = '';
 		try {
-			await api(`/api/lab?id=${encodeURIComponent(pendingDelete.id)}`, { method: 'DELETE' });
+			await api(`/api/studio?id=${encodeURIComponent(pendingDelete.id)}`, { method: 'DELETE' });
 			entries = entries.filter((e) => e.id !== pendingDelete?.id);
 			pendingDelete = null;
 		} catch (e) {
@@ -108,7 +108,7 @@
 	<div class="mb-5 flex flex-wrap items-center justify-between gap-3">
 		<div>
 			<p class="font-mono text-[10.5px] font-medium uppercase tracking-[0.1em] text-muted">{data.siteHost}</p>
-			<h1 class="mt-0.5 text-xl font-semibold tracking-tight text-text">Lab Posts</h1>
+			<h1 class="mt-0.5 text-xl font-semibold tracking-tight text-text">Studio Posts</h1>
 		</div>
 		<div class="flex flex-wrap items-center gap-2 text-xs text-muted">
 			<span class="rounded-full border border-border bg-surface-alt px-2.5 py-1 tabular-nums">
@@ -132,7 +132,7 @@
 				onclick={() => void createLabPost()}
 			>
 				<FilePlus2 size={14} aria-hidden="true" />
-				{creating ? 'Creating…' : 'New Lab Post'}
+				{creating ? 'Creating…' : 'New Studio Post'}
 			</button>
 		</div>
 	</div>
@@ -174,7 +174,7 @@
 			<Globe size={24} class="mx-auto mb-2 text-muted" />
 			<p class="text-sm text-muted">
 				{entries.length === 0
-					? 'No Lab posts yet. Create one now or open any document and click “Publish”.'
+					? 'No Studio posts yet. Create one now or open any document and click “Publish”.'
 					: 'No posts match your filters.'}
 			</p>
 			{#if entries.length === 0}
@@ -185,7 +185,7 @@
 					onclick={() => void createLabPost()}
 				>
 					<FilePlus2 size={15} aria-hidden="true" />
-					{creating ? 'Creating…' : 'New Lab Post'}
+					{creating ? 'Creating…' : 'New Studio Post'}
 				</button>
 			{/if}
 		</div>
@@ -273,7 +273,7 @@
 
 <ConfirmDialog
 	open={Boolean(pendingDelete)}
-	title="Delete Lab post?"
+	title="Delete Studio post?"
 	message={pendingDelete ? `“${pendingDelete.title}” will be removed from ${data.siteHost}/lab.` : ''}
 	confirmLabel="Delete"
 	danger

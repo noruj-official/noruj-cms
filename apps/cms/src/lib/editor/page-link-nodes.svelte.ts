@@ -89,7 +89,7 @@ export const PageMention = Node.create({
 		return [{ tag: 'span[data-type="pageMention"]', getAttrs: (el) => (validPageId((el as HTMLElement).getAttribute('data-id')) ? null : false) }];
 	},
 
-	// Clipboard / getHTML(): the live title is only readable text for other apps; pasting inside Flow reads `data-id`.
+	// Clipboard / getHTML(): the live title is only readable text for other apps; pasting inside CMS reads `data-id`.
 	renderHTML({ node, HTMLAttributes }) {
 		return ['span', mergeAttributes(HTMLAttributes, { 'data-type': 'pageMention' }), `@${titleOf(node.attrs.id)}`];
 	},

@@ -141,6 +141,33 @@ describe('sanitizeSiteContent', () => {
 		expect(result.videos.eras).toEqual([{ from: '2026-01', title: 'Launch', note: 'Initial videos' }]);
 	});
 
+	it('sanitizes and defaults regional and security seo fields with max lengths', () => {
+		const defaults = sanitizeSiteContent({ seo: {} });
+		expect(defaults.seo.locale).toBe('en-IN');
+		expect(defaults.seo.language).toBe('en-in');
+		expect(defaults.seo.currency).toBe('INR');
+		expect(defaults.seo.currencySymbol).toBe('₹');
+		expect(defaults.seo.securityExpires).toBe('');
+		expect(defaults.seo.preferredLanguages).toBe('en');
+
+		const custom = sanitizeSiteContent({
+			seo: {
+				locale: 'en-US\u0000',
+				language: 'en-us',
+				currency: 'USD-EXTRA-LONG',
+				currencySymbol: '$123456789',
+				securityExpires: '2027-12-31T00:00:00Z',
+				preferredLanguages: 'en, hi, ' + 'x'.repeat(100)
+			}
+		});
+		expect(custom.seo.locale).toBe('en-US');
+		expect(custom.seo.language).toBe('en-us');
+		expect(custom.seo.currency).toBe('USD-EXTR');
+		expect(custom.seo.currencySymbol).toBe('$1234567');
+		expect(custom.seo.securityExpires).toBe('2027-12-31T00:00:00Z');
+		expect(custom.seo.preferredLanguages.length).toBe(64);
+	});
+
 	it('clones defaults without shared mutable array references', () => {
 		const a = cloneDefaultSiteContent();
 		const b = cloneDefaultSiteContent();

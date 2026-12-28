@@ -74,8 +74,8 @@
 		const next = isDark ? 'light' : 'dark';
 		document.documentElement.dataset.themeMode = next;
 		try {
-			localStorage.setItem('flow.theme.mode', next);
-			document.cookie = `flow_theme_mode=${next}; Path=/; Max-Age=31536000; SameSite=Lax`;
+			localStorage.setItem('cms.theme.mode', next);
+			document.cookie = `cms_theme_mode=${next}; Path=/; Max-Age=31536000; SameSite=Lax`;
 			const meta = document.querySelector('meta[name="theme-color"]');
 			if (meta) meta.setAttribute('content', next === 'dark' ? '#111112' : '#faf9f5');
 		} catch {

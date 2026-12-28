@@ -14,7 +14,7 @@
 
 	/** Favorites shown in the sidebar; the rest are behind "More". */
 	const SHOWN = 6;
-	const DRAG_TYPE = 'application/x-flow-favorite';
+	const DRAG_TYPE = 'application/x-cms-favorite';
 
 	const all = $derived(workspace.favorites);
 	const order = $derived(all.map((p) => p.id));

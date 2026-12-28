@@ -180,7 +180,7 @@
 		if (page.kind === 'doc' && !readOnly) {
 			void (async () => {
 				try {
-					const res = await api<{ entries?: { source_page_id?: string | null; status?: string }[] }>('/api/lab');
+					const res = await api<{ entries?: { source_page_id?: string | null; status?: string }[] }>('/api/studio');
 					isLive = Boolean(res.entries?.some((e) => e.source_page_id === page.id && e.status === 'published'));
 				} catch {
 					/* ignore if offline or not published */

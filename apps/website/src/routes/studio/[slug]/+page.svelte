@@ -53,7 +53,7 @@
 			"@type": "BreadcrumbList",
 			itemListElement: [
 				{ "@type": "ListItem", position: 1, name: "Home", item: `${siteUrl}/` },
-				{ "@type": "ListItem", position: 2, name: "Lab", item: `${siteUrl}/lab` },
+				{ "@type": "ListItem", position: 2, name: "Studio", item: `${siteUrl}/studio` },
 				{ "@type": "ListItem", position: 3, name: data.entry.title, item: entryUrl },
 			],
 		},
@@ -91,7 +91,7 @@
 		entry={data.entry}
 		categoryLabel={data.categoryLabel}
 		html={data.html}
-		backHref="/lab"
+		backHref="/studio"
 		backLabel="All posts"
 	/>
 	{#if data.entry.layoutMode === "hybrid" && data.entry.blocks?.length}

@@ -1,6 +1,6 @@
 import { error } from "@sveltejs/kit";
-import { getFlowBaseUrl } from "#lib/server/cms-url";
-import type { LabEntrySummary, LabEntryView, SitemapEntry } from "#lib/server/lab";
+import { getCmsBaseUrl } from "#lib/server/cms-url";
+import type { LabEntrySummary, LabEntryView, SitemapEntry } from "#lib/server/studio";
 import {
 	DEFAULT_TAXONOMY_LABELS,
 	NAV_LINKS,
@@ -33,19 +33,19 @@ export interface NavLinkItem {
 	label: string;
 }
 
-function toSafeDate(value: Date | string | number | null | undefined, fallback?: Date): Date {
+export function toSafeDate(value: Date | string | number | null | undefined, fallback?: Date): Date {
 	if (value === null || value === undefined || value === "") return fallback ?? new Date();
 	const ts = value instanceof Date ? value : new Date(value);
 	return Number.isNaN(ts.getTime()) ? (fallback ?? new Date()) : ts;
 }
 
-type RawDates = {
+export type RawDates = {
 	publishedAt: Date | string | number | null;
 	createdAt?: Date | string | number | null;
 	updatedAt?: Date | string | number | null;
 };
 
-function hydrateDates<T extends RawDates>(
+export function hydrateDates<T extends RawDates>(
 	entry: T,
 ): Omit<T, "publishedAt" | "createdAt" | "updatedAt"> & {
 	publishedAt: Date;
@@ -166,7 +166,7 @@ export function sanitizeSitePageRecord(raw: unknown): SitePageRecord | null {
 	};
 }
 
-export type FlowSiteData = {
+export type CmsSiteData = {
 	routes: SiteRouteItem[];
 	navLinks: NavLinkItem[];
 	pages: SitePageSummary[];
@@ -177,16 +177,18 @@ export type FlowSiteData = {
 	content: SiteContent;
 	redirects: SiteRedirectRule[];
 	integrations: PublicIntegrationPolicy[];
+	customHeader?: SitePageRecord | null;
+	customFooter?: SitePageRecord | null;
 };
 
-export async function fetchFlowSite(): Promise<FlowSiteData> {
-	const baseUrl = getFlowBaseUrl();
+export async function fetchCmsSite(): Promise<CmsSiteData> {
+	const baseUrl = getCmsBaseUrl();
 	try {
 		const res = await fetch(`${baseUrl}/api/public/site`, {
 			cache: "no-store",
 			signal: AbortSignal.timeout(4000),
 		});
-		if (!res.ok) throw new Error(`Flow Site API ${res.status}`);
+		if (!res.ok) throw new Error(`CMS Site API ${res.status}`);
 		const data = (await res.json()) as {
 			routes?: SiteRouteItem[];
 			navRoutes?: SiteRouteItem[];
@@ -198,6 +200,8 @@ export async function fetchFlowSite(): Promise<FlowSiteData> {
 			content?: unknown;
 			redirects?: SiteRedirectRule[];
 			integrations?: unknown;
+			customHeader?: unknown;
+			customFooter?: unknown;
 		};
 		const routes = data.routes ?? [];
 		const visible = data.navRoutes ?? routes.filter((r) => r.visibleInNav);
@@ -267,6 +271,12 @@ export async function fetchFlowSite(): Promise<FlowSiteData> {
 						}))
 						.filter((item) => Boolean(item.id))
 				: [],
+			...(data.customHeader !== undefined
+				? { customHeader: data.customHeader === null ? null : sanitizeSitePageRecord(data.customHeader) }
+				: {}),
+			...(data.customFooter !== undefined
+				? { customFooter: data.customFooter === null ? null : sanitizeSitePageRecord(data.customFooter) }
+				: {}),
 		};
 	} catch (cause) {
 		console.error("[website] CMS site configuration unavailable", cause instanceof Error ? cause.name : "unknown");
@@ -274,9 +284,9 @@ export async function fetchFlowSite(): Promise<FlowSiteData> {
 	}
 }
 
-export async function fetchFlowSitePages(): Promise<SitePageSummary[]> {
+export async function fetchCmsSitePages(): Promise<SitePageSummary[]> {
 	try {
-		const res = await fetch(`${getFlowBaseUrl()}/api/public/pages`, {
+		const res = await fetch(`${getCmsBaseUrl()}/api/public/pages`, {
 			signal: AbortSignal.timeout(4000),
 		});
 		if (!res.ok) return [];
@@ -288,13 +298,13 @@ export async function fetchFlowSitePages(): Promise<SitePageSummary[]> {
 	}
 }
 
-export async function fetchFlowSitePage(slug: string): Promise<SitePageRecord | null> {
+export async function fetchCmsSitePage(slug: string): Promise<SitePageRecord | null> {
 	const cleanSlug = slug.trim();
 	if (!cleanSlug) return null;
 	let res: Response;
 	try {
 		res = await fetch(
-			`${getFlowBaseUrl()}/api/public/pages/${encodeURIComponent(cleanSlug)}`,
+			`${getCmsBaseUrl()}/api/public/pages/${encodeURIComponent(cleanSlug)}`,
 			{ cache: "no-store", signal: AbortSignal.timeout(4000) },
 		);
 	} catch (cause) {
@@ -312,7 +322,7 @@ export async function fetchFlowSitePage(slug: string): Promise<SitePageRecord | 
 	return sanitizeSitePageRecord(rawPage);
 }
 
-export async function fetchFlowLabFeed(opts: {
+export async function fetchCmsStudioFeed(opts: {
 	category?: string;
 	route?: string;
 	limit?: number;
@@ -323,13 +333,13 @@ export async function fetchFlowLabFeed(opts: {
 	categoryLabels: TaxonomyLabels;
 }> {
 	try {
-		const url = new URL(`${getFlowBaseUrl()}/api/public/lab`);
+		const url = new URL(`${getCmsBaseUrl()}/api/public/studio`);
 		if (opts.category) url.searchParams.set("category", opts.category);
 		if (opts.route) url.searchParams.set("route", opts.route);
 		if (opts.limit) url.searchParams.set("limit", String(opts.limit));
 		if (opts.offset) url.searchParams.set("offset", String(opts.offset));
 		const res = await fetch(url.toString(), { signal: AbortSignal.timeout(4000) });
-		if (!res.ok) throw new Error(`Flow API ${res.status}`);
+		if (!res.ok) throw new Error(`CMS API ${res.status}`);
 		const data = (await res.json()) as {
 			entries?: Array<
 				Omit<LabEntrySummary, "publishedAt" | "createdAt" | "updatedAt"> & RawDates
@@ -351,44 +361,46 @@ export async function fetchFlowLabFeed(opts: {
 	}
 }
 
-export async function fetchFlowLabEntryBySlug(
+export async function fetchCmsStudioEntryBySlug(
 	slug: string,
-): Promise<{ entry: LabEntryView; categoryLabel?: string } | null> {
+): Promise<{ entry: LabEntryView; html?: string; categoryLabel?: string } | null> {
 	let res: Response;
 	try {
 		res = await fetch(
-			`${getFlowBaseUrl()}/api/public/lab/${encodeURIComponent(slug)}`,
+			`${getCmsBaseUrl()}/api/public/studio/${encodeURIComponent(slug)}`,
 			{ signal: AbortSignal.timeout(4000) },
 		);
 	} catch (cause) {
-		console.error("[website] CMS lab entry fetch failed", cause instanceof Error ? cause.name : "unknown");
+		console.error("[website] CMS studio entry fetch failed", cause instanceof Error ? cause.name : "unknown");
 		error(503, "Content service is temporarily unavailable.");
 	}
 	if (res.status === 404) return null;
 	if (!res.ok) {
-		console.error(`[website] CMS lab entry fetch returned ${res.status} for slug "${slug}"`);
+		console.error(`[website] CMS studio entry fetch returned ${res.status} for slug "${slug}"`);
 		error(503, "Content service is temporarily unavailable.");
 	}
 	const data = (await res.json()) as {
 		entry: Omit<LabEntryView, "publishedAt" | "createdAt" | "updatedAt"> & RawDates;
+		html?: string;
 		categoryLabel?: string;
 	};
 	return {
 		entry: hydrateDates(data.entry),
+		html: typeof data.html === "string" ? data.html : "",
 		categoryLabel: data.categoryLabel,
 	};
 }
 
-export async function fetchFlowSitemap(): Promise<{
+export async function fetchCmsSitemap(): Promise<{
 	routes: SiteRouteItem[];
 	entries: SitemapEntry[];
 	pages: Array<{ slug: string; updatedAt: Date }>;
 }> {
 	try {
-		const res = await fetch(`${getFlowBaseUrl()}/api/public/sitemap`, {
+		const res = await fetch(`${getCmsBaseUrl()}/api/public/sitemap`, {
 			signal: AbortSignal.timeout(4000),
 		});
-		if (!res.ok) throw new Error(`Flow Sitemap API ${res.status}`);
+		if (!res.ok) throw new Error(`CMS Sitemap API ${res.status}`);
 		const data = (await res.json()) as {
 			routes?: SiteRouteItem[];
 			entries?: Array<
@@ -416,7 +428,7 @@ export async function fetchFlowSitemap(): Promise<{
 				const updatedAt = toSafeDate(e.updatedAt, publishedAt);
 				return {
 					...e,
-					routeSlug: e.routeSlug || e.routeId || "lab",
+					routeSlug: e.routeSlug || e.routeId || "studio",
 					publishedAt,
 					updatedAt,
 				};
@@ -424,13 +436,13 @@ export async function fetchFlowSitemap(): Promise<{
 			pages,
 		};
 	} catch {
-		const { entries } = await fetchFlowLabFeed({ limit: 200 });
+		const { entries } = await fetchCmsStudioFeed({ limit: 200 });
 		return {
 			routes: [],
 			entries: entries.map((e) => ({
 				slug: e.slug,
-				routeId: e.routeId ?? "lab",
-				routeSlug: e.routeSlug || e.routeId || "lab",
+				routeId: e.routeId ?? "studio",
+				routeSlug: e.routeSlug || e.routeId || "studio",
 				title: e.title,
 				summary: e.summary,
 				category: e.category,

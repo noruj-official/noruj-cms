@@ -74,6 +74,9 @@
 	const resolvedRobotsAllow = $derived(
 		activeContent?.seo.robotsAllow ?? true,
 	);
+	const resolvedOgLocale = $derived(
+		(activeContent?.seo.locale?.trim() || "en-IN").replace(/-/g, "_"),
+	);
 
 	const fullTitle = $derived(
 		formatSeoTitle(title ?? resolvedDefaultTitle, {
@@ -128,7 +131,7 @@
 	<link rel="canonical" href={canonicalUrl} />
 
 	<meta property="og:site_name" content={resolvedSiteName} />
-	<meta property="og:locale" content="en_IN" />
+	<meta property="og:locale" content={resolvedOgLocale} />
 	<meta property="og:title" content={fullTitle} />
 	<meta property="og:description" content={metaDescription} />
 	<meta property="og:type" content={type} />

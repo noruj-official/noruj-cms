@@ -18,6 +18,7 @@
 		"./styles": "./src/styles.ts",
 		"./blocks": "./src/blocks.ts",
 		"./integrations": "./src/integrations.ts",
+		"./site-content": "./src/site-content.ts",
 		"./components/*": "./src/components/*"
 	},
 	"peerDependencies": {

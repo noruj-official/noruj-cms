@@ -143,10 +143,10 @@
 				: `sourcePageId=${encodeURIComponent(pageId ?? '')}`;
 			const [catRes, routeRes, entryRes] = await Promise.all([
 				api<{ categories: LabCategory[]; categoryLabels?: { singular: string; plural: string } }>(
-					'/api/lab/categories'
+					'/api/studio/categories'
 				),
 				api<{ routes: SiteRouteView[] }>('/api/site/routes'),
-				api<{ entry: LabEntryView | null }>(`/api/lab?${query}`)
+				api<{ entry: LabEntryView | null }>(`/api/studio?${query}`)
 			]);
 			categories = catRes.categories;
 			if (catRes.categoryLabels?.singular) {
@@ -192,7 +192,7 @@
 		mediaLoading = true;
 		mediaError = '';
 		try {
-			const res = await api<{ files: LabMediaFile[] }>('/api/lab/media');
+			const res = await api<{ files: LabMediaFile[] }>('/api/studio/media');
 			mediaFiles = res.files.filter((f) => f.isImage);
 		} catch (e) {
 			mediaError = e instanceof Error ? e.message : 'Could not load media library';
@@ -221,7 +221,7 @@
 					costInr: Number(c.costInr) || 0,
 					note: c.note?.trim() || undefined
 				}));
-			const res = await api<{ entry: LabEntryView }>('/api/lab', {
+			const res = await api<{ entry: LabEntryView }>('/api/studio', {
 				method: 'POST',
 				json: {
 					sourcePageId: rowId ? undefined : pageId,
@@ -284,7 +284,7 @@
 
 	<div class="flex-1 space-y-4 p-5">
 		{#if loading}
-			<p class="text-sm text-muted">Loading Lab metadata…</p>
+			<p class="text-sm text-muted">Loading Studio metadata…</p>
 		{:else}
 			<div class="space-y-2 rounded-xl border border-border bg-surface-alt/40 px-3 py-2.5 text-xs" aria-label="Shipping path">
 				<div class="flex items-center justify-between gap-2">
@@ -409,7 +409,7 @@
 					rows="2"
 					maxlength="500"
 					bind:value={summary}
-					placeholder="Short intro for the Lab feed…"
+					placeholder="Short intro for the Studio feed…"
 					class="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text"
 				></textarea>
 			</div>

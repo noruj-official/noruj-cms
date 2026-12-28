@@ -1,7 +1,6 @@
 import { error } from "@sveltejs/kit";
-import { fetchFlowLabFeed, fetchFlowSitePage } from "#lib/server/flow-api";
+import { fetchCmsStudioFeed, fetchCmsSitePage } from "#lib/server/cms-api";
 import { loadVideoPageCatalog } from "#lib/server/youtube";
-import { labCategorySchema } from "#lib/shared/schemas";
 import { CUSTOM_CHROME_SLUGS, treeUsesLiveData } from "#ui/custom-blocks.js";
 import type { PageServerLoad } from "./$types";
 
@@ -18,7 +17,7 @@ export const load: PageServerLoad = async ({ params, url, setHeaders, parent, lo
 		});
 		const [catalog, customVideosPage] = await Promise.all([
 			loadVideoPageCatalog(),
-			previewPage?.slug === "_videos" ? previewPage : fetchFlowSitePage("_videos").catch(() => null),
+			previewPage?.slug === "_videos" ? previewPage : fetchCmsSitePage("_videos").catch(() => null),
 		]);
 		return {
 			isCustomPage: false as const,
@@ -36,9 +35,9 @@ export const load: PageServerLoad = async ({ params, url, setHeaders, parent, lo
 		};
 	}
 
-	const route = routes.find((r) => r.slug === params.section);
+	const route = routes.find((r) => r.slug === params.section && r.kind === "collection");
 	if (!route) {
-		const customPage = previewPage?.slug === params.section ? previewPage : await fetchFlowSitePage(params.section);
+		const customPage = previewPage?.slug === params.section ? previewPage : await fetchCmsSitePage(params.section);
 		if (customPage) {
 			const needsVideos = customPage.blocks.some(
 				(b) => !b.hidden && b.type === "custom" && treeUsesLiveData(b.nodes).videos,
@@ -47,7 +46,7 @@ export const load: PageServerLoad = async ({ params, url, setHeaders, parent, lo
 				(b) => !b.hidden && b.type === "custom" && treeUsesLiveData(b.nodes).entries,
 			);
 			const [feed, videoCatalog] = await Promise.all([
-				needsEntries ? fetchFlowLabFeed({ limit: 24 }).catch(() => null) : Promise.resolve(null),
+				needsEntries ? fetchCmsStudioFeed({ limit: 24 }).catch(() => null) : Promise.resolve(null),
 				needsVideos ? loadVideoPageCatalog() : Promise.resolve(null),
 			]);
 			setHeaders({
@@ -69,14 +68,14 @@ export const load: PageServerLoad = async ({ params, url, setHeaders, parent, lo
 	}
 
 	const integrations = locals.site?.integrations;
-	if (Array.isArray(integrations) && integrations.length > 0 && !integrations.some((i) => i.id === "lab-publisher")) {
+	if (Array.isArray(integrations) && integrations.length > 0 && !integrations.some((i) => i.id === "studio-publisher" || i.id === "lab-publisher")) {
 		throw error(404, "Section is disabled.");
 	}
 
 	const rawCat = url.searchParams.get("category");
-	const parsedCat = rawCat ? labCategorySchema.safeParse(rawCat).data : undefined;
-	const { entries, categories, categoryLabels } = await fetchFlowLabFeed({ route: route.id });
-	const category = parsedCat && categories.some((c) => c.id === parsedCat) ? parsedCat : undefined;
+	const trimmedCat = rawCat?.trim();
+	const { entries, categories, categoryLabels } = await fetchCmsStudioFeed({ route: route.id });
+	const category = trimmedCat && categories.some((c) => c.id === trimmedCat) ? trimmedCat : undefined;
 
 	setHeaders({
 		"cache-control": "public, max-age=0, s-maxage=300, stale-while-revalidate=3600",

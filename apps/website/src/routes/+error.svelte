@@ -30,6 +30,6 @@
 	</p>
 	<div class="btn-row mt-6 justify-center">
 		<a href="/" class="btn btn-primary">Back to home</a>
-		<a href="/lab" class="btn">Explore {siteContent?.lab?.eyebrow?.trim() || "the lab"}</a>
+		<a href="/studio" class="btn">Explore {siteContent?.lab?.eyebrow?.trim() || "the studio"}</a>
 	</div>
 </section>

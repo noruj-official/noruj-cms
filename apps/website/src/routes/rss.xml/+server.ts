@@ -1,10 +1,10 @@
-import { fetchFlowSite, fetchFlowSitemap } from "#lib/server/flow-api";
+import { fetchCmsSite, fetchCmsSitemap } from "#lib/server/cms-api";
 import { escapeXml, getEntryPath } from "#lib/shared/seo";
 import { SITE } from "#lib/shared/site";
 import type { RequestHandler } from "./$types";
 
 export const GET: RequestHandler = async () => {
-	const [site, sitemap] = await Promise.all([fetchFlowSite(), fetchFlowSitemap()]);
+	const [site, sitemap] = await Promise.all([fetchCmsSite(), fetchCmsSitemap()]);
 	if (!site.content.social.rssEnabled) {
 		return new Response("RSS feed is disabled.", {
 			status: 404,
@@ -41,7 +41,7 @@ export const GET: RequestHandler = async () => {
     <title>${escapeXml(feedTitle)}</title>
     <link>${escapeXml(siteUrl)}</link>
     <description>${escapeXml(feedDescription)}</description>
-    <language>en-in</language>
+    <language>${escapeXml(site.content.seo.language || "en-in")}</language>
     <lastBuildDate>${lastBuildDate}</lastBuildDate>
     <atom:link href="${escapeXml(`${siteUrl}/rss.xml`)}" rel="self" type="application/rss+xml" />
 ${items.join("\n")}

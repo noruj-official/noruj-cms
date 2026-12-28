@@ -5,7 +5,7 @@
 
 	let { headings, onselect }: { headings: Heading[]; onselect: (index: number) => void } = $props();
 
-	const KEY = 'flow.outline.open';
+	const KEY = 'cms.outline.open';
 	let open = $state(true);
 	onMount(() => {
 		try {

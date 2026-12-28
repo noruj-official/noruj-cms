@@ -3,7 +3,7 @@
 declare global {
 	namespace App {
 		interface Locals {
-			site?: Awaited<ReturnType<typeof import("#lib/server/flow-api").fetchFlowSite>>;
+			site?: Awaited<ReturnType<typeof import("#lib/server/cms-api").fetchCmsSite>>;
 		}
 		interface Platform {
 			env: Env;

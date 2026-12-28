@@ -1,6 +1,7 @@
 import { json } from '@sveltejs/kit';
 import { env } from 'cloudflare:workers';
 import { getEditorialLabEntry } from '#lib/server/lab.js';
+import { renderMarkdown } from '#lib/server/markdown.js';
 import { verifyPreviewToken } from '#lib/server/preview-token.js';
 import { publicSiteOwnerEmail } from '#lib/server/public-owner.js';
 import { sanitizePageBlocks, sanitizePageSeo } from '#ui/blocks.js';
@@ -110,6 +111,7 @@ export const GET: RequestHandler = async ({ url, setHeaders }) => {
 		{
 			entry,
 			categoryLabel: category?.label,
+			html: renderMarkdown(entry.bodyMd),
 			preview: true,
 			expiresAt: payload.exp
 		},

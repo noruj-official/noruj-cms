@@ -155,7 +155,7 @@ function toLabEntryView(row: LabEntryRow): LabEntryView {
 		id: row.id,
 		sourcePageId: row.source_page_id,
 		sourceRowId: row.source_row_id ?? null,
-		routeId: row.route_id ?? 'lab',
+		routeId: row.route_id ?? 'studio',
 		routeSlug: row.route_slug ?? undefined,
 		slug: row.slug,
 		category: row.category,
@@ -199,7 +199,7 @@ function toLabEntrySummaryView(row: LabEntrySummaryRow): LabEntryView {
 		id: row.id,
 		sourcePageId: row.source_page_id,
 		sourceRowId: row.source_row_id ?? null,
-		routeId: row.route_id ?? 'lab',
+		routeId: row.route_id ?? 'studio',
 		routeSlug: row.route_slug ?? undefined,
 		slug: row.slug,
 		category: row.category,
@@ -231,7 +231,7 @@ export async function listSiteRoutes(
 	const { results } = await db
 		.prepare(
 			`SELECT r.id, r.slug, r.label, r.description, r.kind, r.icon, r.sort_order, r.visible_in_nav,
-			        (SELECT COUNT(*) FROM lab_entries e WHERE ${countWhere}) AS post_count
+			        (SELECT COUNT(*) FROM studio_entries e WHERE ${countWhere}) AS post_count
 			   FROM site_routes r
 			  ORDER BY r.sort_order ASC, r.label ASC`
 		)
@@ -298,7 +298,7 @@ export async function upsertSiteRoute(db: D1Database, input: SiteRouteInput): Pr
 	const saved = await db
 		.prepare(
 			`SELECT r.id, r.slug, r.label, r.description, r.kind, r.icon, r.sort_order, r.visible_in_nav,
-			        (SELECT COUNT(*) FROM lab_entries e WHERE e.route_id = r.id) AS post_count
+			        (SELECT COUNT(*) FROM studio_entries e WHERE e.route_id = r.id) AS post_count
 			   FROM site_routes r
 			  WHERE r.id = ?`
 		)
@@ -309,12 +309,12 @@ export async function upsertSiteRoute(db: D1Database, input: SiteRouteInput): Pr
 }
 
 export async function deleteSiteRoute(db: D1Database, id: string, userId: string): Promise<void> {
-	if (id === 'lab' || id === 'videos' || id === 'about') {
+	if (id === 'studio' || id === 'videos' || id === 'about') {
 		throw error(400, 'Built-in routes can be renamed or hidden from navigation, but not deleted.');
 	}
 	const countRow = await db
-		.prepare(`SELECT (SELECT COUNT(*) FROM lab_entries WHERE route_id = ?1) +
-			(SELECT COUNT(*) FROM lab_entry_drafts WHERE user_id = ?2 AND route_id = ?1) AS n`)
+		.prepare(`SELECT (SELECT COUNT(*) FROM studio_entries WHERE route_id = ?1) +
+			(SELECT COUNT(*) FROM studio_entry_drafts WHERE user_id = ?2 AND route_id = ?1) AS n`)
 		.bind(id, userId)
 		.first<{ n: number }>();
 	if ((countRow?.n ?? 0) > 0) {
@@ -333,7 +333,7 @@ export async function listLabCategories(
 	const { results } = await db
 		.prepare(
 			`SELECT c.id, c.label, c.short, c.icon, c.sort_order,
-			        (SELECT COUNT(*) FROM lab_entries e WHERE ${countWhere}) AS post_count
+			        (SELECT COUNT(*) FROM studio_entries e WHERE ${countWhere}) AS post_count
 			   FROM categories c
 			  ORDER BY c.sort_order ASC, c.label ASC`
 		)
@@ -368,7 +368,7 @@ export async function upsertLabCategory(db: D1Database, input: CategoryInput): P
 
 export async function deleteLabCategory(db: D1Database, id: string): Promise<void> {
 	const countRow = await db
-		.prepare(`SELECT COUNT(*) AS n FROM lab_entries WHERE category = ?`)
+		.prepare(`SELECT COUNT(*) AS n FROM studio_entries WHERE category = ?`)
 		.bind(id)
 		.first<{ n: number }>();
 	if ((countRow?.n ?? 0) > 0) {
@@ -385,9 +385,9 @@ type EditorialRow = LabEntryRow & {
 
 const editorialQuery = `SELECT e.*, r.slug AS route_slug, d.payload,
        d.updated_at AS draft_time, dr.slug AS draft_route
-  FROM lab_entries e
+  FROM studio_entries e
   LEFT JOIN site_routes r ON r.id = e.route_id
-  LEFT JOIN lab_entry_drafts d ON d.entry_id = e.id AND d.user_id = ?1 AND d.base_updated_at = e.updated_at
+  LEFT JOIN studio_entry_drafts d ON d.entry_id = e.id AND d.user_id = ?1 AND d.base_updated_at = e.updated_at
   LEFT JOIN site_routes dr ON dr.id = d.route_id`;
 
 function editorialView(row: EditorialRow): LabEntryView {
@@ -400,7 +400,7 @@ function editorialView(row: EditorialRow): LabEntryView {
 		sourceRowId: draft.sourceRowId ?? live.sourceRowId,
 		blocks: sanitizePageBlocks(draft.blocks), seo: sanitizePageSeo(draft.seo),
 		routeSlug: row.draft_route ?? undefined, updatedAt: row.draft_time!,
-		liveSlug: live.slug, liveRouteSlug: live.routeSlug ?? 'lab'
+		liveSlug: live.slug, liveRouteSlug: live.routeSlug ?? 'studio'
 	};
 }
 
@@ -444,7 +444,7 @@ export async function listPublishedLabEntries(
 			`SELECT e.id, e.source_page_id, e.source_row_id, e.route_id, r.slug AS route_slug,
 			        e.slug, e.category, e.title, e.summary, e.cost_inr, e.cover_url,
 			        e.status, e.featured, e.created_at, e.updated_at, e.published_at
-			   FROM lab_entries e
+			   FROM studio_entries e
 			   LEFT JOIN site_routes r ON r.id = e.route_id
 			  WHERE ${conditions.join(' AND ')}
 			  ORDER BY e.featured DESC, e.published_at DESC
@@ -460,7 +460,7 @@ export async function listPublishedSitemapEntries(db: D1Database): Promise<LabSi
 		.prepare(
 			`SELECT e.slug, e.route_id, r.slug AS route_slug, e.title, e.summary,
 			        e.category, e.cover_url, e.updated_at, e.published_at
-			   FROM lab_entries e
+			   FROM studio_entries e
 			   LEFT JOIN site_routes r ON r.id = e.route_id
 			  WHERE e.status = 'published'
 			  ORDER BY e.updated_at DESC`
@@ -468,8 +468,8 @@ export async function listPublishedSitemapEntries(db: D1Database): Promise<LabSi
 		.all<LabSitemapRow>();
 	return results.map((row) => ({
 		slug: row.slug,
-		routeId: row.route_id ?? 'lab',
-		routeSlug: row.route_slug || row.route_id || 'lab',
+		routeId: row.route_id ?? 'studio',
+		routeSlug: row.route_slug || row.route_id || 'studio',
 		title: row.title,
 		summary: row.summary,
 		category: row.category,
@@ -486,7 +486,7 @@ export async function getPublishedLabEntryBySlug(
 	const row = await db
 		.prepare(
 			`SELECT e.*, r.slug AS route_slug
-			   FROM lab_entries e
+			   FROM studio_entries e
 			   LEFT JOIN site_routes r ON r.id = e.route_id
 			  WHERE e.slug = ? AND e.status = 'published'`
 		)
@@ -519,7 +519,7 @@ export async function publishLabEntry(
 			}
 		}
 		existing = await db
-			.prepare(`SELECT * FROM lab_entries WHERE source_row_id = ?`)
+			.prepare(`SELECT * FROM studio_entries WHERE source_row_id = ?`)
 			.bind(input.sourceRowId)
 			.first<LabEntryRow>();
 	} else if (input.sourcePageId) {
@@ -538,39 +538,39 @@ export async function publishLabEntry(
 		}
 		if (!title && page.title) title = page.title;
 		existing = await db
-			.prepare(`SELECT * FROM lab_entries WHERE source_page_id = ?`)
+			.prepare(`SELECT * FROM studio_entries WHERE source_page_id = ?`)
 			.bind(input.sourcePageId)
 			.first<LabEntryRow>();
 	}
 
 	if (!existing && input.id) {
 		existing = await db
-			.prepare(`SELECT * FROM lab_entries WHERE id = ?`)
+			.prepare(`SELECT * FROM studio_entries WHERE id = ?`)
 			.bind(input.id)
 			.first<LabEntryRow>();
 	}
 
 	if (input.id && existing?.id !== input.id) throw error(409, 'Post or source changed. Reload before saving.');
 	const staged = existing ? await db.prepare(
-		'SELECT updated_at, payload FROM lab_entry_drafts WHERE user_id = ? AND entry_id = ? AND base_updated_at = ?'
+		'SELECT updated_at, payload FROM studio_entry_drafts WHERE user_id = ? AND entry_id = ? AND base_updated_at = ?'
 	).bind(userId, existing.id, existing.updated_at).first<{ updated_at: number; payload: string }>() : null;
 	const previous = staged ? JSON.parse(staged.payload) as LabPublishInput : null;
 	const version = staged?.updated_at ?? existing?.updated_at ?? 0;
 	if (input.expectedUpdatedAt !== undefined && input.expectedUpdatedAt !== version)
 		throw error(409, 'Post changed. Reload before saving.');
 	const now = Math.max(Date.now(), version + 1);
-	const routeId = input.routeId || existing?.route_id || 'lab';
+	const routeId = input.routeId || existing?.route_id || 'studio';
 	const slug = input.slug || previous?.slug || existing?.slug || slugifyLabTitle(title);
 	if (!slug || slug.length < 2) {
 		throw error(400, 'Please provide a valid URL slug.');
 	}
 
 	const slugConflict = await db
-		.prepare(`SELECT id FROM lab_entries WHERE slug = ? AND id != ?`)
+		.prepare(`SELECT id FROM studio_entries WHERE slug = ? AND id != ?`)
 		.bind(slug, existing?.id ?? '')
 		.first<{ id: string }>();
 	if (slugConflict || await db.prepare(
-		'SELECT entry_id FROM lab_entry_drafts WHERE user_id = ? AND slug = ? AND entry_id != ?'
+		'SELECT entry_id FROM studio_entry_drafts WHERE user_id = ? AND slug = ? AND entry_id != ?'
 	).bind(userId, slug, existing?.id ?? '').first()) {
 		throw error(409, `Slug "${slug}" is already used by another Lab post.`);
 	}
@@ -590,11 +590,11 @@ export async function publishLabEntry(
 		const payload = JSON.stringify({ ...input, expectedUpdatedAt: undefined, id, title, slug, routeId,
 			layoutMode, blocks, seo, costInr, bodyMd });
 		const write = await db.prepare(
-			`INSERT INTO lab_entry_drafts(entry_id,user_id,slug,route_id,payload,base_updated_at,updated_at)
-			 SELECT ?1,?2,?3,?4,?5,?6,?7 FROM lab_entries WHERE id=?1 AND updated_at=?6 AND status='published'
+			`INSERT INTO studio_entry_drafts(entry_id,user_id,slug,route_id,payload,base_updated_at,updated_at)
+			 SELECT ?1,?2,?3,?4,?5,?6,?7 FROM studio_entries WHERE id=?1 AND updated_at=?6 AND status='published'
 			 ON CONFLICT(user_id,entry_id) DO UPDATE SET slug=excluded.slug,route_id=excluded.route_id,
 			    payload=excluded.payload,updated_at=excluded.updated_at
-			 WHERE lab_entry_drafts.updated_at=?8`
+			 WHERE studio_entry_drafts.updated_at=?8`
 		).bind(id,userId,slug,routeId,payload,existing.updated_at,now,version).run();
 		if (!write.meta.changes) throw error(409, 'Post changed. Reload before saving.');
 		const saved = await getEditorialLabEntry(db, userId, 'id', id);
@@ -605,14 +605,14 @@ export async function publishLabEntry(
 	if (existing) {
 		const write = await db
 			.prepare(
-				`UPDATE lab_entries
+				`UPDATE studio_entries
 				    SET source_page_id = ?, source_row_id = ?, route_id = ?, slug = ?, category = ?, title = ?, summary = ?, problem = ?,
 				        components_json = ?, cost_inr = ?, youtube_url = ?, repo_url = ?, cover_url = ?,
 				        body_md = ?, results = ?, layout_mode = ?, blocks_json = ?, seo_json = ?,
 				        status = ?, featured = ?, updated_at = ?, published_at = ?
 				  WHERE id = ? AND updated_at = ?
-				    AND coalesce((SELECT updated_at FROM lab_entry_drafts
-				      WHERE user_id = ? AND entry_id = lab_entries.id),updated_at) = ?`
+				    AND coalesce((SELECT updated_at FROM studio_entry_drafts
+				      WHERE user_id = ? AND entry_id = studio_entries.id),updated_at) = ?`
 			)
 			.bind(
 				input.sourceRowId ? null : (input.sourcePageId ?? existing.source_page_id),
@@ -644,7 +644,7 @@ export async function publishLabEntry(
 	} else {
 		await db
 			.prepare(
-				`INSERT INTO lab_entries (
+				`INSERT INTO studio_entries (
 					id, source_page_id, source_row_id, route_id, slug, category, title, summary, problem,
 					components_json, cost_inr, youtube_url, repo_url, cover_url,
 					body_md, results, layout_mode, blocks_json, seo_json,
@@ -683,7 +683,7 @@ export async function publishLabEntry(
 	const saved = await db
 		.prepare(
 			`SELECT e.*, r.slug AS route_slug
-			   FROM lab_entries e
+			   FROM studio_entries e
 			   LEFT JOIN site_routes r ON r.id = e.route_id
 			  WHERE e.id = ?`
 		)
@@ -706,7 +706,7 @@ export async function publishLabEntry(
 					sourceKey: `published:${saved.id}`,
 					kind: 'published',
 					title: `Published: ${saved.title}`,
-					body: `Live at /${saved.route_slug ?? 'lab'}/${saved.slug}.`
+					body: `Live at /${saved.route_slug ?? 'studio'}/${saved.slug}.`
 				});
 			}
 		} catch (err) {
@@ -732,10 +732,10 @@ export async function setLabEntryStatus(
 	if (row.status === status) return editorialView(row);
 	const now = Math.max(Date.now(), version + 1);
 	const res = await db.prepare(
-		`UPDATE lab_entries SET status = ?, updated_at = ?,
+		`UPDATE studio_entries SET status = ?, updated_at = ?,
 		    published_at = CASE WHEN ? = 'published' AND published_at IS NULL THEN ? ELSE published_at END
 		  WHERE id = ? AND updated_at = ? AND NOT EXISTS
-		    (SELECT 1 FROM lab_entry_drafts WHERE user_id = ? AND entry_id = lab_entries.id)`
+		    (SELECT 1 FROM studio_entry_drafts WHERE user_id = ? AND entry_id = studio_entries.id)`
 	).bind(status, now, status, now, id, version, userId).run();
 	if (!res.meta.changes) throw error(409, 'Post changed. Reload before publishing.');
 	return toLabEntryView({ ...row, status, updated_at: now,
@@ -743,7 +743,7 @@ export async function setLabEntryStatus(
 }
 
 export async function deleteLabEntry(db: D1Database, id: string): Promise<void> {
-	const res = await db.prepare(`DELETE FROM lab_entries WHERE id = ?`).bind(id).run();
+	const res = await db.prepare(`DELETE FROM studio_entries WHERE id = ?`).bind(id).run();
 	if ((res.meta?.changes ?? 0) === 0) throw error(404, 'Lab entry not found');
 }
 
@@ -795,7 +795,7 @@ export async function listLabEntryRevisions(db: D1Database, entryId: string): Pr
 			        e.slug, e.category, e.title, e.summary, e.problem, e.components_json, e.cost_inr,
 			        e.youtube_url, e.repo_url, e.cover_url, e.body_md, e.results,
 			        e.layout_mode, e.blocks_json, e.seo_json, e.featured, e.status
-			   FROM lab_entries e
+			   FROM studio_entries e
 			   LEFT JOIN site_routes r ON r.id = e.route_id
 			  WHERE e.id = ?`
 		)
@@ -809,7 +809,7 @@ export async function listLabEntryRevisions(db: D1Database, entryId: string): Pr
 			        v.slug, v.category, v.title, v.summary, v.problem, v.components_json, v.cost_inr,
 			        v.youtube_url, v.repo_url, v.cover_url, v.body_md, v.results,
 			        v.layout_mode, v.blocks_json, v.seo_json, v.featured
-			   FROM lab_entry_revisions v
+			   FROM studio_entry_revisions v
 			   LEFT JOIN site_routes r ON r.id = v.route_id
 			  WHERE v.entry_id = ?
 			  ORDER BY v.revision DESC
@@ -833,7 +833,7 @@ export async function restoreLabEntryRevision(
 	expectedUpdatedAt: number
 ): Promise<LabEntryView> {
 	const current = await db
-		.prepare(`SELECT * FROM lab_entries WHERE id = ?`)
+		.prepare(`SELECT * FROM studio_entries WHERE id = ?`)
 		.bind(entryId)
 		.first<LabEntryRow>();
 	if (!current) throw error(404, 'Lab entry not found');
@@ -842,7 +842,7 @@ export async function restoreLabEntryRevision(
 		current.status === 'published' && current.updated_at === revision
 			? current
 			: await db
-					.prepare(`SELECT * FROM lab_entry_revisions WHERE entry_id = ? AND revision = ?`)
+					.prepare(`SELECT * FROM studio_entry_revisions WHERE entry_id = ? AND revision = ?`)
 					.bind(entryId, revision)
 					.first<LabRevisionRow>();
 	if (!snapshot) throw error(404, 'Revision not found');
@@ -887,12 +887,12 @@ export async function discardLabEntryDraft(
 	expectedUpdatedAt: number
 ): Promise<LabEntryView> {
 	const res = await db
-		.prepare(`DELETE FROM lab_entry_drafts WHERE user_id = ? AND entry_id = ? AND updated_at = ?`)
+		.prepare(`DELETE FROM studio_entry_drafts WHERE user_id = ? AND entry_id = ? AND updated_at = ?`)
 		.bind(userId, entryId, expectedUpdatedAt)
 		.run();
 	if ((res.meta?.changes ?? 0) === 0) {
 		const exists = await db
-			.prepare(`SELECT updated_at FROM lab_entry_drafts WHERE user_id = ? AND entry_id = ?`)
+			.prepare(`SELECT updated_at FROM studio_entry_drafts WHERE user_id = ? AND entry_id = ?`)
 			.bind(userId, entryId)
 			.first<{ updated_at: number }>();
 		if (exists) throw error(409, 'Draft changed. Reload before discarding.');

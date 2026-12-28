@@ -30,15 +30,25 @@
 
 	import { spacingLabels } from '#ui/page-review.js';
 	import type { FormRecord } from '#ui/forms.js';
+	import CustomNodeEditor from './CustomNodeEditor.svelte';
 
 	interface Props {
 		block: PageBlock;
 		availableForms?: FormRecord[];
+		selectedCustomNodeId?: string | null;
+		onSelectCustomNode?: (nodeId: string | null) => void;
 		onUpdate: (next: PageBlock) => void;
 	}
 
-	let { block, availableForms = [], onUpdate }: Props = $props();
+	let {
+		block,
+		availableForms = [],
+		selectedCustomNodeId = null,
+		onSelectCustomNode,
+		onUpdate
+	}: Props = $props();
 	let inspectorTab = $state<'content' | 'style' | 'visibility'>('content');
+	let customEditMode = $state<'visual' | 'json'>('visual');
 	let customJsonDraft = $derived(block.type === 'custom' ? JSON.stringify(block.nodes, null, 2) : '');
 	let customJsonError = $state('');
 	let customJsonWarnings = $state<string[]>([]);
@@ -1238,6 +1248,30 @@
 				</div>
 			</div>
 
+			<div class="flex items-center justify-between gap-2">
+				<ToggleGroup
+					value={customEditMode}
+					options={[
+						{ value: 'visual', label: 'Visual' },
+						{ value: 'json', label: 'JSON' }
+					]}
+					ariaLabel="Custom block editor mode"
+					onValueChange={(v) => (customEditMode = v as 'visual' | 'json')}
+					class="w-full"
+				/>
+			</div>
+
+			{#if customEditMode === 'visual'}
+				<CustomNodeEditor
+					nodes={block.nodes}
+					selectedNodeId={selectedCustomNodeId}
+					onSelectNode={onSelectCustomNode}
+					onChange={(nextNodes) => {
+						customJsonDraft = JSON.stringify(nextNodes, null, 2);
+						patch({ nodes: nextNodes });
+					}}
+				/>
+			{:else}
 			<div class="space-y-1.5">
 				<div class="flex items-center justify-between gap-2">
 					<label for="blk-custom-json" class={labelClass}>Layout tree JSON</label>
@@ -1287,6 +1321,7 @@
 					CSP-safe declarative nodes only (no raw HTML/JS). Use MCP tools <code class="font-mono text-[10px]">site_pages_update</code> or <code class="font-mono text-[10px]">site_chrome_set</code> to build custom sections, headers, footers, video hubs, and blog feeds from an LLM.
 				</p>
 			</div>
+			{/if}
 		</div>
 	{/if}
 	</Tabs.Content>

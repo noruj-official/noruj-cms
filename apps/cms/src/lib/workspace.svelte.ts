@@ -3,8 +3,8 @@ import type { RecentPage } from './components/shell/types.js';
 import { api } from './api.js';
 import type { MovePageInput, Page, PageSummary } from './schemas.js';
 
-const OPEN_PREFIX = 'flow:open:';
-const RECENT_OPEN_KEY = 'flow:recent-open';
+const OPEN_PREFIX = 'cms:open:';
+const RECENT_OPEN_KEY = 'cms:recent-open';
 /** How many opened pages the client keeps (the sidebar shows 5, home 6, the search dialog 6). */
 const RECENTS_FETCH = 20;
 
@@ -31,7 +31,7 @@ class Workspace {
 	/** Registered by the open page: saves its pending edits so a refresh never shows (or races) stale server data. */
 	flushers = new Set<() => Promise<unknown>>();
 
-	/** Expand/collapse choices of the sidebar tree by page id, mirrored in localStorage as `flow:open:<id>` = 1 | 0. */
+	/** Expand/collapse choices of the sidebar tree by page id, mirrored in localStorage as `cms:open:<id>` = 1 | 0. */
 	#open = $state<Record<string, boolean>>({});
 
 	constructor() {

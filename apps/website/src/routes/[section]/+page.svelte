@@ -1,11 +1,10 @@
 <script lang="ts">
-	import LabFeed from "#lib/components/LabFeed.svelte";
+	import StudioFeed from "#lib/components/StudioFeed.svelte";
 	import Seo from "#lib/components/Seo.svelte";
 	import { getEntryPath } from "#lib/shared/seo";
 	import { SITE } from "#lib/shared/site";
 	import { buildFaqJsonLd } from "#ui/blocks.js";
 	import PageBlocks from "#ui/components/PageBlocks.svelte";
-	import VideosPage from "../videos/+page.svelte";
 
 	type SectionSiteContent = {
 		brand?: { name?: string };
@@ -97,7 +96,36 @@
 		}}
 	/>
 {:else if data.isVideos}
-	<VideosPage data={data as unknown as Parameters<typeof VideosPage>[1]["data"]} />
+	{@const hasCustomVideos = Boolean(data.customVideosPage && data.customVideosPage.blocks.some((b) => !b.hidden))}
+	<Seo
+		title={data.customVideosPage ? (data.customVideosPage.seo.title || data.customVideosPage.title) : "Videos"}
+		description={data.customVideosPage ? (data.customVideosPage.seo.description || data.customVideosPage.description) : ""}
+		canonical={data.customVideosPage?.seo.canonical || undefined}
+		image={data.customVideosPage?.seo.ogImageUrl || undefined}
+		noindex={data.customVideosPage?.seo.noindex ?? false}
+	/>
+	{#if hasCustomVideos && data.customVideosPage}
+		<PageBlocks
+			blocks={data.customVideosPage.blocks}
+			siteData={{
+				brand: data.brand,
+				navLinks: data.navLinks,
+				youtubeUrl: data.youtubeUrl,
+				currentPath: `/${data.youtube?.routeSlug || "videos"}`,
+				entries: data.entries,
+				videos: data.catalog?.videos ?? [],
+				shorts: data.catalog?.shorts ?? [],
+				playlists: data.catalog?.playlists ?? [],
+				videoStats: data.catalog?.stats ?? null,
+			}}
+		/>
+	{:else}
+		<section style="max-width: 42rem; margin: 0 auto; padding: 6rem 1.5rem; text-align: center;">
+			<p style="color: var(--text-muted); font-size: 0.9rem;">
+				{data.previewPage ? "No visible sections. Add a block or check device visibility." : "Customize the _videos page in the CMS Web Builder to display your video listing."}
+			</p>
+		</section>
+	{/if}
 {:else if data.route}
 	<Seo title={data.route.label} {description} {schema} />
 
@@ -108,7 +136,7 @@
 			<p class="mt-6 text-sm text-muted">{emptyText}</p>
 		</section>
 	{:else}
-		<LabFeed
+		<StudioFeed
 			entries={data.entries}
 			categories={data.categories}
 			category={data.category}

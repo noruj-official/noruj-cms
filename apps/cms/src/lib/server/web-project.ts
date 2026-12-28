@@ -16,6 +16,7 @@ export const WEB_PROJECT_KEY = 'WEB';
 
 export const SYSTEM_HOME_SLUG = 'home';
 export const SYSTEM_ABOUT_SLUG = 'about';
+export const SYSTEM_VIDEOS_SLUG = '_videos';
 
 export type EnsureWebProjectResult = {
 	projectId: string;
@@ -87,8 +88,8 @@ export function buildDefaultHomeBlocks(content: SiteContent): PageBlock[] {
 			eyebrow: home.eyebrow || brand.name,
 			headline: home.headline || brand.tagline || brand.name,
 			subtitle: home.subtitle || seo.description || '',
-			primaryLabel: home.primaryCtaLabel || 'Explore the lab',
-			primaryHref: home.primaryCtaHref || '/lab',
+			primaryLabel: home.primaryCtaLabel || 'Explore the studio',
+			primaryHref: home.primaryCtaHref || '/studio',
 			secondaryLabel: home.secondaryCtaLabel || 'About',
 			secondaryHref: home.secondaryCtaHref || '/about',
 			imageUrl: brand.ogImageUrl || '',
@@ -109,7 +110,7 @@ export function buildDefaultHomeBlocks(content: SiteContent): PageBlock[] {
 				{
 					id: 'home_feat_lab',
 					icon: 'compass',
-					title: home.latestHeading || 'From the lab',
+					title: home.latestHeading || 'From the studio',
 					description: 'Experiments, teardowns, and practical notes documented in public.'
 				},
 				{
@@ -467,6 +468,38 @@ export async function ensureWebProject(
 				schemaType: 'AboutPage'
 			}),
 			blocks: buildDefaultAboutBlocks(content)
+		},
+		{
+			slug: SYSTEM_VIDEOS_SLUG,
+			title: 'Videos',
+			description: content.videos.subtitle || 'Latest videos, shorts, and playlists.',
+			showInNav: 0,
+			sortOrder: 20,
+			seo: sanitizePageSeo({
+				title: content.videos.headline || 'Videos',
+				description: content.videos.subtitle,
+				ogImageUrl: '',
+				noindex: false,
+				schemaType: 'WebPage'
+			}),
+			blocks: sanitizePageBlocks([
+				{
+					id: 'videos_hero',
+					type: 'hero',
+					hidden: false,
+					spacing: 'md',
+					variant: 'centered',
+					eyebrow: content.videos.eyebrow || 'YouTube',
+					headline: content.videos.headline || 'Videos.',
+					subtitle: content.videos.subtitle || 'Walkthroughs, builds, and notes published on YouTube.',
+					primaryLabel: 'Explore the studio',
+					primaryHref: '/studio',
+					secondaryLabel: '',
+					secondaryHref: '',
+					imageUrl: '',
+					imageAlt: ''
+				}
+			])
 		}
 	];
 

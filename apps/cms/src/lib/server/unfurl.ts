@@ -191,7 +191,7 @@ export async function unfurlUrl(rawUrl: string, fetchImpl: typeof fetch = fetch)
 				redirect: 'manual',
 				headers: {
 					Accept: 'text/html,application/xhtml+xml;q=0.9',
-					'User-Agent': 'FlowLinkPreview/1.0'
+					'User-Agent': 'CMSLinkPreview/1.0'
 				},
 				signal: AbortSignal.timeout(FETCH_TIMEOUT_MS)
 			});

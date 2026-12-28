@@ -195,7 +195,7 @@ describe('Lab entry revisions, diff, rollback, and draft discard', () => {
 		expect(await listLabEntryRevisions(env.DB, v1.id)).toHaveLength(2);
 		await deleteLabEntry(env.DB, v1.id);
 		const remaining = sqlite
-			.prepare(`SELECT COUNT(*) AS n FROM lab_entry_revisions WHERE entry_id = ?`)
+			.prepare(`SELECT COUNT(*) AS n FROM studio_entry_revisions WHERE entry_id = ?`)
 			.get(v1.id) as { n: number };
 		expect(remaining.n).toBe(0);
 	});

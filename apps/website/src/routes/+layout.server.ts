@@ -1,7 +1,7 @@
 import { error } from "@sveltejs/kit";
 import { matchesPreview } from "#ui/preview-path.js";
-import { getFlowBaseUrl } from "#lib/server/cms-url";
-import { fetchFlowSite, fetchFlowSitePage, sanitizeSitePageRecord } from "#lib/server/flow-api";
+import { getCmsBaseUrl } from "#lib/server/cms-url";
+import { fetchCmsSite, fetchCmsSitePage, sanitizeSitePageRecord } from "#lib/server/cms-api";
 import { youtubeIdentity } from "#lib/server/site-display";
 import { CUSTOM_CHROME_SLUGS } from "#ui/custom-blocks.js";
 import type { LayoutServerLoad } from "./$types";
@@ -10,7 +10,7 @@ async function loadPreview(url: URL, videoSlug: string) {
 	const token = url.searchParams.get("preview");
 	// Collection entry previews have their own two-segment loaders.
 	if (!token || url.pathname.split("/").filter(Boolean).length > 1) return null;
-	const res = await fetch(getFlowBaseUrl() + "/api/public/preview?token=" + encodeURIComponent(token), {
+	const res = await fetch(getCmsBaseUrl() + "/api/public/preview?token=" + encodeURIComponent(token), {
 		signal: AbortSignal.timeout(4000), cache: "no-store",
 	}).catch(() => null);
 	if (!res || res.status >= 500) error(502, "Preview service unavailable");
@@ -22,10 +22,14 @@ async function loadPreview(url: URL, videoSlug: string) {
 }
 
 export const load: LayoutServerLoad = async ({ locals, url }) => {
-	const site = locals.site ?? (await fetchFlowSite());
+	const site = locals.site ?? (await fetchCmsSite());
 	const [customHeader, customFooter, previewPage] = await Promise.all([
-		fetchFlowSitePage("_header").catch(() => null),
-		fetchFlowSitePage("_footer").catch(() => null),
+		site.customHeader !== undefined
+			? Promise.resolve(site.customHeader)
+			: fetchCmsSitePage("_header").catch(() => null),
+		site.customFooter !== undefined
+			? Promise.resolve(site.customFooter)
+			: fetchCmsSitePage("_footer").catch(() => null),
 		loadPreview(url, site.youtube.routeSlug),
 	]);
 	const { youtubeHandle, youtubeUrl } = youtubeIdentity(site.youtube.channelHandle, site.content.social.youtube);

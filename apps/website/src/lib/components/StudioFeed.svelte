@@ -3,18 +3,19 @@
 	import Search from "@lucide/svelte/icons/search";
 	import X from "@lucide/svelte/icons/x";
 	import { replaceState } from "$app/navigation";
+	import { page } from "$app/state";
 	import EntryCard from "#lib/components/EntryCard.svelte";
-	import type { LabEntrySummary } from "#lib/server/lab";
+	import type { LabEntrySummary } from "#lib/server/studio";
 	import { getEntryPath } from "#lib/shared/seo";
-	import { DEFAULT_TAXONOMY_LABELS, type CategoryItem, type LabCategory, type TaxonomyLabels } from "#lib/shared/site";
+	import { DEFAULT_TAXONOMY_LABELS, type CategoryItem, type LabCategory, type SiteContent, type TaxonomyLabels } from "#lib/shared/site";
 
 	let {
 		entries,
 		categories,
 		category,
 		categoryLabels = DEFAULT_TAXONOMY_LABELS,
-		basePath = "/lab",
-		eyebrow = "Independent Lab",
+		basePath = "/studio",
+		eyebrow = "Independent Studio",
 		heading = "Builds &",
 		headingAccent = "field notes.",
 		lead = "Experiments, hardware teardowns, AI tests, and what I learn along the way.",
@@ -77,12 +78,25 @@
 		spotlight ? matches.filter((e) => e.id !== spotlight.id) : matches,
 	);
 
+	const locale = $derived(
+		(page.data as { siteContent?: SiteContent } | undefined)?.siteContent?.seo?.locale?.trim() || "en-IN",
+	);
+
 	function formatDate(date: Date | string) {
-		return new Date(date).toLocaleDateString("en-IN", {
-			year: "numeric",
-			month: "short",
-			day: "numeric",
-		});
+		const d = new Date(date);
+		try {
+			return d.toLocaleDateString(locale, {
+				year: "numeric",
+				month: "short",
+				day: "numeric",
+			});
+		} catch {
+			return d.toLocaleDateString("en-IN", {
+				year: "numeric",
+				month: "short",
+				day: "numeric",
+			});
+		}
 	}
 </script>
 
@@ -134,7 +148,7 @@
 			All <span class="pill-count tabular">{entries.length}</span>
 		</button>
 		{#each categories as cat (cat.id)}
-			{const count = $derived(categoryCounts[cat.id] ?? 0)}
+			{@const count = categoryCounts[cat.id] ?? 0}
 			<button type="button" class="pill" aria-current={activeCategory === cat.id ? "page" : undefined} onclick={() => selectCategory(cat.id)}>
 				{cat.short}
 				{#if count > 0}<span class="pill-count tabular">{count}</span>{/if}

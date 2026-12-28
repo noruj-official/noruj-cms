@@ -29,7 +29,7 @@
 		errorMsg = '';
 		try {
 			const res = await api<{ revisions: LabEntryRevision[]; diff: LabDraftDiff }>(
-				`/api/lab/${encodeURIComponent(entry.id)}/revisions`
+				`/api/studio/${encodeURIComponent(entry.id)}/revisions`
 			);
 			revisions = res.revisions;
 			diff = res.diff;
@@ -46,7 +46,7 @@
 		errorMsg = '';
 		try {
 			const res = await api<{ entry: LabEntryView }>(
-				`/api/lab/${encodeURIComponent(entry.id)}/revisions`,
+				`/api/studio/${encodeURIComponent(entry.id)}/revisions`,
 				{
 					method: 'POST',
 					json: { revision, expectedUpdatedAt: entry.updatedAt }
@@ -67,7 +67,7 @@
 		errorMsg = '';
 		try {
 			const res = await api<{ entry: LabEntryView }>(
-				`/api/lab/${encodeURIComponent(entry.id)}/revisions?expectedUpdatedAt=${encodeURIComponent(String(entry.updatedAt))}`,
+				`/api/studio/${encodeURIComponent(entry.id)}/revisions?expectedUpdatedAt=${encodeURIComponent(String(entry.updatedAt))}`,
 				{ method: 'DELETE' }
 			);
 			onEntryChange(res.entry, 'Pending draft discarded');

@@ -96,7 +96,7 @@ export const labPublishInputSchema = z.object({
 	expectedUpdatedAt: z.number().int().nonnegative().optional(),
 	sourcePageId: z.string().trim().min(1).optional(),
 	sourceRowId: z.string().trim().min(1).optional(),
-	routeId: z.string().trim().min(1).max(60).default('lab'),
+	routeId: z.string().trim().min(1).max(60).default('studio'),
 	id: z.string().trim().min(1).optional(),
 	slug: z
 		.string()

@@ -1,10 +1,10 @@
-import { fetchFlowSite, fetchFlowSitemap } from "#lib/server/flow-api";
+import { fetchCmsSite, fetchCmsSitemap } from "#lib/server/cms-api";
 import { escapeXml, getEntryPath } from "#lib/shared/seo";
 import { SITE } from "#lib/shared/site";
 import type { RequestHandler } from "./$types";
 
 export const GET: RequestHandler = async () => {
-	const [site, sitemap] = await Promise.all([fetchFlowSite(), fetchFlowSitemap()]);
+	const [site, sitemap] = await Promise.all([fetchCmsSite(), fetchCmsSitemap()]);
 	const siteUrl = (site.content.seo.siteUrl || SITE.url).replace(/\/+$/, "");
 	const { routes, entries, pages } = sitemap;
 
@@ -29,14 +29,14 @@ export const GET: RequestHandler = async () => {
 			const key = route.id || normalizedSlug;
 			staticRoutes.push({
 				path,
-				priority: key === "lab" ? "0.9" : key === "about" ? "0.7" : "0.8",
-				changefreq: key === "lab" || key === "videos" ? "daily" : key === "about" ? "monthly" : "weekly",
-				lastmod: key === "lab" ? (latestByRoute.get(normalizedSlug) ?? globalLatest) : latestByRoute.get(normalizedSlug),
+				priority: key === "studio" || key === "lab" ? "0.9" : key === "about" ? "0.7" : "0.8",
+				changefreq: key === "studio" || key === "lab" || key === "videos" ? "daily" : key === "about" ? "monthly" : "weekly",
+				lastmod: key === "studio" || key === "lab" ? (latestByRoute.get(normalizedSlug) ?? globalLatest) : latestByRoute.get(normalizedSlug),
 			});
 		}
 	} else {
 		staticRoutes.push(
-			{ path: "/lab", priority: "0.9", changefreq: "daily", lastmod: latestByRoute.get("lab") ?? globalLatest },
+			{ path: "/studio", priority: "0.9", changefreq: "daily", lastmod: latestByRoute.get("studio") ?? globalLatest },
 			{ path: "/videos", priority: "0.8", changefreq: "daily" },
 			{ path: "/about", priority: "0.7", changefreq: "monthly" },
 		);

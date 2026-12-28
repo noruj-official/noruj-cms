@@ -20,7 +20,7 @@ for (const [slug, path, folder, key] of [
 	['work', '/work', '_section_/', 'customPage'],
 	['_header', '/', '', 'customHeader'],
 	['_footer', '/', '', 'customFooter'],
-	['_blog', '/lab', 'lab/', 'customBlogPage'],
+	['_blog', '/studio', 'studio/', 'customBlogPage'],
 	['_videos', '/watch', '_section_/', 'customVideosPage'],
 	['_videos', '/videos', 'videos/', 'customVideosPage']
 ]) {

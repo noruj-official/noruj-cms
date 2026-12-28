@@ -1,5 +1,5 @@
 <script lang="ts">
-	import LabFeed from "#lib/components/LabFeed.svelte";
+	import StudioFeed from "#lib/components/StudioFeed.svelte";
 	import Seo from "#lib/components/Seo.svelte";
 	import { getEntryPath } from "#lib/shared/seo";
 	import { SITE } from "#lib/shared/site";
@@ -21,7 +21,7 @@
 	const siteContent = $derived((data as { siteContent?: LabSiteContent }).siteContent);
 	const brandName = $derived(siteContent?.brand?.name?.trim() || SITE.name);
 	const siteUrl = $derived((siteContent?.seo?.siteUrl?.trim() || SITE.url).replace(/\/+$/, ""));
-	const labEyebrow = $derived(siteContent?.lab?.eyebrow?.trim() || "Independent Lab");
+	const labEyebrow = $derived(siteContent?.lab?.eyebrow?.trim() || "Independent Studio");
 	const labHeadline = $derived(siteContent?.lab?.headline?.trim() || "");
 	const labSubtitle = $derived(
 		siteContent?.lab?.subtitle?.trim() ||
@@ -39,7 +39,7 @@
 		"@type": "CollectionPage",
 		name: `${labEyebrow} · ${brandName}`,
 		description: labSubtitle,
-		url: `${siteUrl}/lab`,
+		url: `${siteUrl}/studio`,
 		mainEntity: {
 			"@type": "ItemList",
 			itemListElement: data.entries.slice(0, 20).map((entry, idx) => ({
@@ -52,7 +52,7 @@
 	});
 </script>
 
-<Seo title={labEyebrow || "Lab"} description={labSubtitle} {schema} />
+<Seo title={labEyebrow || "Studio"} description={labSubtitle} {schema} />
 
 {#if hasCustomBlog && data.customBlogPage}
 	<PageBlocks
@@ -62,7 +62,7 @@
 			navLinks: data.navLinks,
 			youtubeUrl: data.youtubeUrl,
 			entries: data.entries,
-			currentPath: "/lab",
+			currentPath: "/studio",
 		}}
 	/>
 {:else if data.entries.length === 0 && labEmptyText}
@@ -76,7 +76,7 @@
 			{/if}
 			<p class="lead">{labSubtitle}</p>
 		</div>
-		<div class="page-stats" aria-label="Lab stats">
+		<div class="page-stats" aria-label="Studio stats">
 			<div class="page-stat">
 				<strong class="tabular">0</strong>
 				<span>Posts</span>
@@ -98,7 +98,7 @@
 		{/if}
 	</div>
 {:else}
-	<LabFeed
+	<StudioFeed
 		entries={data.entries}
 		categories={data.categories}
 		category={data.category}

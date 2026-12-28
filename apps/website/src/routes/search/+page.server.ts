@@ -1,27 +1,7 @@
-import { getFlowBaseUrl } from "#lib/server/cms-url";
-import type { LabEntrySummary } from "#lib/server/lab";
+import { getCmsBaseUrl } from "#lib/server/cms-url";
+import { hydrateDates, type RawDates } from "#lib/server/cms-api";
+import type { LabEntrySummary } from "#lib/server/studio";
 import type { PageServerLoad } from "./$types";
-
-function toSafeDate(value: Date | string | number | null | undefined, fallback?: Date): Date {
-	if (value === null || value === undefined || value === "") return fallback ?? new Date();
-	const ts = value instanceof Date ? value : new Date(value);
-	return Number.isNaN(ts.getTime()) ? (fallback ?? new Date()) : ts;
-}
-
-type RawDates = {
-	publishedAt: Date | string | number | null;
-	createdAt?: Date | string | number | null;
-	updatedAt?: Date | string | number | null;
-};
-
-function hydrateDates(
-	entry: Omit<LabEntrySummary, "publishedAt" | "createdAt" | "updatedAt"> & RawDates,
-): LabEntrySummary {
-	const publishedAt = toSafeDate(entry.publishedAt);
-	const createdAt = entry.createdAt != null ? toSafeDate(entry.createdAt, publishedAt) : undefined;
-	const updatedAt = entry.updatedAt != null ? toSafeDate(entry.updatedAt, publishedAt) : publishedAt;
-	return { ...entry, publishedAt, createdAt, updatedAt };
-}
 
 export const load: PageServerLoad = async ({ url, fetch, setHeaders }) => {
 	setHeaders({
@@ -38,12 +18,12 @@ export const load: PageServerLoad = async ({ url, fetch, setHeaders }) => {
 	}
 
 	try {
-		const apiUrl = new URL(`${getFlowBaseUrl()}/api/public/search`);
+		const apiUrl = new URL(`${getCmsBaseUrl()}/api/public/search`);
 		apiUrl.searchParams.set("q", query);
 		const res = await fetch(apiUrl.toString(), {
 			signal: AbortSignal.timeout(4000),
 		});
-		if (!res.ok) throw new Error(`Flow Search API ${res.status}`);
+		if (!res.ok) throw new Error(`CMS Search API ${res.status}`);
 		const data = (await res.json()) as {
 			entries?: Array<
 				Omit<LabEntrySummary, "publishedAt" | "createdAt" | "updatedAt"> & RawDates

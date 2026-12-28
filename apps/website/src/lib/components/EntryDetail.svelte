@@ -7,7 +7,8 @@
 	import { page } from "$app/state";
 	import { motionScrollProgress } from "#lib/client/motion";
 	import UiTooltip from "#lib/components/UiTooltip.svelte";
-	import type { LabEntryView } from "#lib/server/lab";
+	import type { LabEntryView } from "#lib/server/studio";
+	import type { SiteContent } from "#lib/shared/site";
 	import { extractYoutubeId } from "#lib/shared/youtube";
 	import type { Attachment } from "svelte/attachments";
 
@@ -25,13 +26,34 @@
 	let copied = $state(false);
 	let articleEl = $state<HTMLElement | undefined>(undefined);
 
-	const dateLabel = $derived(
-		new Date(entry.publishedAt).toLocaleDateString("en-IN", {
-			year: "numeric",
-			month: "long",
-			day: "numeric",
-		}),
-	);
+	const seo = $derived((page.data as { siteContent?: SiteContent } | undefined)?.siteContent?.seo);
+	const locale = $derived(seo?.locale?.trim() || "en-IN");
+	const currencySymbol = $derived(seo?.currencySymbol?.trim() || "₹");
+
+	const dateLabel = $derived.by(() => {
+		const date = new Date(entry.publishedAt);
+		try {
+			return date.toLocaleDateString(locale, {
+				year: "numeric",
+				month: "long",
+				day: "numeric",
+			});
+		} catch {
+			return date.toLocaleDateString("en-IN", {
+				year: "numeric",
+				month: "long",
+				day: "numeric",
+			});
+		}
+	});
+
+	function formatCurrency(amount: number): string {
+		try {
+			return `${currencySymbol}${amount.toLocaleString(locale)}`;
+		} catch {
+			return `${currencySymbol}${amount.toLocaleString("en-IN")}`;
+		}
+	}
 
 	const youtubeId = $derived(extractYoutubeId(entry.youtubeUrl));
 
@@ -142,7 +164,7 @@
 					<tr>
 						<th>Component / Resource</th>
 						<th>Notes</th>
-						<th>Cost (₹)</th>
+						<th>Cost ({currencySymbol})</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -150,14 +172,14 @@
 						<tr>
 							<td>{item.name}</td>
 							<td>{item.note ?? "-"}</td>
-							<td class="tabular">₹{item.costInr.toLocaleString("en-IN")}</td>
+							<td class="tabular">{formatCurrency(item.costInr)}</td>
 						</tr>
 					{/each}
 				</tbody>
 				<tfoot>
 					<tr>
 						<th colspan="2">Total Expenditure</th>
-						<th class="tabular">₹{entry.costInr.toLocaleString("en-IN")}</th>
+						<th class="tabular">{formatCurrency(entry.costInr)}</th>
 					</tr>
 				</tfoot>
 			</table>

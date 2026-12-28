@@ -31,9 +31,9 @@ export const GET: RequestHandler = async (event) => {
 			        SUM(CASE WHEN status = 'published' THEN 1 ELSE 0 END) AS published,
 			        SUM(CASE WHEN status = 'draft' THEN 1 ELSE 0 END) AS drafts,
 			        MAX(CASE WHEN status = 'published' THEN updated_at END) AS last_published_at
-			   FROM lab_entries`
+			   FROM studio_entries`
 		).first<{ total: number; published: number | null; drafts: number | null; last_published_at: number | null }>(),
-		env.DB.prepare(`SELECT COUNT(*) AS n FROM lab_entry_drafts WHERE user_id = ?1`)
+		env.DB.prepare(`SELECT COUNT(*) AS n FROM studio_entry_drafts WHERE user_id = ?1`)
 			.bind(user.id)
 			.first<{ n: number }>(),
 		env.DB.prepare(

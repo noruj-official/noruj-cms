@@ -26,8 +26,8 @@ export function formatCanonicalUrl(pathname: string, baseUrl: string = SITE.url)
 }
 
 export function getEntryRouteSlug(entry: { routeSlug?: string | null; routeId?: string | null }): string {
-	const candidate = (entry.routeSlug || entry.routeId || "lab").trim().replace(/^\/+|\/+$/g, "");
-	return candidate || "lab";
+	const candidate = (entry.routeSlug || entry.routeId || "studio").trim().replace(/^\/+|\/+$/g, "");
+	return candidate || "studio";
 }
 
 export function getEntryPath(entry: { slug: string; routeSlug?: string | null; routeId?: string | null }): string {

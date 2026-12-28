@@ -1,37 +1,15 @@
-import { getFlowBaseUrl } from "#lib/server/cms-url";
+import { getCmsBaseUrl } from "#lib/server/cms-url";
 import { error, redirect } from "@sveltejs/kit";
-import { fetchFlowLabEntryBySlug } from "#lib/server/flow-api";
-import type { LabEntryView } from "#lib/server/lab";
-import { renderMarkdown } from "#lib/server/markdown";
+import { fetchCmsStudioEntryBySlug, hydrateDates, type RawDates } from "#lib/server/cms-api";
+import type { LabEntryView } from "#lib/server/studio";
 import { getEntryPath, getEntryRouteSlug } from "#lib/shared/seo";
 import type { PageServerLoad } from "./$types";
 
-function toSafeDate(value: Date | string | number | null | undefined, fallback?: Date): Date {
-	if (value === null || value === undefined || value === "") return fallback ?? new Date();
-	const ts = value instanceof Date ? value : new Date(value);
-	return Number.isNaN(ts.getTime()) ? (fallback ?? new Date()) : ts;
-}
-
-type RawDates = {
-	publishedAt: Date | string | number | null;
-	createdAt?: Date | string | number | null;
-	updatedAt?: Date | string | number | null;
-};
-
-function hydrateDates<T extends RawDates>(
-	entry: T,
-): Omit<T, "publishedAt" | "createdAt" | "updatedAt"> & {
-	publishedAt: Date;
-	createdAt?: Date;
-	updatedAt?: Date;
-} {
-	const publishedAt = toSafeDate(entry.publishedAt);
-	const createdAt = entry.createdAt != null ? toSafeDate(entry.createdAt, publishedAt) : undefined;
-	const updatedAt = entry.updatedAt != null ? toSafeDate(entry.updatedAt, publishedAt) : publishedAt;
-	return { ...entry, publishedAt, createdAt, updatedAt };
-}
-
-export const load: PageServerLoad = async ({ params, url, setHeaders, parent }) => {
+export const load: PageServerLoad = async ({ params, url, setHeaders, parent, locals }) => {
+	const integrations = locals.site?.integrations;
+	if (Array.isArray(integrations) && integrations.length > 0 && !integrations.some((i) => i.id === "studio-publisher" || i.id === "lab-publisher")) {
+		throw error(404, "Post not found");
+	}
 	const previewToken = url.searchParams.get("preview")?.trim() ?? "";
 	if (previewToken) {
 		setHeaders({
@@ -45,7 +23,7 @@ export const load: PageServerLoad = async ({ params, url, setHeaders, parent }) 
 		let res: Response;
 		try {
 			res = await fetch(
-				`${getFlowBaseUrl()}/api/public/preview?token=${encodeURIComponent(previewToken)}`,
+				`${getCmsBaseUrl()}/api/public/preview?token=${encodeURIComponent(previewToken)}`,
 				{ signal: AbortSignal.timeout(4000) },
 			);
 		} catch {
@@ -61,6 +39,7 @@ export const load: PageServerLoad = async ({ params, url, setHeaders, parent }) 
 
 		const data = (await res.json()) as {
 			entry: Omit<LabEntryView, "publishedAt" | "createdAt" | "updatedAt"> & RawDates;
+			html?: string;
 			categoryLabel?: string;
 		};
 		if (!data.entry || data.entry.slug !== params.slug) error(404, "Preview does not match this entry");
@@ -69,14 +48,14 @@ export const load: PageServerLoad = async ({ params, url, setHeaders, parent }) 
 			route,
 			entry,
 			categoryLabel: data.categoryLabel,
-			html: renderMarkdown(entry.bodyMd),
+			html: typeof data.html === "string" ? data.html : "",
 			isPreview: true,
 		};
 	}
 
 	const [{ routes }, found] = await Promise.all([
 		parent(),
-		fetchFlowLabEntryBySlug(params.slug),
+		fetchCmsStudioEntryBySlug(params.slug),
 	]);
 	const route = routes.find((r) => r.slug === params.section);
 	if (!route || !found) throw error(404, "Post not found");
@@ -93,7 +72,7 @@ export const load: PageServerLoad = async ({ params, url, setHeaders, parent }) 
 		route,
 		entry: found.entry,
 		categoryLabel: found.categoryLabel,
-		html: renderMarkdown(found.entry.bodyMd),
+		html: found.html ?? "",
 		isPreview: false,
 	};
 };

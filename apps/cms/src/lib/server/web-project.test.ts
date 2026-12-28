@@ -358,7 +358,7 @@ describe('Website system project', () => {
 
 		const res = await ensureWebProject('user-a', store.db);
 		expect(res.created).toBe(true);
-		expect(res.seededPages).toEqual(['home', 'about']);
+		expect(res.seededPages).toEqual(['home', 'about', '_videos']);
 
 		const project = store.pages.find((p) => p.id === res.projectId);
 		expect(project).toBeDefined();
@@ -372,7 +372,7 @@ describe('Website system project', () => {
 		expect(lockRow ? JSON.parse(lockRow.settings) : null).toEqual({ locked: true });
 
 		const pages = await listSitePages('user-a', store.db);
-		expect(pages.map((p) => p.slug)).toEqual(['home', 'about']);
+		expect(pages.map((p) => p.slug)).toEqual(['home', 'about', '_videos']);
 		expect(pages.every((p) => p.isSystem && p.sourceProjectId === res.projectId)).toBe(true);
 
 		const homeRow = store.sitePages.find((p) => p.user_id === 'user-a' && p.slug === 'home');
@@ -382,14 +382,14 @@ describe('Website system project', () => {
 		expect(aboutRow?.blocks_json).toContain('About Acme');
 		expect(aboutRow?.blocks_json).toContain('mailto:hello@acme.example');
 
-		expect(store.dbRows.filter((r) => r.page_id === res.projectId)).toHaveLength(2);
+		expect(store.dbRows.filter((r) => r.page_id === res.projectId)).toHaveLength(3);
 	});
 
 	it('is idempotent and preserves customized blocks on subsequent runs', async () => {
 		const store = createFakeWebD1();
 		const first = await ensureWebProject('user-a', store.db);
 		expect(first.created).toBe(true);
-		expect(first.seededPages).toEqual(['home', 'about']);
+		expect(first.seededPages).toEqual(['home', 'about', '_videos']);
 
 		const home = store.sitePages.find((p) => p.user_id === 'user-a' && p.slug === 'home')!;
 		const updated = await updateSitePage(
@@ -424,7 +424,7 @@ describe('Website system project', () => {
 		expect(second.projectId).toBe(first.projectId);
 		expect(second.seededPages).toEqual([]);
 		expect(store.pages).toHaveLength(1);
-		expect(store.sitePages).toHaveLength(2);
+		expect(store.sitePages).toHaveLength(3);
 
 		const homeAfter = store.sitePages.find((p) => p.id === home.id)!;
 		expect(homeAfter.blocks_json).toContain('Custom Home Headline');
@@ -464,7 +464,7 @@ describe('Website system project', () => {
 
 		expect(resA.projectId).not.toBe(resB.projectId);
 		expect(store.pages).toHaveLength(2);
-		expect(store.sitePages).toHaveLength(4);
+		expect(store.sitePages).toHaveLength(6);
 
 		const pagesA = await listSitePages('user-a', store.db);
 		const pagesB = await listSitePages('user-b', store.db);

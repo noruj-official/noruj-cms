@@ -113,7 +113,7 @@
 								</span>
 								<div>
 									<Dialog.Title class="text-base font-semibold tracking-tight">Keyboard shortcuts</Dialog.Title>
-									<p class="text-xs text-muted">Navigate, format, and write faster across Flow.</p>
+									<p class="text-xs text-muted">Navigate, format, and write faster across CMS.</p>
 								</div>
 							</div>
 							<Dialog.Close
@@ -197,7 +197,7 @@
 						</div>
 
 						<p class="border-t border-border bg-surface-alt/25 px-5 py-3 text-xs text-muted" data-testid="shortcuts-note">
-							Browsers keep {mac ? '⌘N and ⌘P' : 'Ctrl+N and Ctrl+P'} for a new window and printing, so Flow uses
+							Browsers keep {mac ? '⌘N and ⌘P' : 'Ctrl+N and Ctrl+P'} for a new window and printing, so CMS uses
 							<strong class="text-text">{keyLabel('Alt', mac)} N</strong> for a new page. Press
 							<kbd class="mx-0.5 rounded border border-border border-b-2 bg-surface px-1.5 py-0.5 font-sans text-[11px] text-text">?</kbd>
 							anywhere outside a text field to open this list.

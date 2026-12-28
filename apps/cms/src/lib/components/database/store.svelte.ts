@@ -837,7 +837,7 @@ export class DatabaseStore {
 		if (!this.schema.views.some((v) => v.id === id)) return;
 		this.activeViewId = id;
 		try {
-			localStorage.setItem(`flow:dbview:${this.pageId}`, id);
+			localStorage.setItem(`cms:dbview:${this.pageId}`, id);
 		} catch {
 			/* storage blocked: the choice just is not remembered */
 		}
@@ -845,7 +845,7 @@ export class DatabaseStore {
 	/** Re-opens the view that was active last time (call once after hydration, not while rendering on the server). */
 	restoreActiveView() {
 		try {
-			const id = localStorage.getItem(`flow:dbview:${this.pageId}`);
+			const id = localStorage.getItem(`cms:dbview:${this.pageId}`);
 			if (id && this.schema.views.some((v) => v.id === id)) this.activeViewId = id;
 		} catch {
 			/* storage blocked */

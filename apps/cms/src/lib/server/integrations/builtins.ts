@@ -80,9 +80,9 @@ export const MCP_INTEGRATION_MANIFEST: IntegrationManifest = {
 
 export const LAB_PUBLISHER_INTEGRATION_MANIFEST: IntegrationManifest = {
 	id: 'lab-publisher',
-	name: 'Lab Publisher',
+	name: 'Studio Publisher',
 	version: '1.0.0',
-	description: 'Publish articles, builds, and case studies with custom routes and categories.',
+	description: 'Publish articles, builds, and case studies with custom routes and categories on /studio.',
 	author: 'Noruj CMS',
 	category: 'publishing',
 	kind: 'builtin',
@@ -93,7 +93,7 @@ export const LAB_PUBLISHER_INTEGRATION_MANIFEST: IntegrationManifest = {
 	navLinks: [
 		{ label: 'Posts', href: '/web/content', area: 'web' }
 	],
-	publicRoutes: ['/lab'],
+	publicRoutes: ['/studio'],
 	defaultEnabled: true
 };
 

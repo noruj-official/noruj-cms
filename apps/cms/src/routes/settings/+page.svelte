@@ -51,7 +51,7 @@
 
 	const message = (e: unknown, fallback: string) => (e instanceof Error && e.message ? e.message : fallback);
 
-	// ---------------------------------------------------------------------------------------------- Flow local theme
+	// ---------------------------------------------------------------------------------------------- CMS local theme
 	let themeMode = $state<ThemeMode>('system');
 	let themeAccent = $state<ThemeAccent>('terracotta');
 
@@ -61,12 +61,12 @@
 		try {
 			if (mode === 'system') {
 				delete document.documentElement.dataset.themeMode;
-				localStorage.removeItem('flow.theme.mode');
-				document.cookie = 'flow_theme_mode=; Path=/; Max-Age=0; SameSite=Lax';
+				localStorage.removeItem('cms.theme.mode');
+				document.cookie = 'cms_theme_mode=; Path=/; Max-Age=0; SameSite=Lax';
 			} else {
 				document.documentElement.dataset.themeMode = mode;
-				localStorage.setItem('flow.theme.mode', mode);
-				document.cookie = `flow_theme_mode=${mode}; Path=/; Max-Age=31536000; SameSite=Lax`;
+				localStorage.setItem('cms.theme.mode', mode);
+				document.cookie = `cms_theme_mode=${mode}; Path=/; Max-Age=31536000; SameSite=Lax`;
 			}
 			const meta = document.querySelector('meta[name="theme-color"]');
 			if (meta) {
@@ -75,8 +75,8 @@
 				meta.setAttribute('content', isDark ? '#111112' : '#faf9f5');
 			}
 			document.documentElement.dataset.accent = accent;
-			localStorage.setItem('flow.theme.accent', accent);
-			document.cookie = `flow_theme_accent=${accent}; Path=/; Max-Age=31536000; SameSite=Lax`;
+			localStorage.setItem('cms.theme.accent', accent);
+			document.cookie = `cms_theme_accent=${accent}; Path=/; Max-Age=31536000; SameSite=Lax`;
 		} catch {
 			/* ignore storage errors */
 		}
@@ -165,9 +165,9 @@
 		void loadReminders();
 		if (typeof Notification !== 'undefined') notifPermission = Notification.permission;
 		try {
-			const m = localStorage.getItem('flow.theme.mode');
+			const m = localStorage.getItem('cms.theme.mode');
 			if (m === 'light' || m === 'dark') themeMode = m;
-			const a = localStorage.getItem('flow.theme.accent');
+			const a = localStorage.getItem('cms.theme.accent');
 			if (isThemeAccent(a)) themeAccent = a;
 		} catch {
 			/* ignore */
@@ -248,7 +248,7 @@
 							class="w-full shrink-0 outline-none transition-opacity duration-350 motion-reduce:transition-none {activeSection === 'theme' ? 'opacity-100' : 'opacity-25'}"
 						>
 							<div bind:offsetHeight={slideHeights.theme} id="settings-theme" class="space-y-4 pb-1">
-								<!-- Flow Workspace Local Appearance -->
+								<!-- CMS Workspace Local Appearance -->
 								<section class="rounded-xl border border-border bg-surface p-5" aria-labelledby="theme-title" data-testid="theme-section">
 									<div class="flex items-center gap-2.5">
 										<span class="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-surface-alt text-muted">

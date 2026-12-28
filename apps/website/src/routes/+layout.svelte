@@ -11,7 +11,6 @@
 	import Sheet from "#ui/components/Sheet.svelte";
 	import type { CustomSiteDataContext } from "#ui/custom-blocks.js";
 	import { themeColorForMode } from "#ui/theme.js";
-	import AgentBridge from "#lib/components/AgentBridge.svelte";
 	import UiTooltip from "#lib/components/UiTooltip.svelte";
 	import { afterNavigate, onNavigate } from "$app/navigation";
 	import "@fontsource/instrument-serif/400.css";
@@ -390,7 +389,11 @@
 		</div>
 	</footer>
 	{/if}
-	<AgentBridge />
+	{#if data.siteContent.seo.agentBridgeEnabled}
+		{#await import("#lib/components/AgentBridge.svelte") then { default: AgentBridge }}
+			<AgentBridge />
+		{/await}
+	{/if}
 </Tooltip.Provider>
 
 <style>

@@ -55,7 +55,7 @@
 		labelsError = '';
 		labelsSaved = false;
 		try {
-			const res = await api<{ categoryLabels: TaxonomyLabels }>('/api/lab/categories', {
+			const res = await api<{ categoryLabels: TaxonomyLabels }>('/api/studio/categories', {
 				method: 'PUT',
 				json: {
 					singular: labelSingular.trim(),
@@ -79,7 +79,7 @@
 		errorMsg = '';
 		try {
 			const res = await api<{ categories: LabCategory[]; categoryLabels?: TaxonomyLabels }>(
-				'/api/lab/categories'
+				'/api/studio/categories'
 			);
 			categories = res.categories;
 			if (res.categoryLabels) {
@@ -117,7 +117,7 @@
 		saving = true;
 		errorMsg = '';
 		try {
-			await api('/api/lab/categories', {
+			await api('/api/studio/categories', {
 				method: editId ? 'PATCH' : 'POST',
 				json: {
 					id: editId ?? catId.trim(),
@@ -141,7 +141,7 @@
 		busy = true;
 		errorMsg = '';
 		try {
-			await api(`/api/lab/categories?id=${encodeURIComponent(pendingDelete.id)}`, {
+			await api(`/api/studio/categories?id=${encodeURIComponent(pendingDelete.id)}`, {
 				method: 'DELETE'
 			});
 			pendingDelete = null;

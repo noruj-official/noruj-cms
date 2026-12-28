@@ -1,0 +1,68 @@
+import { getCmsBaseUrl } from "#lib/server/cms-url";
+import { error, redirect } from "@sveltejs/kit";
+import { fetchCmsStudioEntryBySlug, hydrateDates, type RawDates } from "#lib/server/cms-api";
+import type { LabEntryView } from "#lib/server/studio";
+import { getEntryPath, getEntryRouteSlug } from "#lib/shared/seo";
+import type { PageServerLoad } from "./$types";
+
+export const load: PageServerLoad = async ({ params, url, setHeaders, locals }) => {
+	const integrations = locals.site?.integrations;
+	if (Array.isArray(integrations) && integrations.length > 0 && !integrations.some((i) => i.id === "studio-publisher" || i.id === "lab-publisher")) {
+		throw error(404, "Studio page is disabled.");
+	}
+	const previewToken = url.searchParams.get("preview")?.trim() ?? "";
+	if (previewToken) {
+		setHeaders({
+			"cache-control": "private, no-store",
+		});
+
+		let res: Response;
+		try {
+			res = await fetch(
+				`${getCmsBaseUrl()}/api/public/preview?token=${encodeURIComponent(previewToken)}`,
+				{ signal: AbortSignal.timeout(4000) },
+			);
+		} catch {
+			throw error(502, "Failed to load preview");
+		}
+
+		if (res.status === 401 || res.status === 403 || res.status === 404) {
+			throw error(res.status, "Invalid or expired preview token");
+		}
+		if (!res.ok) {
+			throw error(502, "Failed to load preview");
+		}
+
+		const data = (await res.json()) as {
+			entry: Omit<LabEntryView, "publishedAt" | "createdAt" | "updatedAt"> & RawDates;
+			html?: string;
+			categoryLabel?: string;
+		};
+		if (!data.entry || data.entry.slug !== params.slug) error(404, "Preview does not match this entry");
+		const entry = hydrateDates(data.entry);
+		return {
+			entry,
+			categoryLabel: data.categoryLabel,
+			html: typeof data.html === "string" ? data.html : "",
+			isPreview: true,
+		};
+	}
+
+	const found = await fetchCmsStudioEntryBySlug(params.slug);
+	if (!found) throw error(404, "Post not found");
+
+	const canonicalSlug = getEntryRouteSlug(found.entry);
+	if (canonicalSlug !== "studio") {
+		redirect(308, getEntryPath(found.entry));
+	}
+
+	setHeaders({
+		"cache-control": "public, max-age=0, s-maxage=300, stale-while-revalidate=3600",
+	});
+	return {
+		entry: found.entry,
+		categoryLabel: found.categoryLabel,
+		html: found.html ?? "",
+		isPreview: false,
+	};
+};

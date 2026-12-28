@@ -982,20 +982,20 @@ export const MCP_TOOLS: McpToolDef[] = [
 		}
 	},
 
-	// ========================================================================= Lab Publisher, Categories & Inbox
+	// ========================================================================= Studio Publisher, Categories & Inbox
 	{
-		name: 'lab_entries_list',
-		description: 'List all Lab / public collection entries (both drafts and published).',
+		name: 'studio_entries_list',
+		description: 'List all Studio / public collection entries (both drafts and published). Legacy alias: lab_entries_list.',
 		inputSchema: { type: 'object', properties: {}, additionalProperties: false },
 		annotations: { readOnlyHint: true, idempotentHint: true },
 		handler: async (_, user) => {
-			requireSiteOwner(user, 'Lab posts');
+			requireSiteOwner(user, 'Studio posts');
 			return { entries: await listLabEntries(env.DB, user.id) };
 		}
 	},
 	{
-		name: 'lab_entries_publish',
-		description: 'Create or update a Lab / public collection entry (optionally linked to a workspace doc via sourcePageId or project row via sourceRowId). Save with status="draft" to keep the public version unchanged. Set status="published" to push it live immediately.',
+		name: 'studio_entries_publish',
+		description: 'Create or update a Studio / public collection entry (optionally linked to a workspace doc via sourcePageId or project row via sourceRowId). Save with status="draft" to keep the public version unchanged. Set status="published" to push it live immediately. Legacy alias: lab_entries_publish.',
 		inputSchema: {
 			type: 'object',
 			properties: {
@@ -1029,7 +1029,7 @@ export const MCP_TOOLS: McpToolDef[] = [
 				layoutMode: { type: 'string', enum: ['markdown', 'blocks', 'hybrid'], description: 'Post layout mode (default: markdown)' },
 				blocks: { ...BLOCK_ARRAY_SCHEMA, description: 'Optional array of Site Builder blocks for blocks or hybrid posts' },
 				seo: { type: 'object', description: 'Optional per-post SEO overrides (title, description, canonical, ogImageUrl, noindex)' },
-				expectedUpdatedAt: { type: 'integer', description: 'Use updatedAt from lab_entries_list to reject stale changes.' },
+				expectedUpdatedAt: { type: 'integer', description: 'Use updatedAt from studio_entries_list to reject stale changes.' },
 				status: { type: 'string', enum: ['draft', 'published'] },
 				featured: { type: 'boolean' }
 			},
@@ -1039,19 +1039,19 @@ export const MCP_TOOLS: McpToolDef[] = [
 		annotations: { destructiveHint: false },
 		write: true,
 		handler: async (args, user) => {
-			requireSiteOwner(user, 'Lab posts');
+			requireSiteOwner(user, 'Studio posts');
 			const parsed = labPublishInputSchema.parse(args);
 			return { entry: await publishLabEntry(env.DB, user.id, parsed) };
 		}
 	},
 	{
-		name: 'lab_entries_set_status',
-		description: 'Publish or unpublish (revert to draft) a Lab entry.',
+		name: 'studio_entries_set_status',
+		description: 'Publish or unpublish (revert to draft) a Studio entry. Legacy alias: lab_entries_set_status.',
 		inputSchema: {
 			type: 'object',
 			properties: {
 				id: { type: 'string' },
-				expectedUpdatedAt: { type: 'integer', description: 'Use updatedAt from lab_entries_list to reject stale changes.' },
+				expectedUpdatedAt: { type: 'integer', description: 'Use updatedAt from studio_entries_list to reject stale changes.' },
 				status: { type: 'string', enum: ['draft', 'published'] }
 			},
 			required: ['id', 'status'],
@@ -1060,34 +1060,34 @@ export const MCP_TOOLS: McpToolDef[] = [
 		annotations: { destructiveHint: false, idempotentHint: true },
 		write: true,
 		handler: async (args, user) => {
-			requireSiteOwner(user, 'Lab posts');
-			if (args.status !== 'published' && args.status !== 'draft') throw new Error('Invalid Lab status');
+			requireSiteOwner(user, 'Studio posts');
+			if (args.status !== 'published' && args.status !== 'draft') throw new Error('Invalid Studio status');
 			return { entry: await setLabEntryStatus(env.DB, asString(args.id), args.status, user.id, asNumber(args.expectedUpdatedAt)) };
 		}
 	},
 	{
-		name: 'lab_entries_history',
-		description: 'List the live version and up to 10 prior published versions for a Lab entry.',
+		name: 'studio_entries_history',
+		description: 'List the live version and up to 10 prior published versions for a Studio entry. Legacy alias: lab_entries_history.',
 		inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'], additionalProperties: false },
 		annotations: { readOnlyHint: true, idempotentHint: true },
 		handler: async (args, user) => {
-			requireSiteOwner(user, 'Lab posts');
+			requireSiteOwner(user, 'Studio posts');
 			return { revisions: await listLabEntryRevisions(env.DB, asString(args.id)) };
 		}
 	},
 	{
-		name: 'lab_entries_diff',
-		description: 'Compare a Lab entry pending draft against its currently live release.',
+		name: 'studio_entries_diff',
+		description: 'Compare a Studio entry pending draft against its currently live release. Legacy alias: lab_entries_diff.',
 		inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'], additionalProperties: false },
 		annotations: { readOnlyHint: true, idempotentHint: true },
 		handler: async (args, user) => {
-			requireSiteOwner(user, 'Lab posts');
+			requireSiteOwner(user, 'Studio posts');
 			return { diff: await compareLabEntryWithLive(env.DB, user.id, asString(args.id)) };
 		}
 	},
 	{
-		name: 'lab_entries_restore_draft',
-		description: 'Replace the current working draft of a Lab entry with a published revision after confirmation. The live post is unchanged.',
+		name: 'studio_entries_restore_draft',
+		description: 'Replace the current working draft of a Studio entry with a published revision after confirmation. The live post is unchanged. Legacy alias: lab_entries_restore_draft.',
 		inputSchema: {
 			type: 'object',
 			additionalProperties: false,
@@ -1095,14 +1095,14 @@ export const MCP_TOOLS: McpToolDef[] = [
 			properties: {
 				id: { type: 'string' },
 				revision: { type: 'integer' },
-				expectedUpdatedAt: { type: 'integer', description: 'Use updatedAt from lab_entries_list to reject stale changes.' },
+				expectedUpdatedAt: { type: 'integer', description: 'Use updatedAt from studio_entries_list to reject stale changes.' },
 				confirm: { type: 'boolean', description: 'Set to true only after explicit user confirmation.' }
 			}
 		},
 		annotations: { destructiveHint: true },
 		write: true,
 		handler: async (args, user) => {
-			requireSiteOwner(user, 'Lab posts');
+			requireSiteOwner(user, 'Studio posts');
 			const revision = asNumber(args.revision);
 			const expected = asNumber(args.expectedUpdatedAt);
 			if (args.confirm !== true || revision === undefined || expected === undefined) {
@@ -1112,22 +1112,22 @@ export const MCP_TOOLS: McpToolDef[] = [
 		}
 	},
 	{
-		name: 'lab_entries_discard_draft',
-		description: 'Discard the pending working draft for a published Lab entry after confirmation, reverting to the live version.',
+		name: 'studio_entries_discard_draft',
+		description: 'Discard the pending working draft for a published Studio entry after confirmation, reverting to the live version. Legacy alias: lab_entries_discard_draft.',
 		inputSchema: {
 			type: 'object',
 			additionalProperties: false,
 			required: ['id', 'expectedUpdatedAt', 'confirm'],
 			properties: {
 				id: { type: 'string' },
-				expectedUpdatedAt: { type: 'integer', description: 'Use updatedAt from lab_entries_list to reject stale changes.' },
+				expectedUpdatedAt: { type: 'integer', description: 'Use updatedAt from studio_entries_list to reject stale changes.' },
 				confirm: { type: 'boolean', description: 'Set to true only after explicit user confirmation.' }
 			}
 		},
 		annotations: { destructiveHint: true },
 		write: true,
 		handler: async (args, user) => {
-			requireSiteOwner(user, 'Lab posts');
+			requireSiteOwner(user, 'Studio posts');
 			const expected = asNumber(args.expectedUpdatedAt);
 			if (args.confirm !== true || expected === undefined) {
 				throw new Error('Confirm discarding the draft and provide expectedUpdatedAt.');
@@ -1136,8 +1136,8 @@ export const MCP_TOOLS: McpToolDef[] = [
 		}
 	},
 	{
-		name: 'lab_entries_delete',
-		description: 'Delete a Lab entry permanently. Requires `confirm: true` after obtaining explicit user approval.',
+		name: 'studio_entries_delete',
+		description: 'Delete a Studio entry permanently. Requires `confirm: true` after obtaining explicit user approval. Legacy alias: lab_entries_delete.',
 		inputSchema: {
 			type: 'object',
 			properties: {
@@ -1150,17 +1150,17 @@ export const MCP_TOOLS: McpToolDef[] = [
 		annotations: { destructiveHint: true },
 		write: true,
 		handler: async (args, user) => {
-			requireSiteOwner(user, 'Lab posts');
+			requireSiteOwner(user, 'Studio posts');
 			const id = asString(args.id);
-			const gate = requireDeleteConfirmation(args, 'lab_entries_delete', `lab entry "${id}"`);
+			const gate = requireDeleteConfirmation(args, 'studio_entries_delete', `studio entry "${id}"`);
 			if (gate) return gate;
 			await deleteLabEntry(env.DB, id);
 			return { deleted: true, id };
 		}
 	},
 	{
-		name: 'lab_categories_list',
-		description: 'List all Lab taxonomy categories with post counts.',
+		name: 'studio_categories_list',
+		description: 'List all Studio taxonomy categories with post counts. Legacy alias: lab_categories_list.',
 		inputSchema: { type: 'object', properties: {}, additionalProperties: false },
 		annotations: { readOnlyHint: true, idempotentHint: true },
 		handler: async (_, user) => {
@@ -1169,8 +1169,8 @@ export const MCP_TOOLS: McpToolDef[] = [
 		}
 	},
 	{
-		name: 'lab_categories_upsert',
-		description: 'Create or update a Lab category.',
+		name: 'studio_categories_upsert',
+		description: 'Create or update a Studio category. Legacy alias: lab_categories_upsert.',
 		inputSchema: {
 			type: 'object',
 			properties: {
@@ -1191,8 +1191,8 @@ export const MCP_TOOLS: McpToolDef[] = [
 		}
 	},
 	{
-		name: 'lab_categories_delete',
-		description: 'Delete a Lab category. Requires `confirm: true` after obtaining explicit user approval.',
+		name: 'studio_categories_delete',
+		description: 'Delete a Studio category. Requires `confirm: true` after obtaining explicit user approval. Legacy alias: lab_categories_delete.',
 		inputSchema: {
 			type: 'object',
 			properties: {
@@ -1207,15 +1207,15 @@ export const MCP_TOOLS: McpToolDef[] = [
 		handler: async (args, user) => {
 			requireSiteOwner(user, 'categories');
 			const id = asString(args.id);
-			const gate = requireDeleteConfirmation(args, 'lab_categories_delete', `lab category "${id}"`);
+			const gate = requireDeleteConfirmation(args, 'studio_categories_delete', `studio category "${id}"`);
 			if (gate) return gate;
 			await deleteLabCategory(env.DB, id);
 			return { deleted: true, id };
 		}
 	},
 	{
-		name: 'lab_inbox_list',
-		description: 'List contact form submissions sent through the public site.',
+		name: 'studio_inbox_list',
+		description: 'List contact form submissions sent through the public site. Legacy alias: lab_inbox_list.',
 		inputSchema: {
 			type: 'object',
 			properties: { limit: { type: 'number' } },
@@ -1230,8 +1230,8 @@ export const MCP_TOOLS: McpToolDef[] = [
 		}
 	},
 	{
-		name: 'lab_inbox_delete',
-		description: 'Delete a contact inbox message. Requires `confirm: true` after obtaining explicit user approval.',
+		name: 'studio_inbox_delete',
+		description: 'Delete a contact inbox message. Requires `confirm: true` after obtaining explicit user approval. Legacy alias: lab_inbox_delete.',
 		inputSchema: {
 			type: 'object',
 			properties: {
@@ -1246,7 +1246,7 @@ export const MCP_TOOLS: McpToolDef[] = [
 		handler: async (args, user) => {
 			requireSiteOwner(user, 'the contact inbox');
 			const id = asString(args.id);
-			const gate = requireDeleteConfirmation(args, 'lab_inbox_delete', `inbox message "${id}"`);
+			const gate = requireDeleteConfirmation(args, 'studio_inbox_delete', `inbox message "${id}"`);
 			if (gate) return gate;
 			await deleteContactMessage(env.DB, id);
 			return { deleted: true, id };
@@ -2214,6 +2214,23 @@ export const MCP_TOOLS: McpToolDef[] = [
 
 const TOOL_MAP = new Map(MCP_TOOLS.map((t) => [t.name, t]));
 
+/** Backwards-compatible aliases from legacy `lab_*` tool names to canonical `studio_*` names. */
+export const LEGACY_TOOL_ALIASES: Record<string, string> = {
+	lab_entries_list: 'studio_entries_list',
+	lab_entries_publish: 'studio_entries_publish',
+	lab_entries_set_status: 'studio_entries_set_status',
+	lab_entries_history: 'studio_entries_history',
+	lab_entries_diff: 'studio_entries_diff',
+	lab_entries_restore_draft: 'studio_entries_restore_draft',
+	lab_entries_discard_draft: 'studio_entries_discard_draft',
+	lab_entries_delete: 'studio_entries_delete',
+	lab_categories_list: 'studio_categories_list',
+	lab_categories_upsert: 'studio_categories_upsert',
+	lab_categories_delete: 'studio_categories_delete',
+	lab_inbox_list: 'studio_inbox_list',
+	lab_inbox_delete: 'studio_inbox_delete'
+};
+
 export function listToolsForClient() {
 	return MCP_TOOLS.map(({ handler: _h, write: _w, ...meta }) => meta);
 }
@@ -2223,7 +2240,8 @@ export async function callMcpTool(
 	args: Record<string, unknown>,
 	user: McpUser
 ): Promise<{ content: { type: 'text'; text: string }[]; structuredContent?: unknown; isError?: boolean }> {
-	const tool = TOOL_MAP.get(name);
+	const resolvedName = LEGACY_TOOL_ALIASES[name] ?? name;
+	const tool = TOOL_MAP.get(resolvedName);
 	if (!tool) {
 		return {
 			isError: true,
@@ -2233,7 +2251,7 @@ export async function callMcpTool(
 	if (tool.write && !scopeAllowsWrite(user.scope)) {
 		return {
 			isError: true,
-			content: [{ type: 'text', text: `Insufficient scope for write tool "${name}". Requires cms:write or cms:all.` }]
+			content: [{ type: 'text', text: `Insufficient scope for write tool "${resolvedName}". Requires cms:write or cms:all.` }]
 		};
 	}
 	try {

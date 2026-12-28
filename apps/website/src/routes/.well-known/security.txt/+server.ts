@@ -1,17 +1,22 @@
-import { fetchFlowSite } from "#lib/server/flow-api";
+import { fetchCmsSite } from "#lib/server/cms-api";
 import { SITE } from "#lib/shared/site";
 import type { RequestHandler } from "./$types";
 
 export const GET: RequestHandler = async () => {
-	const site = await fetchFlowSite();
+	const site = await fetchCmsSite();
 	const siteUrl = (site.content.seo.siteUrl || SITE.url).replace(/\/+$/, "");
 	const securityEmail = site.content.seo.securityEmail.trim();
 	const contact = securityEmail ? `mailto:${securityEmail}` : `${siteUrl}/about#contact`;
 
+	const expires =
+		site.content.seo.securityExpires?.trim() ||
+		new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString();
+	const preferredLanguages = site.content.seo.preferredLanguages?.trim() || "en";
+
 	const body = [
 		`Contact: ${contact}`,
-		`Expires: 2027-12-18T00:00:00.000Z`,
-		`Preferred-Languages: en`,
+		`Expires: ${expires}`,
+		`Preferred-Languages: ${preferredLanguages}`,
 		`Canonical: ${siteUrl}/.well-known/security.txt`,
 		"",
 	].join("\n");

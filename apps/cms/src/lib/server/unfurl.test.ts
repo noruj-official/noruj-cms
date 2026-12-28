@@ -52,14 +52,14 @@ describe('extractPreviewMeta', () => {
 		const html = `
 			<html><head>
 				<title>Fallback &amp; Title</title>
-				<meta property="og:title" content="Flow &mdash; Docs &amp; Notes" />
+				<meta property="og:title" content="CMS &mdash; Docs &amp; Notes" />
 				<meta name="description" content="Private &quot;workspace&quot; &#39;test&#39;" />
 				<meta property="og:site_name" content="Example" />
 			</head><body></body></html>
 		`;
 		expect(extractPreviewMeta(html, 'https://example.com/docs')).toEqual({
 			url: 'https://example.com/docs',
-			title: 'Flow &mdash; Docs & Notes',
+			title: 'CMS &mdash; Docs & Notes',
 			description: 'Private "workspace" \'test\'',
 			siteName: 'Example'
 		});

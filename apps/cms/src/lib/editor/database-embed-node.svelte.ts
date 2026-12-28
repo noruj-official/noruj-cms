@@ -141,7 +141,7 @@ export const DatabaseView = Node.create({
 		return [{ tag: `div[data-type="${DATABASE_VIEW}"]`, getAttrs: (el) => (validPageId((el as HTMLElement).getAttribute('data-id')) ? null : false) }];
 	},
 
-	// Clipboard / getHTML(): readable text for other apps; pasting inside Flow reads `data-id` (and the id is checked again).
+	// Clipboard / getHTML(): readable text for other apps; pasting inside CMS reads `data-id` (and the id is checked again).
 	renderHTML({ node, HTMLAttributes }) {
 		return ['div', mergeAttributes(HTMLAttributes, { 'data-type': DATABASE_VIEW }), databasePlaceholder(node.attrs.id) || 'Database'];
 	},

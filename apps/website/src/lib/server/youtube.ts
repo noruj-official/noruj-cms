@@ -1,8 +1,8 @@
 import type { YouTubeCatalog } from "#ui/youtube.js";
-import { getFlowBaseUrl } from "./cms-url.js";
+import { getCmsBaseUrl } from "./cms-url.js";
 
 export async function getYouTubeCatalog(): Promise<YouTubeCatalog> {
-	const response = await fetch(`${getFlowBaseUrl()}/api/public/videos`, {
+	const response = await fetch(`${getCmsBaseUrl()}/api/public/videos`, {
 		cache: "no-store",
 		signal: AbortSignal.timeout(15_000),
 	});

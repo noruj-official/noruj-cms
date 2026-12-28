@@ -115,6 +115,7 @@
 	let pendingSwitchPageId = $state<string | null>(null);
 	let discardConfirmOpen = $state(false);
 	let selectedBlockId = $state<string | null>(null);
+	let selectedCustomNodeId = $state<string | null>(null);
 	const youtube = $derived(data.youtube);
 	const content = $derived(data.siteContent);
 
@@ -1207,6 +1208,11 @@
 						onToggleHidden={toggleBlockHidden}
 						onDuplicate={duplicateBlock}
 						onDelete={deleteBlock}
+						onUpdateBlock={updateBlock}
+						onSelectCustomNode={(blockId, nodeId) => {
+							selectAndScrollToBlock(blockId);
+							selectedCustomNodeId = nodeId;
+						}}
 						onOpenAdd={() => {
 							insertAtIndex = null;
 							leftTab = 'add';
@@ -1466,7 +1472,13 @@
 							{#each findings.filter(item => item.blockId === selectedBlock?.id) as finding, i (i)}
 								<p class="border-b border-border bg-surface-alt px-4 py-2 text-xs leading-relaxed text-text">{finding.message}</p>
 							{/each}
-							<BlockInspector block={selectedBlock} availableForms={data.forms ?? []} onUpdate={updateBlock} />
+							<BlockInspector
+								block={selectedBlock}
+								availableForms={data.forms ?? []}
+								{selectedCustomNodeId}
+								onSelectCustomNode={(nodeId) => (selectedCustomNodeId = nodeId)}
+								onUpdate={updateBlock}
+							/>
 						{/key}
 					</div>
 				{:else}

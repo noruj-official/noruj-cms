@@ -8,10 +8,10 @@ export const SIDEBAR_DEFAULT = 256;
 export const KEY_STEP = 16;
 export const KEY_STEP_LARGE = 64;
 
-export const WIDTH_KEY = 'flow:sidebar:width';
-export const COLLAPSED_KEY = 'flow:sidebar:collapsed';
+export const WIDTH_KEY = 'cms:sidebar:width';
+export const COLLAPSED_KEY = 'cms:sidebar:collapsed';
 /** Mirror of both values for the server: lets the first (server-rendered) paint use the right width. */
-export const COOKIE_NAME = 'flow_sidebar';
+export const COOKIE_NAME = 'cms_sidebar';
 
 export type SidebarPrefs = { width: number; collapsed: boolean };
 

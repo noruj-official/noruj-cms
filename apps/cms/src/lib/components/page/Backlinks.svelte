@@ -14,7 +14,7 @@
 	// `quiet` (a database page): while nothing links here the whole block is absent from the page, not just empty.
 	let { pageId, quiet = false, initialBacklinks }: { pageId: string; quiet?: boolean; initialBacklinks?: Link[] } = $props();
 
-	const OPEN_KEY = 'flow:backlinks-open';
+	const OPEN_KEY = 'cms:backlinks-open';
 
 	let links = $state.raw<Link[]>(untrack(() => initialBacklinks ?? []));
 	let linkedIssues = $state.raw<LinkedIssue[]>([]);

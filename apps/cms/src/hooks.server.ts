@@ -31,6 +31,7 @@ function withSecurityHeaders(
 	headers.set('Referrer-Policy', 'same-origin');
 	headers.set('X-Frame-Options', 'DENY');
 	headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
+	headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive, nosnippet');
 	if (options?.defaultPrivateNoStore && !headers.has('cache-control')) {
 		headers.set('cache-control', 'private, no-store');
 	}
@@ -60,6 +61,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 		isMcpProtocol ||
 		pathname.startsWith('/api/public/') ||
 		pathname === '/manifest.webmanifest' ||
+		pathname === '/robots.txt' ||
 		pathname === '/sw.js' ||
 		pathname === '/favicon.svg';
 	const isPublic = isAuthApi || isStatelessPublic || pathname.startsWith('/s/');
@@ -111,9 +113,9 @@ export const handle: Handle = async ({ event, resolve }) => {
 	}
 	if (event.locals.user && pathname === '/login') redirect(303, '/');
 
-	const themeModeRaw = event.cookies.get('flow_theme_mode');
+	const themeModeRaw = event.cookies.get('cms_theme_mode');
 	const themeMode = themeModeRaw === 'light' || themeModeRaw === 'dark' ? themeModeRaw : null;
-	const themeAccentRaw = event.cookies.get('flow_theme_accent');
+	const themeAccentRaw = event.cookies.get('cms_theme_accent');
 	const themeAccent = isThemeAccent(themeAccentRaw) ? themeAccentRaw : null;
 
 	const res = await svelteKitHandler({

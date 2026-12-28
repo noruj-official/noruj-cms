@@ -90,13 +90,45 @@
 			<label for="seo-security-email" class={labelClass}>Security Contact Email</label>
 			<input id="seo-security-email" type="email" maxlength="200" bind:value={seo.securityEmail} placeholder="security@example.com" class={inputClass} />
 		</div>
+		<div class="space-y-1">
+			<label for="seo-locale" class={labelClass}>Locale (BCP 47)</label>
+			<input id="seo-locale" type="text" maxlength="32" bind:value={seo.locale} placeholder="en-IN" class={monoInputClass} />
+		</div>
+		<div class="space-y-1">
+			<label for="seo-language" class={labelClass}>RSS Language</label>
+			<input id="seo-language" type="text" maxlength="32" bind:value={seo.language} placeholder="en-in" class={monoInputClass} />
+		</div>
+		<div class="space-y-1">
+			<label for="seo-currency" class={labelClass}>Currency Code</label>
+			<input id="seo-currency" type="text" maxlength="8" bind:value={seo.currency} placeholder="INR" class={monoInputClass} />
+		</div>
+		<div class="space-y-1">
+			<label for="seo-currency-symbol" class={labelClass}>Currency Symbol</label>
+			<input id="seo-currency-symbol" type="text" maxlength="8" bind:value={seo.currencySymbol} placeholder="₹" class={inputClass} />
+		</div>
+		<div class="space-y-1">
+			<label for="seo-preferred-languages" class={labelClass}>Preferred Languages (security.txt)</label>
+			<input id="seo-preferred-languages" type="text" maxlength="64" bind:value={seo.preferredLanguages} placeholder="en" class={monoInputClass} />
+		</div>
+		<div class="space-y-1">
+			<label for="seo-security-expires" class={labelClass}>security.txt Expires (ISO 8601)</label>
+			<input id="seo-security-expires" type="text" maxlength="64" bind:value={seo.securityExpires} placeholder="2027-12-31T00:00:00.000Z" class={monoInputClass} />
+		</div>
 	</div>
 
 	<div class="flex items-center justify-between rounded-xl border border-border bg-surface-alt/35 px-3.5 py-2.5">
 		<div>
-			<label for="seo-robots-allow" class="cursor-pointer text-sm font-medium text-text">Allow search engine indexing</label>
-			<p class="text-[11px] text-muted">Controls robots meta and robots.txt directives.</p>
+			<label for="seo-robots-allow" class="cursor-pointer text-sm font-medium text-text">Allow search engine indexing (public website)</label>
+			<p class="text-[11px] text-muted">Controls robots meta and robots.txt on the public website. The CMS itself is always excluded from search engines.</p>
 		</div>
 		<Switch id="seo-robots-allow" bind:checked={seo.robotsAllow} ariaLabel="Allow search engine indexing" />
+	</div>
+
+	<div class="flex items-center justify-between rounded-xl border border-border bg-surface-alt/35 px-3.5 py-2.5">
+		<div>
+			<label for="seo-agent-bridge" class="cursor-pointer text-sm font-medium text-text">Enable browser agent bridge</label>
+			<p class="text-[11px] text-muted">Lazy-load experimental browser agent tools on the public website. Keep off for the leanest page load.</p>
+		</div>
+		<Switch id="seo-agent-bridge" bind:checked={seo.agentBridgeEnabled} ariaLabel="Enable browser agent bridge" />
 	</div>
 </div>

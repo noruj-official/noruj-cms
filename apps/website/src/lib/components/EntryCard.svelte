@@ -1,20 +1,41 @@
 <script lang="ts">
 	import ArrowUpRight from "@lucide/svelte/icons/arrow-up-right";
-	import type { LabEntrySummary } from "#lib/server/lab";
+	import { page } from "$app/state";
+	import type { LabEntrySummary } from "#lib/server/studio";
 	import { getEntryPath } from "#lib/shared/seo";
+	import type { SiteContent } from "#lib/shared/site";
 
 	let { entry, categoryLabel }: { entry: LabEntrySummary; categoryLabel?: string } = $props();
 
 	const href = $derived(getEntryPath(entry));
+	const seo = $derived((page.data as { siteContent?: SiteContent } | undefined)?.siteContent?.seo);
+	const locale = $derived(seo?.locale?.trim() || "en-IN");
+	const currencySymbol = $derived(seo?.currencySymbol?.trim() || "₹");
 
 	let failedCover = $state("");
-	const dateLabel = $derived(
-		new Date(entry.publishedAt).toLocaleDateString("en-IN", {
-			year: "numeric",
-			month: "short",
-			day: "numeric",
-		}),
-	);
+	const dateLabel = $derived.by(() => {
+		const date = new Date(entry.publishedAt);
+		try {
+			return date.toLocaleDateString(locale, {
+				year: "numeric",
+				month: "short",
+				day: "numeric",
+			});
+		} catch {
+			return date.toLocaleDateString("en-IN", {
+				year: "numeric",
+				month: "short",
+				day: "numeric",
+			});
+		}
+	});
+	const costLabel = $derived.by(() => {
+		try {
+			return `${currencySymbol}${entry.costInr.toLocaleString(locale)}`;
+		} catch {
+			return `${currencySymbol}${entry.costInr.toLocaleString("en-IN")}`;
+		}
+	});
 </script>
 
 <a {href} class="card">
@@ -37,7 +58,7 @@
 	<div class="card-foot card-foot-divider">
 		<span class="tabular">
 			{#if entry.costInr > 0}
-				₹{entry.costInr.toLocaleString("en-IN")}
+				{costLabel}
 			{:else}
 				Read note
 			{/if}

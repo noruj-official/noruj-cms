@@ -80,7 +80,7 @@
 						<p class="mt-0.5 text-[11px] text-muted">Last live: {formatTime(data.pages.lastPublishedAt)}</p>
 					</div>
 					<div class="rounded-xl border border-border bg-surface-alt/40 p-3">
-						<p class="font-mono text-[10px] uppercase tracking-wider text-muted">Lab posts</p>
+						<p class="font-mono text-[10px] uppercase tracking-wider text-muted">Studio posts</p>
 						<p class="mt-1 text-sm font-semibold tabular-nums">{data.lab.published} live · {data.lab.drafts} draft</p>
 						<p class="mt-0.5 text-[11px] text-muted">Last live: {formatTime(data.lab.lastPublishedAt)}</p>
 					</div>

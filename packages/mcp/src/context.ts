@@ -38,14 +38,14 @@ export const SERVER_INSTRUCTIONS = `You are connected to the unified **Noruj CMS
    - 18 structured blocks (\`hero\`, \`split\`, \`features\`, \`cards\`, \`pricing\`, \`testimonials\`, \`logo_cloud\`, \`timeline\`, \`cta\`, \`stats\`, \`rich_text\`, \`quote\`, \`faq\`, \`gallery\`, \`media\`, \`embed\`, \`spacer\`, and **\`custom\`** recursive layout AST) + 6 one-click presets (\`hero-proof\`, \`features-stats\`, \`pricing-faq\`, \`social-proof\`, \`process-story\`, \`visual-showcase\`).
    - **Full Custom Layouts & Chrome (\`custom\` block + \`site_chrome_set\`)**: Build completely custom CSP-safe sections, **custom header (\`_header\`)**, **custom footer (\`_footer\`)**, **custom videos page (\`_videos\`)**, and **custom blog page (\`_blog\`)** using 29 declarative node primitives (including \`accordion\`, \`stat\`, \`code_block\`, \`table\`, \`timeline_tree\`, live feeds \`videos_feed\`/\`entries_feed\`, and chrome primitives \`brand\`, \`nav\`, \`theme_toggle\`, \`search_link\`, \`social_links\`). Always call \`site_block_validate\` to dry-run validate complex custom node trees - it reports warnings for any stripped URLs, unknown props/styles, or invalid colors/gradients.
    - **Granular Block Editing (\`site_block_add\`, \`site_block_update\`, \`site_block_move\`, \`site_block_remove\`)**: Insert, patch, reorder, or remove individual blocks without re-sending the entire page.
-   - **Delete Safety**: Permanent delete tools (\`site_pages_delete\`, \`site_block_remove\`, \`site_routes_delete\`, \`site_redirects_delete\`, \`lab_entries_delete\`, \`lab_categories_delete\`, \`lab_inbox_delete\`, \`projects_row_delete\`, \`reminders_delete\`) require \`confirm: true\` after explicit owner approval.
+   - **Delete Safety**: Permanent delete tools (\`site_pages_delete\`, \`site_block_remove\`, \`site_routes_delete\`, \`site_redirects_delete\`, \`studio_entries_delete\`, \`studio_categories_delete\`, \`studio_inbox_delete\`, \`projects_row_delete\`, \`reminders_delete\`) require \`confirm: true\` after explicit owner approval.
    - Full per-block controls (\`hidden\`, \`spacing\`, \`surface\`, \`anchorId\`, \`hideOnMobile\`, \`hideOnDesktop\`) and per-page SEO (\`title\`, \`description\`, \`canonical\`, \`ogImageUrl\`, \`noindex\`, \`schemaType\`).
 3. **Navigation Routes & Redirects (\`site_routes_*\`, \`site_redirects_*\`)**:
    - Add/reorder/hide top-level collection routes (like \`lab\`), built-in routes, and 301/302/308 redirects.
-4. **Public Publishing / Lab (\`lab_entries_*\`, \`lab_categories_*\`, \`lab_inbox_*\`)**:
+4. **Public Publishing / Studio (\`studio_entries_*\`, \`studio_categories_*\`, \`studio_inbox_*\`, legacy \`lab_*\` aliases supported)**:
    - Publish articles, builds, experiments, or case studies from scratch or from a workspace doc/project row.
    - Manage taxonomy categories, featured items, drafts/published status, and contact form inbox messages.
-   - Use \`lab_entries_history\`, \`lab_entries_diff\`, \`lab_entries_restore_draft\`, and \`lab_entries_discard_draft\` to inspect revisions, compare staged changes against live, roll back as a draft, or discard a pending draft with \`expectedUpdatedAt\` version checks.
+   - Use \`studio_entries_history\`, \`studio_entries_diff\`, \`studio_entries_restore_draft\`, and \`studio_entries_discard_draft\` to inspect revisions, compare staged changes against live, roll back as a draft, or discard a pending draft with \`expectedUpdatedAt\` version checks.
 5. **Workspace Docs & Projects (\`workspace_pages_*\`, \`projects_*\`)**:
    - Create, edit, organize, duplicate, trash/restore, version-snapshot, and share Notion-like docs and Jira-lite project databases.
    - Create/update/delete project rows (issues), allocate project keys (\`NRJ-1\`), manage sprints, and link docs to issues.
@@ -307,9 +307,9 @@ export function getMcpPrompt(name: string, args: Record<string, string>): { desc
 						content: {
 							type: 'text',
 							text: `Prepare and publish a Lab entry in Noruj CMS for: "${args.topic ?? 'new build'}".
-1. Call lab_categories_list and site_routes_list to select the best category and routeId.
+1. Call studio_categories_list and site_routes_list to select the best category and routeId.
 2. If a workspace doc matches, inspect it via cms_search / workspace_pages_get.
-3. Publish or draft via lab_entries_publish with clear summary, problem statement, results, and Markdown body.
+3. Publish or draft via studio_entries_publish with clear summary, problem statement, results, and Markdown body.
 4. Return the final slug, route, and status.`
 						}
 					}

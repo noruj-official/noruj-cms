@@ -84,7 +84,7 @@ export const GET: RequestHandler = async ({ url, setHeaders }) => {
 			`SELECT e.id, e.source_page_id, e.source_row_id, e.route_id, r.slug AS route_slug,
 			        e.slug, e.category, e.title, e.summary, e.cost_inr, e.cover_url,
 			        e.status, e.featured, e.created_at, e.updated_at, e.published_at
-			   FROM lab_entries e
+			   FROM studio_entries e
 			   LEFT JOIN site_routes r ON r.id = e.route_id
 			  WHERE e.status = 'published'
 			    AND (instr(lower(e.title), ?1) > 0 OR instr(lower(e.summary), ?1) > 0 OR instr(lower(e.body_md), ?1) > 0)

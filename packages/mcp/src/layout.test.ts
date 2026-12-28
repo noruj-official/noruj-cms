@@ -33,7 +33,7 @@ describe('MCP layouts and publishing', () => {
 		for (const schema of oneOf) {
 			expect(schema.additionalProperties).toBe(false);
 		}
-		for (const name of ['site_page_review', 'site_pages_create', 'site_pages_update', 'site_chrome_set', 'lab_entries_publish']) {
+		for (const name of ['site_page_review', 'site_pages_create', 'site_pages_update', 'site_chrome_set', 'studio_entries_publish']) {
 			const tool = MCP_TOOLS.find((t) => t.name === name);
 			const blocksSchema = (tool?.inputSchema.properties as Record<string, Record<string, unknown>>)?.blocks;
 			expect(blocksSchema?.items).toEqual(BLOCK_ONEOF_SCHEMA);
@@ -223,5 +223,18 @@ describe('MCP layouts and publishing', () => {
 			'linked'
 		]);
 		expect(findings.filter((f) => f.code === 'orphan_page').map((f) => f.pageId)).toEqual(['orphan']);
+	});
+	it('resolves legacy lab_* tool aliases to canonical studio_* tools', async () => {
+		const { LEGACY_TOOL_ALIASES } = await import('./tools.js');
+		expect(Object.keys(LEGACY_TOOL_ALIASES)).toHaveLength(13);
+		for (const [legacy, canonical] of Object.entries(LEGACY_TOOL_ALIASES)) {
+			expect(legacy.startsWith('lab_')).toBe(true);
+			expect(canonical.startsWith('studio_')).toBe(true);
+			expect(MCP_TOOLS.some((t) => t.name === canonical)).toBe(true);
+			expect(MCP_TOOLS.some((t) => t.name === legacy)).toBe(false);
+		}
+		const denied = await callMcpTool('lab_entries_publish', { category: 'x', title: 'y' }, { ...owner, scope: 'cms:read' });
+		expect(denied.isError).toBe(true);
+		expect(denied.content[0].text).toContain('studio_entries_publish');
 	});
 });

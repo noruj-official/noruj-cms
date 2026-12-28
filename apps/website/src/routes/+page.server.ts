@@ -1,5 +1,5 @@
 import { isSeededHome } from "#lib/server/site-display";
-import { fetchFlowLabFeed, fetchFlowSitePage } from "#lib/server/flow-api";
+import { fetchCmsStudioFeed, fetchCmsSitePage } from "#lib/server/cms-api";
 import { getYouTubeCatalog } from "#lib/server/youtube";
 import { treeUsesLiveData } from "#ui/custom-blocks.js";
 import type { PageServerLoad } from "./$types";
@@ -7,8 +7,8 @@ import type { PageServerLoad } from "./$types";
 export const load: PageServerLoad = async ({ setHeaders, parent }) => {
 	const { siteContent, youtube, previewPage } = await parent();
 	const [{ entries: latest, categories, categoryLabels }, publishedHome] = await Promise.all([
-		fetchFlowLabFeed({ limit: 12 }),
-		fetchFlowSitePage("home"),
+		fetchCmsStudioFeed({ limit: 12 }),
+		fetchCmsSitePage("home"),
 	]);
 
 	const homePage = previewPage?.slug === "home" ? previewPage : publishedHome && !isSeededHome(publishedHome) ? publishedHome : null;

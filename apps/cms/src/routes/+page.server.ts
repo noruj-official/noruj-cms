@@ -18,7 +18,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 			env.DB.prepare(
 				`SELECT COALESCE(SUM(CASE WHEN status = 'published' THEN 1 ELSE 0 END), 0) AS published,
 				        COALESCE(SUM(CASE WHEN status = 'draft' THEN 1 ELSE 0 END), 0) AS drafts
-				   FROM lab_entries`
+				   FROM studio_entries`
 			).first<{ published: number; drafts: number }>(),
 			env.DB.prepare(`SELECT COUNT(*) AS n FROM site_routes`).first<{ n: number }>(),
 			env.DB.prepare(`SELECT COUNT(*) AS n FROM categories`).first<{ n: number }>(),

@@ -1,8 +1,8 @@
 import { building } from "$app/env";
 import { redirect } from "@sveltejs/kit";
 import type { Handle, HandleServerError } from "@sveltejs/kit/hooks";
-import { getFlowBaseUrl } from "#lib/server/cms-url";
-import { fetchFlowSite, type FlowSiteData, type SiteRedirectRule } from "#lib/server/flow-api";
+import { getCmsBaseUrl } from "#lib/server/cms-url";
+import { fetchCmsSite, type CmsSiteData, type SiteRedirectRule } from "#lib/server/cms-api";
 import {
 	mergeCspOrigins,
 	mergePermissionsPolicy,
@@ -10,9 +10,9 @@ import {
 } from "#ui/integrations.js";
 import { designTokensToStyle } from "#ui/theme.js";
 
-const REDIRECT_CACHE_TTL_MS = 3_000;
+const REDIRECT_CACHE_TTL_MS = 30_000;
 const REDIRECT_FAILURE_BACKOFF_MS = 5_000;
-let cachedSite: { site: FlowSiteData | null; rules: SiteRedirectRule[]; integrations: PublicIntegrationPolicy[]; expiresAt: number } | null = null;
+let cachedSite: { site: CmsSiteData | null; rules: SiteRedirectRule[]; integrations: PublicIntegrationPolicy[]; expiresAt: number } | null = null;
 
 function shouldSkipRedirectLookup(pathname: string): boolean {
 	return (
@@ -22,6 +22,7 @@ function shouldSkipRedirectLookup(pathname: string): boolean {
 		pathname === "/sitemap.xml" ||
 		pathname === "/rss.xml" ||
 		pathname === "/security.txt" ||
+		pathname === "/site.webmanifest" ||
 		pathname.startsWith("/.well-known/") ||
 		pathname.startsWith("/api/")
 	);
@@ -52,7 +53,7 @@ async function getCmsRedirects(locals: App.Locals): Promise<{ rules: SiteRedirec
 		return { rules: cachedSite.rules, integrations: cachedSite.integrations };
 	}
 	try {
-		const site = await fetchFlowSite();
+		const site = await fetchCmsSite();
 		locals.site = site;
 		const rules = site.redirects ?? [];
 		const integrations = site.integrations ?? [];
@@ -69,17 +70,17 @@ async function getCmsRedirects(locals: App.Locals): Promise<{ rules: SiteRedirec
 }
 
 function buildSecurityHeaders(integrations: PublicIntegrationPolicy[] = []): Record<string, string> {
-	const flowOrigin = new URL(getFlowBaseUrl()).origin;
+	const cmsOrigin = new URL(getCmsBaseUrl()).origin;
 	const scriptSrc = mergeCspOrigins(
 		["'self'", "'unsafe-inline'"],
 		integrations.flatMap((i) => i.csp.scriptSrc ?? []),
 	);
 	const imgSrc = mergeCspOrigins(
-		["'self'", "data:", "https:", flowOrigin],
+		["'self'", "data:", "https:", cmsOrigin],
 		integrations.flatMap((i) => i.csp.imgSrc ?? []),
 	);
 	const connectSrc = mergeCspOrigins(
-		["'self'", flowOrigin],
+		["'self'", cmsOrigin],
 		integrations.flatMap((i) => i.csp.connectSrc ?? []),
 	);
 	const frameSrc = mergeCspOrigins(
@@ -127,7 +128,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 			redirect(match.statusCode, target);
 		}
 		const old = /^\/(?:projects|experiments|journal)(\/[^/]+)?\/?$/.exec(event.url.pathname);
-		if (old) redirect(308, "/lab" + (old[1] ?? "") + event.url.search);
+		if (old) redirect(308, "/studio" + (old[1] ?? "") + event.url.search);
 	}
 
 	const ssrTheme = event.locals.site?.theme;

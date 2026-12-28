@@ -7,7 +7,7 @@ import { resolveDrop, visibleIds, zoneFor, type DropZone, type MoveDest } from '
 import { describeError } from './errors.js';
 
 /** Drag-and-drop payload type: only drags that start in the tree are accepted by it. */
-const DRAG_TYPE = 'application/x-flow-page';
+const DRAG_TYPE = 'application/x-cms-page';
 /** How long a dragged page must hover over a collapsed parent before it opens. */
 const HOVER_OPEN_MS = 700;
 

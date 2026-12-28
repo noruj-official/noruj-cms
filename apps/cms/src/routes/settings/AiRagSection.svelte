@@ -144,7 +144,7 @@
 					<label for="ai-api-key" class="block text-sm font-medium text-text">API key</label>
 					{#if aiHasApiKey && !aiClearApiKey}
 						<span class="flex items-center gap-2 text-xs text-emerald-700 dark:text-emerald-400">
-							Saved in Flow DB
+							Saved in CMS DB
 							<button
 								type="button"
 								class="cursor-pointer font-medium text-muted underline hover:text-red-600"

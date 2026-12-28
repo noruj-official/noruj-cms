@@ -1,11 +1,11 @@
-import { getFlowBaseUrl } from '#lib/server/cms-url';
+import { getCmsBaseUrl } from '#lib/server/cms-url';
 import { error, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ params }) => {
 	let res: Response;
 	try {
-		res = await fetch(`${getFlowBaseUrl()}/api/public/forms/${encodeURIComponent(params.slug)}`, {
+		res = await fetch(`${getCmsBaseUrl()}/api/public/forms/${encodeURIComponent(params.slug)}`, {
 			signal: AbortSignal.timeout(5_000)
 		});
 	} catch {
@@ -48,7 +48,7 @@ export const POST: RequestHandler = async ({ params, request }) => {
 
 	let res: Response;
 	try {
-		res = await fetch(`${getFlowBaseUrl()}/api/public/forms/${encodeURIComponent(params.slug)}`, {
+		res = await fetch(`${getCmsBaseUrl()}/api/public/forms/${encodeURIComponent(params.slug)}`, {
 			method: 'POST',
 			headers,
 			body: JSON.stringify(parsed),

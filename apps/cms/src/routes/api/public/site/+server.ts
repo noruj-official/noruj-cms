@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { listLabCategories, listSiteRoutes } from '#lib/server/lab.js';
 import { getPublicSiteContent } from '#lib/server/site-content.js';
-import { getPublicSitePageSummaries } from '#lib/server/site-pages.js';
+import { getPublicSitePageBySlug, getPublicSitePageSummaries } from '#lib/server/site-pages.js';
 import { getPublicSiteRedirects } from '#lib/server/site-redirects.js';
 import { getPublicTaxonomyLabels, getPublicYouTubeConfig } from '#lib/server/site-settings.js';
 import { getPublicIntegrationPolicies } from '#lib/server/integrations/registry.js';
@@ -9,18 +9,31 @@ import { getPublicSiteTheme } from '#lib/server/site-theme.js';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ request, setHeaders }) => {
-	const [routes, categories, categoryLabels, theme, youtube, content, redirects, pages, integrations] =
-		await Promise.all([
-			listSiteRoutes(env.DB, { publishedOnly: true }),
-			listLabCategories(env.DB, { publishedOnly: true }),
-			getPublicTaxonomyLabels(env.DB),
-			getPublicSiteTheme(env.DB),
-			getPublicYouTubeConfig(env.DB),
-			getPublicSiteContent(env.DB),
-			getPublicSiteRedirects(env.DB),
-			getPublicSitePageSummaries(env.DB),
-			getPublicIntegrationPolicies(env.DB)
-		]);
+	const [
+		routes,
+		categories,
+		categoryLabels,
+		theme,
+		youtube,
+		content,
+		redirects,
+		pages,
+		integrations,
+		customHeader,
+		customFooter
+	] = await Promise.all([
+		listSiteRoutes(env.DB, { publishedOnly: true }),
+		listLabCategories(env.DB, { publishedOnly: true }),
+		getPublicTaxonomyLabels(env.DB),
+		getPublicSiteTheme(env.DB),
+		getPublicYouTubeConfig(env.DB),
+		getPublicSiteContent(env.DB),
+		getPublicSiteRedirects(env.DB),
+		getPublicSitePageSummaries(env.DB),
+		getPublicIntegrationPolicies(env.DB),
+		getPublicSitePageBySlug(env.DB, '_header'),
+		getPublicSitePageBySlug(env.DB, '_footer')
+	]);
 
 	const youtubePolicyEnabled = integrations.some((i) => i.id === 'youtube');
 	const payload = {
@@ -31,7 +44,8 @@ export const GET: RequestHandler = async ({ request, setHeaders }) => {
 		theme: {
 			accent: theme.accent,
 			defaultMode: theme.defaultMode,
-			template: theme.template ?? 'editorial-lab'
+			template: theme.template ?? 'editorial-lab',
+			designTokens: theme.designTokens
 		},
 		youtube: {
 			...youtube,
@@ -40,7 +54,9 @@ export const GET: RequestHandler = async ({ request, setHeaders }) => {
 		content,
 		redirects,
 		pages,
-		integrations
+		integrations,
+		customHeader,
+		customFooter
 	};
 
 	const body = JSON.stringify(payload);
