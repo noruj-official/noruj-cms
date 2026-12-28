@@ -6,15 +6,18 @@ export const MAX_PREVIEW_TTL_MS = 86_400_000; // 24 hours
 export const previewTokenPayloadSchema = z.object({
 	slug: z.string().trim().min(1).max(160),
 	entryId: z.string().trim().min(1).max(120).optional(),
+	pageId: z.string().trim().min(1).max(120).optional(),
 	exp: z.number().int().positive(),
-	kind: z.literal('entry')
+	kind: z.enum(['entry', 'page', 'chrome']).default('entry')
 });
 
 export type PreviewTokenPayload = z.infer<typeof previewTokenPayloadSchema>;
 
 export interface SignPreviewTokenInput {
 	slug: string;
+	kind?: 'entry' | 'page' | 'chrome';
 	entryId?: string;
+	pageId?: string;
 	ttlMs?: number;
 	now?: number;
 }
@@ -83,8 +86,9 @@ export async function signPreviewToken(
 	const payload = previewTokenPayloadSchema.parse({
 		slug: input.slug,
 		...(input.entryId ? { entryId: input.entryId } : {}),
+		...(input.pageId ? { pageId: input.pageId } : {}),
 		exp: expiresAt,
-		kind: 'entry'
+		kind: input.kind ?? 'entry'
 	});
 
 	const payloadPart = bytesToBase64Url(encoder.encode(JSON.stringify(payload)));

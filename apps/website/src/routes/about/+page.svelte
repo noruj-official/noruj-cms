@@ -55,9 +55,9 @@
 	const portraitAlt = $derived(siteContent?.brand?.logoAlt?.trim() || seoAuthor);
 
 	const ytHandle = $derived(data.youtubeHandle || YOUTUBE_CHANNEL_HANDLE);
-	const ytUrl = $derived(siteContent?.social?.youtube?.trim() || data.youtubeUrl || SOCIAL.youtube);
-	const linkedinUrl = $derived(siteContent?.social?.linkedin?.trim() || SOCIAL.linkedin);
-	const githubUrl = $derived(siteContent?.social?.github?.trim() || SOCIAL.github);
+	const ytUrl = $derived(siteContent?.social?.youtube?.trim() || data.youtubeUrl || "");
+	const linkedinUrl = $derived(siteContent?.social?.linkedin?.trim() || "");
+	const githubUrl = $derived(siteContent?.social?.github?.trim() || "");
 	const xUrl = $derived(siteContent?.social?.x?.trim() || "");
 	const websiteUrl = $derived(siteContent?.social?.website?.trim() || "");
 	const email = $derived(siteContent?.social?.email?.trim() || "");
@@ -160,8 +160,10 @@
 		<PageBlocks
 			blocks={data.aboutPage.blocks}
 			siteData={{
-				brand: { name: SITE.name },
-				currentPath: '/about'
+				brand: data.brand,
+				navLinks: data.navLinks,
+				youtubeUrl: ytUrl || undefined,
+				currentPath: "/about",
 			}}
 		/>
 	{:else}
@@ -258,7 +260,6 @@
 		{/each}
 	</section>
 {/if}
-{/if}
 
 <section class="section" id="contact">
 	<div class="section-head">
@@ -287,3 +288,4 @@
 		<ContactForm author={seoAuthor} />
 	</div>
 </section>
+{/if}

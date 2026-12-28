@@ -22,6 +22,12 @@ import {
 	upsertLabCategory,
 	upsertSiteRoute
 } from '#lib/server/lab.js';
+import {
+	listIntegrations,
+	listWebhookEvents,
+	setIntegrationEnabled,
+	updateIntegrationConfig
+} from '#lib/server/integrations/registry.js';
 import { signPreviewToken } from '#lib/server/preview-token.js';
 import {
 	createSprint,
@@ -253,7 +259,7 @@ export const MCP_TOOLS: McpToolDef[] = [
 	{
 		name: 'site_update_theme',
 		description:
-			'Push a visual theme change live to the public site. Controls template (editorial-lab, studio-float, swiss-minimal, tech-terminal, magazine-serif, bold-creator), accent (terracotta, blue, emerald, violet, amber, rose), and defaultMode (system, light, dark).',
+			'Push a visual theme change live to the public site. Controls template (editorial-lab, studio-float, swiss-minimal, tech-terminal, magazine-serif, bold-creator), accent (terracotta, blue, emerald, violet, amber, rose), defaultMode (system, light, dark), and optional CSP-safe designTokens (hex colors, radius, fontPreset).',
 		inputSchema: {
 			type: 'object',
 			properties: {
@@ -268,6 +274,19 @@ export const MCP_TOOLS: McpToolDef[] = [
 				defaultMode: {
 					type: 'string',
 					enum: ['system', 'light', 'dark']
+				},
+				designTokens: {
+					type: 'object',
+					description: 'Optional CSP-safe CSS custom property overrides',
+					properties: {
+						accentColor: { type: 'string', description: 'Hex color e.g. #e11d48' },
+						bgColor: { type: 'string', description: 'Hex background color' },
+						surfaceColor: { type: 'string', description: 'Hex surface color' },
+						textColor: { type: 'string', description: 'Hex text color' },
+						radius: { type: 'string', enum: ['none', 'sm', 'md', 'lg', 'xl'] },
+						fontPreset: { type: 'string', enum: ['default', 'sans', 'serif', 'mono'] }
+					},
+					additionalProperties: false
 				}
 			},
 			required: ['accent', 'defaultMode'],
@@ -280,7 +299,8 @@ export const MCP_TOOLS: McpToolDef[] = [
 			const parsed = siteThemeSchema.parse({
 				accent: args.accent ?? current.accent,
 				defaultMode: args.defaultMode ?? current.defaultMode,
-				template: args.template ?? current.template
+				template: args.template ?? current.template,
+				...(args.designTokens !== undefined ? { designTokens: args.designTokens } : {})
 			});
 			return { theme: await saveSiteTheme(user.id, parsed) };
 		}
@@ -888,6 +908,9 @@ export const MCP_TOOLS: McpToolDef[] = [
 				coverUrl: { type: 'string' },
 				bodyMd: { type: 'string' },
 				results: { type: 'string' },
+				layoutMode: { type: 'string', enum: ['markdown', 'blocks', 'hybrid'], description: 'Post layout mode (default: markdown)' },
+				blocks: { type: 'array', description: 'Optional array of Site Builder blocks for blocks or hybrid posts' },
+				seo: { type: 'object', description: 'Optional per-post SEO overrides (title, description, canonical, ogImageUrl, noindex)' },
 				status: { type: 'string', enum: ['draft', 'published'] },
 				featured: { type: 'boolean' }
 			},
@@ -1526,12 +1549,15 @@ export const MCP_TOOLS: McpToolDef[] = [
 	},
 	{
 		name: 'web_create_preview_link',
-		description: 'Create a signed temporary preview URL for a draft Lab entry on the public website.',
+		description:
+			'Create a signed temporary preview URL for a draft Lab entry, Site Builder page, or custom chrome slot on the public website.',
 		inputSchema: {
 			type: 'object',
 			properties: {
-				slug: { type: 'string', description: 'Lab entry slug' },
-				entryId: { type: 'string', description: 'Optional Lab entry ID' },
+				slug: { type: 'string', description: 'Lab entry slug, site page slug (e.g. "home", "about", "pricing"), or chrome slot ("_header", "_footer", "_videos", "_blog")' },
+				kind: { type: 'string', enum: ['entry', 'page', 'chrome'], description: 'Target type (default: "entry")' },
+				entryId: { type: 'string', description: 'Optional Lab entry ID (when kind="entry")' },
+				pageId: { type: 'string', description: 'Optional Site Builder page ID (when kind="page" or "chrome")' },
 				ttlSeconds: { type: 'number', description: 'Token lifetime in seconds (default 900, max 86400)' }
 			},
 			required: ['slug'],
@@ -1540,15 +1566,191 @@ export const MCP_TOOLS: McpToolDef[] = [
 		annotations: { readOnlyHint: true },
 		handler: async (args) => {
 			const slug = asString(args.slug).trim();
+			const rawKind = asOptString(args.kind);
+			const kind: 'entry' | 'page' | 'chrome' =
+				rawKind === 'page' || rawKind === 'chrome' ? rawKind : 'entry';
 			const entryId = asOptString(args.entryId);
+			const pageId = asOptString(args.pageId);
 			const ttlMs = Math.max(60, Math.min(86_400, Math.trunc(asNumber(args.ttlSeconds) ?? 900))) * 1000;
-			const { token, expiresAt } = await signPreviewToken({ slug, entryId, ttlMs }, env.BETTER_AUTH_SECRET);
+			const { token, expiresAt } = await signPreviewToken(
+				{ slug, kind, entryId, pageId, ttlMs },
+				env.BETTER_AUTH_SECRET
+			);
 			const baseUrl = getPublicSiteUrl();
-			const path = `/lab/${encodeURIComponent(slug)}?preview=${encodeURIComponent(token)}`;
+			let path: string;
+			if (kind === 'page' || kind === 'chrome') {
+				const cleanSlug = slug.replace(/^\/+|\/+$/g, '');
+				path =
+					kind === 'chrome' || cleanSlug === 'home'
+						? `/?preview=${encodeURIComponent(token)}`
+						: `/${encodeURIComponent(cleanSlug)}?preview=${encodeURIComponent(token)}`;
+			} else {
+				let routeSlug = 'lab';
+				try {
+					const row = await env.DB.prepare(
+						`SELECT r.slug AS route_slug
+						   FROM lab_entries e
+						   LEFT JOIN site_routes r ON r.id = e.route_id
+						  WHERE ${entryId ? 'e.id = ?1' : 'e.slug = ?1'}
+						  LIMIT 1`
+					)
+						.bind(entryId ?? slug)
+						.first<{ route_slug: string | null }>();
+					if (row?.route_slug?.trim()) routeSlug = row.route_slug.trim().replace(/^\/+|\/+$/g, '');
+				} catch {}
+				path = `/${encodeURIComponent(routeSlug)}/${encodeURIComponent(slug)}?preview=${encodeURIComponent(token)}`;
+			}
 			return {
 				previewUrl: baseUrl ? `${baseUrl}${path}` : path,
+				path,
+				kind,
 				token,
 				expiresAt
+			};
+		}
+	},
+	{
+		name: 'site_pages_reorder',
+		description: 'Bulk update sortOrder for multiple Site Builder pages in one call.',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				order: {
+					type: 'array',
+					items: {
+						type: 'object',
+						properties: {
+							id: { type: 'string' },
+							sortOrder: { type: 'number' }
+						},
+						required: ['id', 'sortOrder'],
+						additionalProperties: false
+					},
+					description: 'List of { id, sortOrder } pairs'
+				}
+			},
+			required: ['order'],
+			additionalProperties: false
+		},
+		annotations: { destructiveHint: false },
+		write: true,
+		handler: async (args, user) => {
+			const order = Array.isArray(args.order) ? args.order : [];
+			const updated = [];
+			for (const item of order) {
+				if (!item || typeof item !== 'object') continue;
+				const id = asString((item as Record<string, unknown>).id).trim();
+				const sortOrder = asNumber((item as Record<string, unknown>).sortOrder);
+				if (!id || sortOrder === undefined) continue;
+				const res = await updateSitePage(user.id, id, { sortOrder: Math.trunc(sortOrder) });
+				if (res.ok) updated.push({ id: res.page.id, slug: res.page.slug, sortOrder: res.page.sortOrder });
+			}
+			return { updated };
+		}
+	},
+	{
+		name: 'integrations_list',
+		description: 'List installed and available CMS/website integrations, enabled state, config, and configured secret keys (never secret values).',
+		inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+		annotations: { readOnlyHint: true },
+		handler: async (_args, user) => {
+			const integrations = await listIntegrations(user.id);
+			return { integrations };
+		}
+	},
+	{
+		name: 'integrations_set_enabled',
+		description: 'Enable or disable an installed integration by ID.',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				id: { type: 'string', description: 'Integration ID (e.g. "youtube", "lab-publisher", "mcp")' },
+				enabled: { type: 'boolean' }
+			},
+			required: ['id', 'enabled'],
+			additionalProperties: false
+		},
+		annotations: { destructiveHint: false },
+		write: true,
+		handler: async (args, user) => {
+			const id = asString(args.id).trim();
+			const enabled = Boolean(args.enabled);
+			return await setIntegrationEnabled(user.id, id, enabled);
+		}
+	},
+	{
+		name: 'integrations_update_config',
+		description: 'Update non-secret configuration fields for an integration (validated against its manifest).',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				id: { type: 'string', description: 'Integration ID' },
+				config: { type: 'object', description: 'Key/value configuration object' }
+			},
+			required: ['id', 'config'],
+			additionalProperties: false
+		},
+		annotations: { destructiveHint: false },
+		write: true,
+		handler: async (args, user) => {
+			const id = asString(args.id).trim();
+			const config = (args.config && typeof args.config === 'object' && !Array.isArray(args.config)
+				? args.config
+				: {}) as Record<string, unknown>;
+			return await updateIntegrationConfig(user.id, id, config);
+		}
+	},
+	{
+		name: 'integrations_webhooks_list',
+		description: 'List recent inbound webhook delivery metadata logs for an integration.',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				id: { type: 'string', description: 'Integration ID' },
+				limit: { type: 'number', description: 'Max events to return (default 20, max 100)' }
+			},
+			required: ['id'],
+			additionalProperties: false
+		},
+		annotations: { readOnlyHint: true },
+		handler: async (args, user) => {
+			const id = asString(args.id).trim();
+			const limit = Math.max(1, Math.min(100, Math.trunc(asNumber(args.limit) ?? 20)));
+			const events = await listWebhookEvents(user.id, id, limit);
+			return { events };
+		}
+	},
+	{
+		name: 'media_list',
+		description: 'List uploaded media files in the owner media library (R2-backed files table).',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				limit: { type: 'number', description: 'Max items to return (default 50, max 200)' }
+			},
+			additionalProperties: false
+		},
+		annotations: { readOnlyHint: true },
+		handler: async (args, user) => {
+			const limit = Math.max(1, Math.min(200, Math.trunc(asNumber(args.limit) ?? 50)));
+			const { results } = await env.DB.prepare(
+				`SELECT id, filename, content_type, size, created_at
+				   FROM files
+				  WHERE user_id = ?1
+				  ORDER BY created_at DESC
+				  LIMIT ?2`
+			)
+				.bind(user.id, limit)
+				.all<{ id: string; filename: string; content_type: string; size: number; created_at: number }>();
+			return {
+				files: results.map((f) => ({
+					id: f.id,
+					filename: f.filename,
+					contentType: f.content_type,
+					size: f.size,
+					createdAt: f.created_at,
+					url: `/api/files/${f.id}`
+				}))
 			};
 		}
 	}

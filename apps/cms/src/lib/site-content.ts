@@ -138,7 +138,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
 		ogImageUrl: ''
 	},
 	seo: {
-		title: 'Noruj CMS — Open-Source Workspace & Public Site',
+		title: 'Noruj CMS - Open-Source Workspace & Public Site',
 		titleTemplate: '{title} · {name}',
 		description:
 			'A fast, edge-native personal workspace, project tracker, and public publishing site built on Cloudflare Workers and SvelteKit.',
@@ -177,7 +177,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
 		primaryCtaHref: '/lab',
 		secondaryCtaLabel: 'Watch videos',
 		secondaryCtaHref: '/videos',
-		startHereTitle: 'Welcome — start here',
+		startHereTitle: 'Welcome - start here',
 		startHereHref: '',
 		startHereNote: 'Configure this link in the CMS under Site settings.',
 		featuredHeading: 'Featured',

@@ -5,7 +5,7 @@ import { labCategorySchema } from "#lib/shared/schemas";
 import { CUSTOM_CHROME_SLUGS, treeUsesLiveData } from "#ui/custom-blocks.js";
 import type { PageServerLoad } from "./$types";
 
-export const load: PageServerLoad = async ({ params, url, setHeaders, parent }) => {
+export const load: PageServerLoad = async ({ params, url, setHeaders, parent, locals }) => {
 	const { routes, youtube, siteContent } = await parent();
 
 	if (CUSTOM_CHROME_SLUGS.has(params.section)) {
@@ -66,6 +66,11 @@ export const load: PageServerLoad = async ({ params, url, setHeaders, parent }) 
 			};
 		}
 		throw error(404, "Page not found");
+	}
+
+	const integrations = locals.site?.integrations;
+	if (Array.isArray(integrations) && integrations.length > 0 && !integrations.some((i) => i.id === "lab-publisher")) {
+		throw error(404, "Section is disabled.");
 	}
 
 	const rawCat = url.searchParams.get("category");

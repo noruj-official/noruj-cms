@@ -1,7 +1,7 @@
 const ascii = (b: Uint8Array, from: number, to: number) => String.fromCharCode(...b.slice(from, to));
 
 /**
- * Identify an image by its magic bytes — never trust the client-supplied type or file name.
+ * Identify an image by its magic bytes, never trust the client-supplied type or file name.
  * SVG is deliberately NOT supported: it can carry script and would be an XSS vector when served from our origin.
  */
 export function sniffImage(b: Uint8Array): string | null {

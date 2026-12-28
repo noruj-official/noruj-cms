@@ -75,6 +75,8 @@ import {
 	type SitePageSummary,
 } from "#ui/blocks.js";
 
+import { sanitizeDesignTokens, type SiteDesignTokens } from "#ui/theme.js";
+
 export type SiteThemeAccent = "terracotta" | "blue" | "emerald" | "violet" | "amber" | "rose";
 export type SiteThemeMode = "system" | "light" | "dark";
 
@@ -82,6 +84,7 @@ export interface SiteThemeConfig {
 	accent: SiteThemeAccent;
 	defaultMode: SiteThemeMode;
 	template: SiteTemplateId;
+	designTokens?: SiteDesignTokens;
 }
 
 const VALID_THEME_ACCENTS = new Set<string>(["terracotta", "blue", "emerald", "violet", "amber", "rose"]);
@@ -190,7 +193,7 @@ export async function fetchFlowSite(): Promise<FlowSiteData> {
 			pages?: unknown[];
 			categories?: CategoryItem[];
 			categoryLabels?: Partial<TaxonomyLabels>;
-			theme?: { accent?: string; defaultMode?: string; template?: string };
+			theme?: { accent?: string; defaultMode?: string; template?: string; designTokens?: unknown };
 			youtube?: { enabled?: boolean; channelHandle?: string; routeSlug?: string };
 			content?: unknown;
 			redirects?: SiteRedirectRule[];
@@ -228,13 +231,21 @@ export async function fetchFlowSite(): Promise<FlowSiteData> {
 			: [];
 		const ytEnabled = typeof data.youtube?.enabled === "boolean" ? data.youtube.enabled : true;
 		const ytRouteSlug = data.youtube?.routeSlug?.trim().toLowerCase().replace(/^\/+|\/+$/g, "") || "videos";
+		const fallbackNavLinks = NAV_LINKS.filter((item) => ytEnabled || item.href !== "/videos").map((item) =>
+			item.href === "/videos" && ytRouteSlug !== "videos" ? { ...item, href: `/${ytRouteSlug}` } : item,
+		);
 		return {
 			routes,
-			navLinks: navLinks.length > 1 ? navLinks : [...NAV_LINKS],
+			navLinks: navLinks.length > 1 ? navLinks : fallbackNavLinks,
 			pages,
 			categories: data.categories ?? [],
 			categoryLabels: sanitizeTaxonomyLabels(data.categoryLabels),
-			theme: { accent, defaultMode, template },
+			theme: {
+				accent,
+				defaultMode,
+				template,
+				designTokens: sanitizeDesignTokens(data.theme?.designTokens),
+			},
 			youtube: {
 				enabled: ytEnabled,
 				channelHandle: data.youtube?.channelHandle?.trim() || "",
@@ -258,7 +269,7 @@ export async function fetchFlowSite(): Promise<FlowSiteData> {
 				: [],
 		};
 	} catch (cause) {
-		console.error("[web] CMS site configuration unavailable", cause instanceof Error ? cause.name : "unknown");
+		console.error("[website] CMS site configuration unavailable", cause instanceof Error ? cause.name : "unknown");
 		error(503, "Site configuration is temporarily unavailable.");
 	}
 }

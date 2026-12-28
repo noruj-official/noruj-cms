@@ -18,6 +18,9 @@
 		heading = "Builds &",
 		headingAccent = "field notes.",
 		lead = "Experiments, hardware teardowns, AI tests, and what I learn along the way.",
+		emptyText = "",
+		youtubeEnabled = true,
+		youtubeHref = "/videos",
 	}: {
 		entries: LabEntrySummary[];
 		categories: CategoryItem[];
@@ -28,6 +31,9 @@
 		heading?: string;
 		headingAccent?: string;
 		lead?: string;
+		emptyText?: string;
+		youtubeEnabled?: boolean;
+		youtubeHref?: string;
 	} = $props();
 	let activeCategory = $derived<LabCategory | undefined>(category);
 	let search = $state("");
@@ -165,8 +171,10 @@
 			<p style="margin: 0 0 1rem; color: var(--text-muted);">No posts match these filters.</p>
 			<button type="button" class="btn" onclick={() => { search = ""; selectCategory(undefined); }}>Clear filters</button>
 		{:else}
-			<p style="margin: 0 0 1rem; color: var(--text-muted);">There are no published posts yet.</p>
-			<a class="btn" href="/videos">Watch videos</a>
+			<p style="margin: 0 0 1rem; color: var(--text-muted);">{emptyText || "There are no published posts yet."}</p>
+			{#if youtubeEnabled}
+				<a class="btn" href={youtubeHref}>Watch videos</a>
+			{/if}
 		{/if}
 	</div>
 {/if}

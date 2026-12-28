@@ -3,6 +3,7 @@
 	import Seo from "#lib/components/Seo.svelte";
 	import { getEntryPath, toAbsoluteUrl } from "#lib/shared/seo";
 	import { SITE, type SiteContent } from "#lib/shared/site";
+	import PageBlocks from "#ui/components/PageBlocks.svelte";
 
 	let { data } = $props();
 
@@ -65,16 +66,16 @@
 </script>
 
 <Seo
-	title={data.entry.title}
-	description={data.entry.summary || data.entry.title}
+	title={data.entry.seo?.title || data.entry.title}
+	description={data.entry.seo?.description || data.entry.summary || data.entry.title}
 	type="article"
-	image={data.entry.coverUrl || undefined}
+	image={data.entry.seo?.ogImageUrl || data.entry.coverUrl || undefined}
 	imageAlt={data.entry.title}
 	publishedTime={publishedIso}
 	modifiedTime={modifiedIso}
 	section={sectionLabel}
-	canonical={entryUrl}
-	noindex={data.isPreview}
+	canonical={data.entry.seo?.canonical || entryUrl}
+	noindex={data.isPreview || Boolean(data.entry.seo?.noindex)}
 	{schema}
 />
 {#if data.isPreview}
@@ -82,13 +83,28 @@
 		role="status"
 		class="mb-6 flex items-center gap-2 rounded-lg border border-border bg-surface-alt px-4 py-2.5 text-sm text-text"
 	>
-		<span>Preview mode — this draft is not publicly visible.</span>
+		<span>Preview mode - this draft is not publicly visible.</span>
 	</div>
 {/if}
-<EntryDetail
-	entry={data.entry}
-	categoryLabel={data.categoryLabel}
-	html={data.html}
-	backHref="/{data.route.slug}"
-	backLabel="Back to {data.route.label}"
-/>
+{#if data.entry.layoutMode === "blocks" && data.entry.blocks?.length}
+	<PageBlocks
+		blocks={data.entry.blocks}
+		siteData={{ brand: data.brand, navLinks: data.navLinks, youtubeUrl: data.youtubeUrl, currentPath: getEntryPath(data.entry) }}
+	/>
+{:else}
+	<EntryDetail
+		entry={data.entry}
+		categoryLabel={data.categoryLabel}
+		html={data.html}
+		backHref="/{data.route.slug}"
+		backLabel="Back to {data.route.label}"
+	/>
+	{#if data.entry.layoutMode === "hybrid" && data.entry.blocks?.length}
+		<div class="mt-10">
+			<PageBlocks
+				blocks={data.entry.blocks}
+				siteData={{ brand: data.brand, navLinks: data.navLinks, youtubeUrl: data.youtubeUrl, currentPath: getEntryPath(data.entry) }}
+			/>
+		</div>
+	{/if}
+{/if}

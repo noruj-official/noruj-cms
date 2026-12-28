@@ -6,6 +6,7 @@
 		ACCENT_OPTIONS,
 		getAccentOption,
 		THEME_MODES,
+		type SiteDesignTokens,
 		type SiteTheme,
 		type ThemeAccent,
 		type ThemeMode
@@ -46,6 +47,21 @@
 		label: m === 'system' ? 'System' : m === 'light' ? 'Light' : 'Dark'
 	}));
 
+	const radiusOptions = [
+		{ value: 'none', label: '0' },
+		{ value: 'sm', label: 'SM' },
+		{ value: 'md', label: 'MD' },
+		{ value: 'lg', label: 'LG' },
+		{ value: 'xl', label: 'XL' }
+	];
+
+	const fontOptions = [
+		{ value: 'default', label: 'Default' },
+		{ value: 'sans', label: 'Sans' },
+		{ value: 'serif', label: 'Serif' },
+		{ value: 'mono', label: 'Mono' }
+	];
+
 	async function persistTheme(next: SiteTheme) {
 		onChange(next);
 		saving = true;
@@ -56,7 +72,8 @@
 				json: {
 					template: next.template ?? DEFAULT_SITE_TEMPLATE,
 					accent: next.accent,
-					defaultMode: next.defaultMode
+					defaultMode: next.defaultMode,
+					designTokens: next.designTokens ?? {}
 				}
 			});
 			onChange(res.theme);
@@ -85,6 +102,27 @@
 		const mode = val as ThemeMode;
 		if (mode === 'system' || mode === 'light' || mode === 'dark') {
 			void persistTheme({ ...theme, defaultMode: mode });
+		}
+	}
+
+	function updateTokens(patch: Partial<SiteDesignTokens>) {
+		const nextTokens: SiteDesignTokens = { ...(theme.designTokens ?? {}), ...patch };
+		for (const key of Object.keys(nextTokens) as (keyof SiteDesignTokens)[]) {
+			if (nextTokens[key] === undefined || nextTokens[key] === '') {
+				delete nextTokens[key];
+			}
+		}
+		void persistTheme({ ...theme, designTokens: nextTokens });
+	}
+
+	function handleHexInput(key: 'accentColor' | 'bgColor' | 'surfaceColor' | 'textColor', raw: string) {
+		const val = raw.trim();
+		if (val === '') {
+			updateTokens({ [key]: undefined });
+			return;
+		}
+		if (/^#[0-9a-fA-F]{3,8}$/.test(val)) {
+			updateTokens({ [key]: val.toLowerCase() });
 		}
 	}
 </script>
@@ -235,6 +273,62 @@
 			onValueChange={selectMode}
 			class="w-full"
 		/>
+	</div>
+
+	<!-- Custom Design Tokens (CSP-safe) -->
+	<div class="space-y-3 border-t border-border pt-4">
+		<div class="flex items-center justify-between gap-2">
+			<span class="block font-mono text-[10px] font-semibold tracking-wider text-muted uppercase">
+				Custom Tokens
+			</span>
+			{#if theme.designTokens && Object.keys(theme.designTokens).length > 0}
+				<button
+					type="button"
+					onclick={() => persistTheme({ ...theme, designTokens: {} })}
+					class="cursor-pointer text-[10px] font-medium text-muted underline-offset-2 hover:text-text hover:underline"
+				>
+					Reset
+				</button>
+			{/if}
+		</div>
+
+		<div class="space-y-1.5">
+			<label for="token-accent-hex" class="block text-[11px] font-medium text-muted">
+				Accent override (hex)
+			</label>
+			<div class="flex items-center gap-2">
+				<input
+					id="token-accent-hex"
+					type="text"
+					placeholder="#ea580c"
+					value={theme.designTokens?.accentColor ?? ''}
+					onchange={(e) => handleHexInput('accentColor', e.currentTarget.value)}
+					class="h-8 w-full rounded-lg border border-border bg-surface px-2.5 font-mono text-xs text-text placeholder:text-muted/60 focus:border-accent focus:outline-none"
+				/>
+			</div>
+		</div>
+
+		<div class="space-y-1.5">
+			<span class="block text-[11px] font-medium text-muted">Corner Radius</span>
+			<ToggleGroup
+				value={theme.designTokens?.radius ?? 'md'}
+				options={radiusOptions}
+				ariaLabel="Corner radius preset"
+				onValueChange={(val) => updateTokens({ radius: val as SiteDesignTokens['radius'] })}
+				class="w-full"
+			/>
+		</div>
+
+		<div class="space-y-1.5">
+			<span class="block text-[11px] font-medium text-muted">Font Preset</span>
+			<ToggleGroup
+				value={theme.designTokens?.fontPreset ?? 'default'}
+				options={fontOptions}
+				ariaLabel="Font preset"
+				onValueChange={(val) => updateTokens({ fontPreset: val as SiteDesignTokens['fontPreset'] })}
+				class="w-full"
+			/>
+		</div>
 	</div>
 
 	<!-- Brand/Header/Footer link -->

@@ -13,7 +13,6 @@
 	} from '@lucide/svelte';
 	import { api } from '#lib/api.js';
 	import PageView from '#lib/components/PageView.svelte';
-	import WebHeader from '#lib/components/shell/WebHeader.svelte';
 	import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
 	import NewPageDialog from '../../web/builder/NewPageDialog.svelte';
 	import { SYSTEM_PAGE_SLUGS, type PageBlock, type SitePageRecord, type SitePageSummary } from '#ui/blocks.js';
@@ -127,8 +126,6 @@
 {#key data.page.id}
 	{#if isWebProject}
 		<div class="flex min-h-full flex-col">
-			<WebHeader webProjectId={data.page.id} siteUrl={data.siteUrl} />
-
 			<div class="mx-auto w-full max-w-5xl flex-1 px-3 pt-5 pb-10 sm:px-6 sm:pt-7">
 				<div class="mb-5 flex flex-wrap items-end justify-between gap-3">
 					<div>

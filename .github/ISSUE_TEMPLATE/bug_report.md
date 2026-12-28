@@ -16,6 +16,6 @@ A clear description of what went wrong.
 What should happen instead.
 
 ## Environment
-- App: `cms/` | `web/` | `packages/ui/` | `create-noruj-cms`
+- App: `apps/cms/` | `apps/website/` | `packages/ui/` | `packages/mcp/` | `create-noruj-cms`
 - Deploy mode: local dev | `workers.dev` | custom domain
 - Node version:

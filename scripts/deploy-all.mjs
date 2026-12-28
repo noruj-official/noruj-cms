@@ -19,9 +19,9 @@ function loadSiteConfig() {
 
 const siteConfig = loadSiteConfig();
 const CMS_DIR_NAME = siteConfig.cmsDir || 'apps/cms';
-const WEB_DIR_NAME = siteConfig.webDir || 'apps/web';
+const WEBSITE_DIR_NAME = siteConfig.websiteDir || siteConfig.webDir || 'apps/website';
 const CMS_DIR = resolve(ROOT, CMS_DIR_NAME);
-const WEB_DIR = resolve(ROOT, WEB_DIR_NAME);
+const WEBSITE_DIR = resolve(ROOT, WEBSITE_DIR_NAME);
 const ROOT_ENV = resolve(ROOT, '.env');
 
 // Read one snapshot per invocation. Never load app-local dotenv files or pass
@@ -60,7 +60,7 @@ function selectSecrets(keys) {
 	return Object.fromEntries(keys.filter((key) => vars[key]).map((key) => [key, vars[key]]));
 }
 const cmsSecrets = selectSecrets([...REQUIRED_CMS_SECRETS, 'ADMIN_EMAIL', 'OPENROUTER_API_KEY', 'YOUTUBE_API_KEY']);
-const webSecrets = {
+const websiteSecrets = {
 	PUBLIC_BASE_URL,
 	...selectSecrets(['PUBLIC_TURNSTILE_SITE_KEY', 'TURNSTILE_SECRET_KEY'])
 };
@@ -123,7 +123,7 @@ function ensureAuth() {
 		console.log('   [dry-run] Skipping live auth check');
 		return;
 	}
-	const check = spawnSync('npx', ['cf', 'auth', 'whoami', '--json'], { cwd: WEB_DIR, stdio: 'pipe', encoding: 'utf8' });
+	const check = spawnSync('npx', ['cf', 'auth', 'whoami', '--json'], { cwd: WEBSITE_DIR, stdio: 'pipe', encoding: 'utf8' });
 	if (check.status !== 0) {
 		console.error('Not logged in to Cloudflare. Run: npx cf auth login');
 		process.exit(1);
@@ -184,16 +184,16 @@ function deployCms(d1Id, cmsVars) {
 	});
 }
 
-function deployWeb() {
-	console.log(`4/5 Building & deploying public site (${SITE_URL}, CMS_API_URL=${CMS_API_URL})...`);
-	deployWorker(WEB_DIR, webSecrets, {
+function deployWebsite() {
+	console.log(`4/5 Building & deploying public website (${SITE_URL}, CMS_API_URL=${CMS_API_URL})...`);
+	deployWorker(WEBSITE_DIR, websiteSecrets, {
 		CMS_DOMAIN,
 		SITE_DOMAIN,
 		SITE_URL,
 		CMS_API_URL,
 		PUBLIC_BASE_URL,
-		PUBLIC_TURNSTILE_SITE_KEY: webSecrets.PUBLIC_TURNSTILE_SITE_KEY || '',
-		NORUJ_SECRET_KEYS: Object.keys(webSecrets).join(',')
+		PUBLIC_TURNSTILE_SITE_KEY: websiteSecrets.PUBLIC_TURNSTILE_SITE_KEY || '',
+		NORUJ_SECRET_KEYS: Object.keys(websiteSecrets).join(',')
 	});
 }
 
@@ -221,7 +221,7 @@ try {
 	ensureAuth();
 	const d1Id = ensureD1(vars);
 	deployCms(d1Id, vars);
-	deployWeb();
+	deployWebsite();
 	console.log('\n5/5 Done! Both apps are ready.');
 } catch (err) {
 	console.error('\nDeploy failed:', err instanceof Error ? err.message : err);

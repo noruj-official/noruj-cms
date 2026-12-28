@@ -8,8 +8,6 @@
 		Keyboard,
 		LogOut,
 		Moon,
-		PanelLeftClose,
-		PanelLeftOpen,
 		Plus,
 		Search,
 		Settings,
@@ -25,7 +23,6 @@
 	import { workspace } from '#lib/workspace.svelte.js';
 	import BrandMark from './BrandMark.svelte';
 	import FavoritesSection from './shell/FavoritesSection.svelte';
-	import { getLayout } from './shell/layout.svelte.js';
 	import NotificationsMenu from './shell/NotificationsMenu.svelte';
 	import RecentSection from './shell/RecentSection.svelte';
 	import { isMacPlatform, keyLabel } from './shell/shortcuts.js';
@@ -39,16 +36,24 @@
 		user,
 		appName,
 		variant = 'pane',
-		collapsed = false
+		collapsed = false,
+		onMenuOpenChange
 	}: {
 		user: { name: string; email: string };
 		appName: string;
 		variant?: 'pane' | 'drawer';
 		collapsed?: boolean;
+		onMenuOpenChange?: (open: boolean) => void;
 	} = $props();
 
+	let notificationsOpen = $state(false);
+	let accountMenuOpen = $state(false);
+
+	$effect(() => {
+		onMenuOpenChange?.(notificationsOpen || accountMenuOpen);
+	});
+
 	const isRail = $derived(variant === 'pane' && collapsed);
-	const layout = getLayout();
 	const ctl = new TreeController();
 	setTree(ctl);
 	onDestroy(() => ctl.dispose());
@@ -101,74 +106,51 @@
 		window.location.href = '/login';
 	}
 
-	// Fixed-anchor rail row: the 40px icon slot stays locked on the same X axis in both rail and expanded states.
-	const railRow = `group flex h-9.5 w-full min-w-0 cursor-pointer items-center rounded-xl text-[13px] font-medium text-muted transition-colors duration-150 hover:bg-surface-alt hover:text-text ${focusRing}`;
-	const railIcon = 'grid h-9.5 w-10 shrink-0 place-items-center';
+	// Frappe-inspired rail row: clean 13.5px typography, subtle active surface, 40px icon slot anchored on the same X axis.
+	const railRow = `group flex h-9 w-full min-w-0 cursor-pointer items-center rounded-lg text-[13.5px] font-normal text-muted transition-colors duration-150 hover:bg-surface-alt/80 hover:text-text ${focusRing}`;
+	const railIcon = 'grid h-9 w-10 shrink-0 place-items-center';
 	const railLabel = (hidden: boolean) => [
 		'min-w-0 flex-1 overflow-hidden whitespace-nowrap pr-2.5 text-left transition-[opacity,max-width] duration-220 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
-		hidden ? 'pointer-events-none max-w-0 opacity-0 pr-0' : 'max-w-[200px] opacity-100'
+		hidden ? 'pointer-events-none max-w-0 opacity-0 pr-0' : 'max-w-[196px] opacity-100'
 	];
 	const accountItem =
 		'flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] text-text outline-none transition-colors duration-120 data-[highlighted]:bg-surface-alt';
-	const railUtil = `grid h-8 w-10 shrink-0 cursor-pointer place-items-center rounded-xl text-muted transition-colors duration-150 hover:bg-surface-alt hover:text-text ${focusRing}`;
-	function onRailClick(e: MouseEvent) {
-		if (!isRail) return;
-		const target = e.target as HTMLElement | null;
-		if (target?.closest('a, button, input, [role="menuitem"]')) return;
-		layout.setCollapsed(false);
-	}
+	const railUtil = `grid h-8 w-10 shrink-0 cursor-pointer place-items-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface-alt hover:text-text ${focusRing}`;
 </script>
 
-<!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_click_events_have_key_events -->
 <aside
 	class={[
 		'flex h-full w-full min-w-0 flex-col bg-transparent text-text',
-		variant === 'drawer' && 'border-r border-border bg-surface',
-		isRail && 'cursor-e-resize'
+		variant === 'drawer' && 'border-r border-border bg-surface'
 	]}
 	aria-label="Sidebar"
 	data-variant={variant}
 	data-collapsed={isRail ? 'true' : 'false'}
-	onclick={onRailClick}
 >
-	<!-- Brand header: brand mark stays anchored in the 64px rail slot; wordmark & collapse control glide smoothly -->
-	<div class="flex h-14 shrink-0 items-center px-3">
+	<!-- Brand header: brand mark stays anchored in the 60px rail slot; wordmark glides smoothly on hover -->
+	<div class="flex h-14 shrink-0 items-center px-2.5">
 		<a
 			href="/"
-			class="flex min-w-0 flex-1 items-center rounded-xl transition-opacity hover:opacity-85 {focusRing}"
+			class="flex min-w-0 flex-1 items-center rounded-lg transition-opacity hover:opacity-85 {focusRing}"
 			data-testid="app-name"
 			aria-label={appName}
 		>
 			<span class="grid h-10 w-10 shrink-0 place-items-center">
-				<BrandMark size={28} class="rounded-[8px] shadow-xs" />
+				<BrandMark size={26} class="rounded-[7px] shadow-xs" />
 			</span>
 			<span
 				class={[
-					'overflow-hidden whitespace-nowrap text-[15px] font-semibold tracking-tight text-text transition-[opacity,max-width] duration-220 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
-					isRail ? 'pointer-events-none max-w-0 opacity-0' : 'max-w-[160px] pr-2 opacity-100'
+					'overflow-hidden whitespace-nowrap text-[15.5px] font-semibold tracking-tight text-text transition-[opacity,max-width] duration-220 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
+					isRail ? 'pointer-events-none max-w-0 opacity-0' : 'max-w-[172px] pr-2 opacity-100'
 				]}
 			>
 				{appName}
 			</span>
 		</a>
-
-		{#if variant === 'pane' && !isRail}
-			<button
-				type="button"
-				class="grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface-alt hover:text-text {focusRing}"
-				aria-label="Collapse sidebar"
-				title="Collapse sidebar ({mod}+\)"
-				aria-keyshortcuts="Control+\ Meta+\"
-				data-testid="sidebar-collapse"
-				onclick={() => layout.setCollapsed(true)}
-			>
-				<PanelLeftClose size={16} aria-hidden="true" />
-			</button>
-		{/if}
 	</div>
 
 	<!-- Primary accent New project CTA (always pinned in the rail, smoothly widens with label when expanded) -->
-	<div class="flex shrink-0 items-center px-3 pb-3">
+	<div class="flex shrink-0 items-center px-2.5 pb-2.5">
 		<button
 			type="button"
 			disabled={workspace.creating}
@@ -194,7 +176,7 @@
 
 	<!-- Primary pinned navigation rail (icons stay locked on the same vertical axis) -->
 	<Tooltip.Provider delayDuration={150} disableHoverableContent>
-		<div class="shrink-0 space-y-0.5 px-3 pb-2">
+		<div class="shrink-0 space-y-0.5 px-2.5 pb-2">
 			<Tooltip.Root disabled={!isRail}>
 				<Tooltip.Trigger>
 					{#snippet child({ props })}
@@ -364,31 +346,9 @@
 	<MovePicker />
 
 	<!-- Bottom sticky utility bar: gracefully transitions between stacked rail icons and sleek horizontal footer -->
-	<div class="shrink-0 border-t border-border/80 px-3 py-2.5">
+	<div class="shrink-0 border-t border-border/80 px-2.5 py-2.5">
 		<Tooltip.Provider delayDuration={150} disableHoverableContent>
 			<div class={['flex gap-1', isRail ? 'flex-col items-center' : 'items-center justify-between']}>
-				{#if variant === 'pane' && isRail}
-					<Tooltip.Root>
-						<Tooltip.Trigger>
-							{#snippet child({ props })}
-								<button
-									{...props}
-									type="button"
-									class={railUtil}
-									aria-label="Expand sidebar"
-									aria-keyshortcuts="Control+\ Meta+\"
-									data-testid="sidebar-expand"
-									onclick={() => layout.setCollapsed(false)}
-								>
-									<PanelLeftOpen size={16} aria-hidden="true" />
-								</button>
-							{/snippet}
-						</Tooltip.Trigger>
-						<Tooltip.Portal>
-							<Tooltip.Content side="right" sideOffset={12} class="z-95 rounded-lg bg-text px-2.5 py-1 text-xs font-medium text-bg shadow-lg">Expand ({mod}+\)</Tooltip.Content>
-						</Tooltip.Portal>
-					</Tooltip.Root>
-				{/if}
 
 				<Tooltip.Root disabled={!isRail}>
 					<Tooltip.Trigger>
@@ -414,7 +374,7 @@
 					</Tooltip.Portal>
 				</Tooltip.Root>
 
-				<NotificationsMenu {isRail} {railUtil} />
+				<NotificationsMenu {isRail} {railUtil} onOpenChange={(o) => (notificationsOpen = o)} />
 
 				<Tooltip.Root disabled={!isRail}>
 					<Tooltip.Trigger>
@@ -461,7 +421,7 @@
 					</Tooltip.Portal>
 				</Tooltip.Root>
 
-				<DropdownMenu.Root>
+				<DropdownMenu.Root bind:open={accountMenuOpen}>
 					<DropdownMenu.Trigger
 						class={[
 							'flex cursor-pointer items-center rounded-xl transition-colors duration-150 hover:bg-surface-alt data-[state=open]:bg-surface-alt',

@@ -103,7 +103,7 @@
 		"@type": "CollectionPage",
 		name: `Videos · ${brandName}`,
 		description: videosSubtitle,
-		url: `${siteUrl}/videos`,
+		url: `${siteUrl}/${data.youtube?.routeSlug || "videos"}`,
 		sameAs: ytUrl,
 	}}
 />

@@ -1,7 +1,7 @@
-/* Site Design Templates — transforms the entire frontend UI/UX, radii, elevation,
+/* Site Design Templates - transforms the entire frontend UI/UX, radii, elevation,
    surface palette, typography personality, and component patterns via html[data-template="..."]. */
 
-/* 1. Editorial Lab (default warm editorial system) — uses base tokens from tokens.css */
+/* 1. Editorial Lab (default warm editorial system) - uses base tokens from tokens.css */
 :root[data-template='editorial-lab'] {
 	--radius-sm: 8px;
 	--radius: 16px;
@@ -9,7 +9,7 @@
 	--max-w: 1220px;
 }
 
-/* 2. Studio Float (SaaS & Product — floating rounded surfaces on a recessed dot-grid canvas) */
+/* 2. Studio Float (SaaS & Product - floating rounded surfaces on a recessed dot-grid canvas) */
 :root[data-template='studio-float'] {
 	--bg: #efeee9;
 	--surface: #ffffff;
@@ -55,7 +55,7 @@
 	border-radius: 999px;
 }
 
-/* 3. Swiss Minimal (Portfolio — razor-sharp architectural grid, flat hairline surfaces) */
+/* 3. Swiss Minimal (Portfolio - razor-sharp architectural grid, flat hairline surfaces) */
 :root[data-template='swiss-minimal'] {
 	--bg: #ffffff;
 	--surface: #fafafa;
@@ -97,7 +97,7 @@
 	transform: none;
 }
 
-/* 4. Tech Terminal (Engineering — obsidian canvas, monospace personality, subtle grid) */
+/* 4. Tech Terminal (Engineering - obsidian canvas, monospace personality, subtle grid) */
 :root[data-template='tech-terminal'] {
 	--bg: #f4f6f5;
 	--surface: #ffffff;
@@ -143,7 +143,7 @@
 	font-size: 0.8rem;
 }
 
-/* 5. Magazine Serif (Publishing — literary parchment, expressive serif typography, airy cadence) */
+/* 5. Magazine Serif (Publishing - literary parchment, expressive serif typography, airy cadence) */
 :root[data-template='magazine-serif'] {
 	--bg: #f7f3eb;
 	--surface: #fffdf9;
@@ -183,7 +183,7 @@
 	font-size: clamp(3rem, 6vw, 4.75rem);
 }
 
-/* 6. Bold Creator (Media & Video — tactile oversized rounded cards, vibrant pill chrome) */
+/* 6. Bold Creator (Media & Video - tactile oversized rounded cards, vibrant pill chrome) */
 :root[data-template='bold-creator'] {
 	--bg: #faf7f8;
 	--surface: #ffffff;

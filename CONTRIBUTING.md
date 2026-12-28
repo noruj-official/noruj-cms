@@ -30,7 +30,7 @@ npm run dev
 ```sh
 npm run check
 npm --prefix apps/cms run test:unit -- --run
-npm --prefix apps/web run test
+npm --prefix apps/website run test
 ```
 
 ## Pull Requests

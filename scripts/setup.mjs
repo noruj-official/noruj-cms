@@ -115,7 +115,7 @@ async function main() {
 	const current = readExistingConfig();
 
 	const cmsDir = String(flags['cms-dir'] || current.cmsDir || 'apps/cms').trim();
-	const webDir = String(flags['web-dir'] || current.webDir || 'apps/web').trim();
+	const websiteDir = String(flags['website-dir'] || flags['web-dir'] || current.websiteDir || current.webDir || 'apps/website').trim();
 	const rootEnvPath = resolve(ROOT, '.env');
 
 	const hasDomainFlags = Boolean(flags['site-domain'] && flags['cms-domain']);
@@ -128,7 +128,7 @@ async function main() {
 	const detectedAccountId =
 		flags['account-id'] ||
 		current.accountId ||
-		detectCloudflareAccountId(resolve(ROOT, existsSync(resolve(ROOT, webDir)) ? webDir : '.'));
+		detectCloudflareAccountId(resolve(ROOT, existsSync(resolve(ROOT, websiteDir)) ? websiteDir : '.'));
 
 	let deployMode = hasWorkersDevFlag ? 'workers-dev' : hasDomainFlags ? 'custom-domain' : current.deployMode || 'custom-domain';
 	let siteName = String(flags['site-name'] || current.siteName || 'My Site').trim();
@@ -225,7 +225,7 @@ async function main() {
 		appName,
 		siteName,
 		cmsDir,
-		webDir,
+		websiteDir,
 		deployMode,
 		siteDomain,
 		cmsDomain,
@@ -240,7 +240,7 @@ async function main() {
 	};
 
 	console.log('\nPlanned configuration:');
-	console.log(`  Public site:  ${siteUrl}  (dir: ${webDir}/, worker: ${config.siteWorkerName})`);
+	console.log(`  Public site:  ${siteUrl}  (dir: ${websiteDir}/, worker: ${config.siteWorkerName})`);
 	console.log(`  CMS app:      ${cmsUrl}   (dir: ${cmsDir}/, worker: ${config.cmsWorkerName})`);
 	console.log(`  Brand / App:  ${siteName} / ${appName}`);
 	console.log(`  D1 Database:  ${d1Name}${r2Bucket ? `   R2 Bucket: ${r2Bucket}` : '   (R2 skipped)'}`);

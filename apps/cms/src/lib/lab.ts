@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { PageBlock, SitePageSeo } from '#ui/blocks.js';
 
 export const labCategoryIdSchema = z
 	.string()
@@ -114,6 +115,9 @@ export const labPublishInputSchema = z.object({
 	coverUrl: safeCoverUrlSchema.default(''),
 	bodyMd: z.string().max(50_000).default(''),
 	results: z.string().max(5_000).default(''),
+	layoutMode: z.enum(['markdown', 'blocks', 'hybrid']).optional().default('markdown'),
+	blocks: z.array(z.unknown()).optional(),
+	seo: z.record(z.string(), z.unknown()).optional(),
 	status: labStatusSchema.default('draft'),
 	featured: z.boolean().default(false)
 });
@@ -160,6 +164,9 @@ export interface LabEntryView {
 	coverUrl: string;
 	bodyMd: string;
 	results: string;
+	layoutMode?: 'markdown' | 'blocks' | 'hybrid';
+	blocks?: PageBlock[];
+	seo?: SitePageSeo;
 	status: 'draft' | 'published';
 	featured: boolean;
 	createdAt: number;

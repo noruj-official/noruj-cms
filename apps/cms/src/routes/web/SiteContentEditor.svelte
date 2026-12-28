@@ -3,6 +3,7 @@
 		Check,
 		Globe,
 		Image,
+		LayoutTemplate,
 		Loader2,
 		RotateCcw,
 		Save
@@ -12,12 +13,14 @@
 	import { api } from '#lib/api.js';
 	import { sanitizeSiteContent, type SiteContent } from '#lib/site-content.js';
 	import BrandSection from './content-editor/BrandSection.svelte';
+	import ChromeSection from './content-editor/ChromeSection.svelte';
 	import SocialSeoSection from './content-editor/SocialSeoSection.svelte';
 
-	type TabId = 'brand' | 'social-seo';
+	type TabId = 'brand' | 'chrome' | 'social-seo';
 
 	const TAB_ITEMS: { id: TabId; label: string; icon: typeof Image }[] = [
 		{ id: 'brand', label: 'Brand & Logo', icon: Image },
+		{ id: 'chrome', label: 'Header & Footer', icon: LayoutTemplate },
 		{ id: 'social-seo', label: 'Social & SEO', icon: Globe }
 	];
 
@@ -165,6 +168,10 @@
 
 		<Tabs.Content value="brand" class="space-y-5 p-5">
 			<BrandSection bind:brand={draft.brand} />
+		</Tabs.Content>
+
+		<Tabs.Content value="chrome" class="space-y-6 p-5">
+			<ChromeSection bind:header={draft.header} bind:footer={draft.footer} />
 		</Tabs.Content>
 
 		<Tabs.Content value="social-seo" class="space-y-6 p-5">

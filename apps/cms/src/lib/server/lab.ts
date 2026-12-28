@@ -1,5 +1,6 @@
 import { error } from '@sveltejs/kit';
 import { docToMarkdown } from '#lib/markdown.js';
+import { sanitizePageBlocks, sanitizePageSeo, type PageBlock, type SitePageSeo } from '#ui/blocks.js';
 import {
 	resolveLabCostInr,
 	slugifyLabTitle,
@@ -32,6 +33,9 @@ type LabEntryRow = {
 	cover_url: string;
 	body_md: string;
 	results: string;
+	layout_mode?: string | null;
+	blocks_json?: string | null;
+	seo_json?: string | null;
 	status: 'draft' | 'published';
 	featured: number;
 	created_at: number;
@@ -121,6 +125,28 @@ function parseComponents(raw: string): LabComponentItem[] {
 	}
 }
 
+function parseBlocks(raw: string | null | undefined): PageBlock[] {
+	if (!raw) return [];
+	try {
+		return sanitizePageBlocks(JSON.parse(raw));
+	} catch {
+		return [];
+	}
+}
+
+function parseSeo(raw: string | null | undefined): SitePageSeo {
+	if (!raw) return sanitizePageSeo({});
+	try {
+		return sanitizePageSeo(JSON.parse(raw));
+	} catch {
+		return sanitizePageSeo({});
+	}
+}
+
+function parseLayoutMode(raw: string | null | undefined): 'markdown' | 'blocks' | 'hybrid' {
+	return raw === 'blocks' || raw === 'hybrid' ? raw : 'markdown';
+}
+
 function toLabEntryView(row: LabEntryRow): LabEntryView {
 	return {
 		id: row.id,
@@ -140,6 +166,9 @@ function toLabEntryView(row: LabEntryRow): LabEntryView {
 		coverUrl: row.cover_url,
 		bodyMd: row.body_md,
 		results: row.results,
+		layoutMode: parseLayoutMode(row.layout_mode),
+		blocks: parseBlocks(row.blocks_json),
+		seo: parseSeo(row.seo_json),
 		status: row.status,
 		featured: Boolean(row.featured),
 		createdAt: row.created_at,
@@ -537,6 +566,11 @@ export async function publishLabEntry(
 	const componentsJson = JSON.stringify(input.components);
 	const publishedAt =
 		input.status === 'published' ? (existing?.published_at ?? now) : (existing?.published_at ?? null);
+	const layoutMode = parseLayoutMode(input.layoutMode ?? existing?.layout_mode);
+	const blocks = input.blocks !== undefined ? sanitizePageBlocks(input.blocks) : parseBlocks(existing?.blocks_json);
+	const seo = input.seo !== undefined ? sanitizePageSeo(input.seo) : parseSeo(existing?.seo_json);
+	const blocksJson = JSON.stringify(blocks);
+	const seoJson = JSON.stringify(seo);
 
 	if (existing) {
 		await db
@@ -544,7 +578,8 @@ export async function publishLabEntry(
 				`UPDATE lab_entries
 				    SET source_page_id = ?, source_row_id = ?, route_id = ?, slug = ?, category = ?, title = ?, summary = ?, problem = ?,
 				        components_json = ?, cost_inr = ?, youtube_url = ?, repo_url = ?, cover_url = ?,
-				        body_md = ?, results = ?, status = ?, featured = ?, updated_at = ?, published_at = ?
+				        body_md = ?, results = ?, layout_mode = ?, blocks_json = ?, seo_json = ?,
+				        status = ?, featured = ?, updated_at = ?, published_at = ?
 				  WHERE id = ?`
 			)
 			.bind(
@@ -563,6 +598,9 @@ export async function publishLabEntry(
 				input.coverUrl,
 				bodyMd,
 				input.results,
+				layoutMode,
+				blocksJson,
+				seoJson,
 				input.status,
 				input.featured ? 1 : 0,
 				now,
@@ -576,8 +614,9 @@ export async function publishLabEntry(
 				`INSERT INTO lab_entries (
 					id, source_page_id, source_row_id, route_id, slug, category, title, summary, problem,
 					components_json, cost_inr, youtube_url, repo_url, cover_url,
-					body_md, results, status, featured, created_at, updated_at, published_at
-				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+					body_md, results, layout_mode, blocks_json, seo_json,
+					status, featured, created_at, updated_at, published_at
+				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 			)
 			.bind(
 				id,
@@ -596,6 +635,9 @@ export async function publishLabEntry(
 				input.coverUrl,
 				bodyMd,
 				input.results,
+				layoutMode,
+				blocksJson,
+				seoJson,
 				input.status,
 				input.featured ? 1 : 0,
 				now,

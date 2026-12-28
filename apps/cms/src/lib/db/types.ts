@@ -1,9 +1,9 @@
-// Database "schema v2" — the contract every database module is written against (server, client store, query engine,
+// Database "schema v2" - the contract every database module is written against (server, client store, query engine,
 // views). TYPES AND CONSTANTS ONLY. The zod mirrors live in src/lib/schemas.ts (owner: data-contract agent) and must stay
 // mutually assignable with these types. Every key added in v2 is OPTIONAL, so an existing v1 schema is a valid v2 schema.
 //
 // Row values are stored as JSON in `db_rows.props` ({ [propertyId]: value }) and merged with SQLite json_patch
-// (RFC 7396): `null` clears a key, ARRAYS ARE REPLACED WHOLE, and OBJECTS ARE DEEP-MERGED — so a cell value must never be
+// (RFC 7396): `null` clears a key, ARRAYS ARE REPLACED WHOLE, and OBJECTS ARE DEEP-MERGED, so a cell value must never be
 // a plain object (checklist items are objects but live inside an array, which is fine).
 
 export const PROPERTY_TYPES = [

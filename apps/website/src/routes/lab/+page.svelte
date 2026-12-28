@@ -3,6 +3,7 @@
 	import Seo from "#lib/components/Seo.svelte";
 	import { getEntryPath } from "#lib/shared/seo";
 	import { SITE } from "#lib/shared/site";
+	import PageBlocks from "#ui/components/PageBlocks.svelte";
 
 	type LabSiteContent = {
 		brand?: { name?: string };
@@ -27,6 +28,11 @@
 			"Experiments, hardware teardowns, AI tests, and what I learn along the way.",
 	);
 	const labEmptyText = $derived(siteContent?.lab?.emptyText?.trim() || "");
+	const ytEnabled = $derived(data.youtube?.enabled !== false);
+	const ytRouteHref = $derived(`/${data.youtube?.routeSlug || "videos"}`);
+	const hasCustomBlog = $derived(
+		Boolean(data.customBlogPage && data.customBlogPage.blocks.some((b) => !b.hidden)),
+	);
 
 	const schema = $derived({
 		"@context": "https://schema.org",
@@ -46,9 +52,20 @@
 	});
 </script>
 
-<Seo title="Lab" description={labSubtitle} {schema} />
+<Seo title={labEyebrow || "Lab"} description={labSubtitle} {schema} />
 
-{#if data.entries.length === 0 && labEmptyText}
+{#if hasCustomBlog && data.customBlogPage}
+	<PageBlocks
+		blocks={data.customBlogPage.blocks}
+		siteData={{
+			brand: data.brand,
+			navLinks: data.navLinks,
+			youtubeUrl: data.youtubeUrl,
+			entries: data.entries,
+			currentPath: "/lab",
+		}}
+	/>
+{:else if data.entries.length === 0 && labEmptyText}
 	<section class="page-hero">
 		<div>
 			<p class="eyebrow">{labEyebrow}</p>
@@ -76,7 +93,9 @@
 	</section>
 	<div class="lab-panel" role="status" style="text-align: center; padding: 2.5rem 1.5rem;">
 		<p style="margin: 0 0 1rem; color: var(--text-muted);">{labEmptyText}</p>
-		<a class="btn" href="/videos">Watch videos</a>
+		{#if ytEnabled}
+			<a class="btn" href={ytRouteHref}>Watch videos</a>
+		{/if}
 	</div>
 {:else}
 	<LabFeed
@@ -88,5 +107,8 @@
 		heading={labHeadline || "Builds &"}
 		headingAccent={labHeadline ? "" : "field notes."}
 		lead={labSubtitle}
+		emptyText={labEmptyText}
+		youtubeEnabled={ytEnabled}
+		youtubeHref={ytRouteHref}
 	/>
 {/if}

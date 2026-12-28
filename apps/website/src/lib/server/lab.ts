@@ -1,4 +1,5 @@
 import type { ComponentItem } from "#lib/shared/schemas";
+import type { PageBlock, SitePageSeo } from "#ui/blocks.js";
 
 export interface LabEntrySummary {
 	id: string;
@@ -23,6 +24,9 @@ export interface LabEntryView extends LabEntrySummary {
 	repoUrl: string;
 	bodyMd: string;
 	results: string;
+	layoutMode?: "markdown" | "blocks" | "hybrid";
+	blocks?: PageBlock[];
+	seo?: SitePageSeo;
 	status: "draft" | "published";
 }
 

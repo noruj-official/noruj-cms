@@ -1,6 +1,6 @@
 # Bits UI v2 — LLM Context & Reference
 
-Both `web` and `cms` use **Bits UI v2** (`bits-ui` `^2.24.3`).
+Both `apps/website` and `apps/cms` use **Bits UI v2** (`bits-ui` `^2.24.3`).
 
 ## Live Machine-Readable Docs (`llms.txt`)
 

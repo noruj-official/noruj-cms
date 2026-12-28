@@ -38,7 +38,7 @@
 	>
 		{#if op}
 			<span class="truncate">{calcLabel(op)}</span>
-			<span class="font-medium text-text" data-testid="db-calc-value-{property.id}">{result?.text || '—'}</span>
+			<span class="font-medium text-text" data-testid="db-calc-value-{property.id}">{result?.text || '-'}</span>
 		{:else if !store.readOnly}
 			<span class="truncate">Calculate</span>
 		{/if}

@@ -32,7 +32,7 @@ export const POST: RequestHandler = async (event) => {
 	const body = await parseBody(event, postSchema, 1024);
 	if (body.action === 'test-email') {
 		const res = await sendResendAlertEmail(user.id, {
-			subject: 'Noruj CMS — Test Email Alert',
+			subject: 'Noruj CMS - Test Email Alert',
 			text: 'Your Resend email alert integration is working properly!'
 		});
 		return json(res, { status: res.ok ? 200 : 400 });

@@ -129,7 +129,7 @@
 			{#if isProtectedSystem}
 				<p class="text-[11px] text-muted">System route managed by the Website project ({routePath}).</p>
 			{:else if slugReserved}
-				<p class="text-[11px] text-red-600 dark:text-red-400">Reserved route — choose another slug.</p>
+				<p class="text-[11px] text-red-600 dark:text-red-400">Reserved route, choose another slug.</p>
 			{:else if slugInvalid}
 				<p class="text-[11px] text-red-600 dark:text-red-400">Use lowercase letters, numbers, and hyphens.</p>
 			{/if}

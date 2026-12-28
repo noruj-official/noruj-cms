@@ -99,7 +99,7 @@
 			{greeting}, {data.user?.name?.split(' ')[0] ?? 'there'}
 		</h1>
 		<p class="mt-2 max-w-xl text-sm leading-relaxed text-muted">
-			Docs, projects, issues, and headless publishing — all in one calm studio.
+			Docs, projects, issues, and headless publishing, all in one calm studio.
 		</p>
 	</div>
 

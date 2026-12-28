@@ -142,8 +142,8 @@
 	<div class="flex min-w-0 items-center gap-0.5">
 		<Select
 			value={typeof value === 'string' ? value : ''}
-			options={[{ value: '', label: '—' }, ...(property.options ?? []).map((opt) => ({ value: opt.id, label: opt.name }))]}
-			placeholder="—"
+			options={[{ value: '', label: '-' }, ...(property.options ?? []).map((opt) => ({ value: opt.id, label: opt.name }))]}
+			placeholder="-"
 			ariaLabel={property.name}
 			disabled={readonly}
 			size="sm"

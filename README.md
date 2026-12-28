@@ -21,7 +21,7 @@ npx create-noruj-cms@latest my-project \
   --site-name "My Lab" \
   --app-name "My Studio" \
   --cms-dir studio \
-  --web-dir site \
+  --website-dir site \
   --workers-dev \
   --subdomain myname \
   --owner-email you@example.com \
@@ -33,7 +33,7 @@ npx create-noruj-cms@latest my-project \
 | Directory | Purpose | Local Dev |
 | --- | --- | --- |
 | [`apps/cms/`](./apps/cms) | Owner-only workspace, Tiptap v3 docs, Jira-lite databases/sprints, AI/RAG, media library (R2), dynamic site routes & theme studio | `http://localhost:5173` |
-| [`apps/web/`](./apps/web) | Zero-database public website reading `/api/public/*` from `CMS_API_URL` | `http://localhost:5174` |
+| [`apps/website/`](./apps/website) | Zero-database public website reading `/api/public/*` from `CMS_API_URL` | `http://localhost:5174` |
 | [`packages/mcp/`](./packages/mcp) | Internal unified MCP server (`#mcp`) with OAuth 2.1 + PKCE, resources, prompts, and CMS tools | — |
 | [`packages/ui/`](./packages/ui) | Internal shared design system (6 templates, 6 accent themes, Bits UI v2 primitives) — bundled directly into every scaffold | — |
 | [`packages/create-noruj-cms/`](./packages/create-noruj-cms) | The single published npm package (`npx create-noruj-cms`) | — |
@@ -42,7 +42,7 @@ npx create-noruj-cms@latest my-project \
 ## Commands (From Repo Root)
 
 ```sh
-npm run install:all     # install dependencies in apps/cms/ and apps/web/
+npm run install:all     # install dependencies in apps/cms/ and apps/website/
 npm run setup           # interactive setup wizard (writes site.config.json & root .env)
 npm run dev             # run both apps together
 npm run check           # svelte-kit sync + svelte-check in both apps

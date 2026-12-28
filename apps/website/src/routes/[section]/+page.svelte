@@ -118,6 +118,9 @@
 			heading={data.route.label}
 			headingAccent=""
 			lead={description}
+			emptyText={siteContent?.lab?.emptyText?.trim() || ""}
+			youtubeEnabled={data.youtube?.enabled !== false}
+			youtubeHref={`/${data.youtube?.routeSlug || "videos"}`}
 		/>
 	{/if}
 {/if}

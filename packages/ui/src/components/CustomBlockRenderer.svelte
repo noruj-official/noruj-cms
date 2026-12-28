@@ -346,7 +346,7 @@
 		<blockquote class={['cb-quote', ...cls]} style={st}>
 			<p class="cb-quote-text">{p.text ?? ''}</p>
 			{#if p.attribution}
-				<footer class="cb-quote-attr">— {p.attribution}</footer>
+				<footer class="cb-quote-attr">- {p.attribution}</footer>
 			{/if}
 		</blockquote>
 	{:else if node.type === 'list'}

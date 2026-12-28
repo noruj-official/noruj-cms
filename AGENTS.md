@@ -7,16 +7,16 @@ This is the single source of truth for **every AI coding agent and LLM** working
 | App / Package | Path | Purpose | Dev Port |
 | --- | --- | --- | --- |
 | **CMS / Workspace** | `apps/cms/` | Owner-only workspace, Notion-like docs, Jira-lite issues/boards/calendar, AI/RAG, and Lab Publisher | `5173` |
-| **Public Site** | `apps/web/` | Zero-database public website reading published content over HTTP (`CMS_API_URL`) | `5174` |
+| **Public Website** | `apps/website/` | Zero-database public website reading published content over HTTP (`CMS_API_URL`) | `5174` |
 | **Shared UI** | `packages/ui/` | Internal shared Tailwind v4 tokens, 6 templates, 6 accent themes, motion helpers, Bits UI v2 primitives (bundled by `create-noruj-cms`) | — |
 | **MCP Server** | `packages/mcp/` | Internal unified MCP server (`#mcp`): OAuth 2.1 + PKCE, JSON-RPC 2.0 protocol, resources, prompts, and CMS tools | — |
 | **CLI Scaffolder** | `packages/create-noruj-cms/` | Single published npm package (`npx create-noruj-cms`) that scaffolds custom-branded Noruj CMS repos | — |
 
 - **Backend:** Single Cloudflare D1 database (canonical schema & SQL migrations live in `apps/cms/migrations/`), optional R2 media storage (`FILES`), Workers AI, and Better Auth (`camelCase` auth columns).
-- **Config & Env:** Runtime branding, folder names (`cmsDir`, `webDir`), and deploy target (`workers-dev` or `custom-domain`) live in `site.config.json` (git-ignored; see `site.config.example.json`). All local and deploy environment variables are unified in a single root `.env` (git-ignored; see `.env.example`).
+- **Config & Env:** Runtime branding, folder names (`cmsDir`, `websiteDir`), and deploy target (`workers-dev` or `custom-domain`) live in `site.config.json` (git-ignored; see `site.config.example.json`). All local and deploy environment variables are unified in a single root `.env` (git-ignored; see `.env.example`).
 - **Root commands:**
   - `npm run dev` — run both apps via `scripts/dev-all.mjs`
-  - `npm run dev:cms` / `npm run dev:web` — run one app
+  - `npm run dev:cms` / `npm run dev:website` — run one app
   - `npm run check` — run `svelte-kit sync && svelte-check` in both apps
   - `npm run build` — build both apps
   - `npm run setup` — interactive config wizard (custom domains or `*.workers.dev`)
@@ -64,5 +64,5 @@ This is the single source of truth for **every AI coding agent and LLM** working
 
 - Run `npm run check` (or the specific app's `check` script) after code changes.
 - Run unit tests when touching `apps/cms/`: `npm --prefix apps/cms run test:unit -- --run`.
-- Run `npm --prefix apps/web run test` when touching `apps/web/`.
+- Run `npm --prefix apps/website run test` when touching `apps/website/`.
 - Run `svelte-autofixer` via the Svelte MCP on any modified `.svelte` file.

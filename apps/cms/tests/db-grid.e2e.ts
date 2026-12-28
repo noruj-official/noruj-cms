@@ -351,7 +351,7 @@ test.describe('cell editors, one by one', () => {
 			expect((await rowOf(ids[1]!)).props.status).toBe(gamma.id);
 		}).toPass();
 		await reload(app);
-		await expect(rows.nth(2).getByTestId('cell-status').locator('option:checked')).toHaveText('—');
+		await expect(rows.nth(2).getByTestId('cell-status').locator('option:checked')).toHaveText('-');
 	});
 
 	test('multi-select: add by picking, create on type, remove a chip; renamed options show everywhere', async ({ app }) => {

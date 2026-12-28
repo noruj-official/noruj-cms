@@ -12,7 +12,9 @@ const previewTokenRequestSchema = z.object({
 		.trim()
 		.min(1, 'Slug is required')
 		.max(160),
+	kind: z.enum(['entry', 'page', 'chrome']).optional().default('entry'),
 	entryId: z.string().trim().min(1).max(120).optional(),
+	pageId: z.string().trim().min(1).max(120).optional(),
 	ttlSeconds: z.number().int().min(60).max(86_400).optional()
 });
 
@@ -30,17 +32,45 @@ export const POST: RequestHandler = async (event) => {
 	const { token, expiresAt } = await signPreviewToken(
 		{
 			slug: data.slug,
+			kind: data.kind,
 			entryId: data.entryId,
+			pageId: data.pageId,
 			ttlMs: data.ttlSeconds ? data.ttlSeconds * 1000 : undefined
 		},
 		env.BETTER_AUTH_SECRET
 	);
 
+	let previewPath: string;
+	if (data.kind === 'page' || data.kind === 'chrome') {
+		const normalizedSlug = data.slug.trim().replace(/^\/+|\/+$/g, '');
+		if (data.kind === 'chrome' || normalizedSlug === 'home') {
+			previewPath = `/?preview=${token}`;
+		} else {
+			previewPath = `/${normalizedSlug}?preview=${token}`;
+		}
+	} else {
+		let routeSlug = 'lab';
+		try {
+			const row = await env.DB.prepare(
+				`SELECT r.slug AS route_slug
+				   FROM lab_entries e
+				   LEFT JOIN site_routes r ON r.id = e.route_id
+				  WHERE ${data.entryId ? 'e.id = ?1' : 'e.slug = ?1'}
+				  LIMIT 1`
+			)
+				.bind(data.entryId ?? data.slug)
+				.first<{ route_slug: string | null }>();
+			if (row?.route_slug?.trim()) routeSlug = row.route_slug.trim().replace(/^\/+|\/+$/g, '');
+		} catch {}
+		previewPath = `/${routeSlug}/${data.slug}?preview=${token}`;
+	}
+
 	return json(
 		{
 			token,
 			expiresAt,
-			previewPath: `/lab/${data.slug}?preview=${token}`
+			kind: data.kind,
+			previewPath
 		},
 		{
 			headers: {

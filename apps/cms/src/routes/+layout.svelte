@@ -16,7 +16,7 @@
 	import { setLayout, ShellLayout } from '#lib/components/shell/layout.svelte.js';
 	import { SIDEBAR_RAIL } from '#lib/components/shell/layout-state.js';
 	import ShortcutsDialog from '#lib/components/shell/ShortcutsDialog.svelte';
-	import SidebarResizer from '#lib/components/shell/SidebarResizer.svelte';
+	import WebHeader from '#lib/components/shell/WebHeader.svelte';
 	import { isTypingTarget, matchShortcut } from '#lib/components/shell/shortcuts.js';
 	import { focusRing } from '#lib/components/shell/styles.js';
 	import { isThemeAccent } from '#lib/theme.js';
@@ -67,6 +67,50 @@
 	});
 
 	let menuOpen = $state(false);
+	let sidebarHovered = $state(false);
+	let sidebarFocused = $state(false);
+	let sidebarMenuOpen = $state(false);
+	let hoverCloseTimer: ReturnType<typeof setTimeout> | null = null;
+
+	const SIDEBAR_EXPANDED_WIDTH = 252;
+	const sidebarExpanded = $derived(sidebarHovered || sidebarFocused || sidebarMenuOpen);
+	const webProjectId = $derived(
+		workspace.pages.find((p) => p.system_key === 'web')?.id ??
+			data.workspace?.pages.find((p) => p.system_key === 'web')?.id ??
+			null
+	);
+	const isInWebsiteSection = $derived(
+		page.url.pathname.startsWith('/web') ||
+			(webProjectId !== null && page.url.pathname === `/p/${webProjectId}`)
+	);
+
+	function onSidebarEnter() {
+		if (hoverCloseTimer) {
+			clearTimeout(hoverCloseTimer);
+			hoverCloseTimer = null;
+		}
+		sidebarHovered = true;
+	}
+
+	function onSidebarLeave() {
+		if (hoverCloseTimer) clearTimeout(hoverCloseTimer);
+		hoverCloseTimer = setTimeout(() => {
+			sidebarHovered = false;
+			hoverCloseTimer = null;
+		}, 120);
+	}
+
+	function onSidebarFocusIn() {
+		sidebarFocused = true;
+	}
+
+	function onSidebarFocusOut(e: FocusEvent) {
+		const current = e.currentTarget as HTMLElement | null;
+		const related = e.relatedTarget as Node | null;
+		if (!current || !related || !current.contains(related)) {
+			sidebarFocused = false;
+		}
+	}
 
 	/** Below the `md` breakpoint the sidebar is the phone drawer (the same switch as the `md:` classes below). */
 	const isDesktop = () => window.matchMedia('(min-width: 768px)').matches;
@@ -119,7 +163,7 @@
 				break;
 			case 'toggle-sidebar':
 				e.preventDefault();
-				if (isDesktop()) layout.toggle();
+				if (isDesktop()) sidebarHovered = !sidebarHovered;
 				else menuOpen = !menuOpen;
 				break;
 			case 'rename': {
@@ -189,30 +233,30 @@
 
 {#if data.user}
 	<Tooltip.Provider delayDuration={250}>
-		<div class={['fixed inset-0 flex overflow-hidden overscroll-none bg-surface-alt/65 text-text md:gap-2 md:p-2 dark:bg-[#08080a]', { 'cursor-col-resize select-none': layout.dragging }]}>
-			<!-- Single persistent floating sticky desktop sidebar card: smoothly transitions between compact icon rail (64px) and expanded width -->
+		<div class="fixed inset-0 flex overflow-hidden overscroll-none bg-surface-alt/65 text-text md:gap-2 md:p-2 dark:bg-[#08080a]">
+			<!-- Hover-to-expand desktop sidebar rail (smoothly expands and adjusts the main content beside it) -->
 			<div
 				class={[
-					'relative hidden shrink-0 overflow-hidden md:block md:rounded-2xl md:border md:border-border md:bg-surface md:shadow-[0_1px_3px_rgba(0,0,0,0.04)] dark:md:bg-[#121214] dark:md:shadow-[0_2px_10px_rgba(0,0,0,0.35)]',
-					!layout.dragging && 'transition-[width] duration-280 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none'
+					'relative hidden shrink-0 overflow-hidden transition-[width,box-shadow] duration-260 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none md:block md:rounded-2xl md:border md:border-border md:bg-surface dark:md:bg-[#121214]',
+					sidebarExpanded
+						? 'shadow-[0_10px_30px_rgba(0,0,0,0.06)] dark:shadow-[0_10px_30px_rgba(0,0,0,0.4)]'
+						: 'shadow-[0_1px_3px_rgba(0,0,0,0.03)]'
 				]}
-				style="width: {layout.collapsed ? SIDEBAR_RAIL : layout.width}px; max-width: 50vw"
+				style="width: {sidebarExpanded ? SIDEBAR_EXPANDED_WIDTH : SIDEBAR_RAIL}px"
 				data-testid="sidebar-pane"
-				data-collapsed={layout.collapsed ? 'true' : 'false'}
+				data-collapsed={sidebarExpanded ? 'false' : 'true'}
+				role="presentation"
+				onmouseenter={onSidebarEnter}
+				onmouseleave={onSidebarLeave}
+				onfocusin={onSidebarFocusIn}
+				onfocusout={onSidebarFocusOut}
 			>
-				<Sidebar user={data.user} appName={data.appName} collapsed={layout.collapsed} />
-				{#if layout.collapsed}
-					<!-- Right-edge expand hit area on collapsed rail -->
-					<button
-						type="button"
-						class="absolute inset-y-0 right-0 z-20 w-2.5 cursor-e-resize bg-transparent transition-colors hover:bg-accent/25 focus-visible:outline-none"
-						aria-label="Expand sidebar"
-						title="Click to expand sidebar"
-						onclick={() => layout.setCollapsed(false)}
-					></button>
-				{:else}
-					<SidebarResizer />
-				{/if}
+				<Sidebar
+					user={data.user}
+					appName={data.appName}
+					collapsed={!sidebarExpanded}
+					onMenuOpenChange={(o) => (sidebarMenuOpen = o)}
+				/>
 			</div>
 			<Sheet bind:open={menuOpen} side="left" widthClass="w-72 max-w-[85vw]" ariaLabel="Navigation">
 				<Sidebar user={data.user} appName={data.appName} variant="drawer" />
@@ -240,16 +284,21 @@
 						<Search size={18} aria-hidden="true" />
 					</button>
 				</div>
-				<div class="grid">
-					{#key page.url.pathname}
-						<div
-							class="[grid-area:1/1] min-w-0"
-							in:scale={{ start: reducedMotion ? 1 : 0.988, opacity: 0, delay: reducedMotion ? 0 : 40, duration: reducedMotion ? 0 : 280, easing: cubicOut }}
-							out:fade={{ duration: reducedMotion ? 0 : 140, easing: cubicOut }}
-						>
-							{@render children()}
-						</div>
-					{/key}
+				<div class="flex min-h-full flex-col">
+					{#if isInWebsiteSection}
+						<WebHeader {webProjectId} siteUrl={data.siteUrl} />
+					{/if}
+					<div class="grid min-h-0 flex-1">
+						{#key page.url.pathname}
+							<div
+								class="[grid-area:1/1] min-w-0"
+								in:scale={{ start: reducedMotion ? 1 : 0.992, opacity: 0, delay: reducedMotion ? 0 : 30, duration: reducedMotion ? 0 : 220, easing: cubicOut }}
+								out:fade={{ duration: reducedMotion ? 0 : 120, easing: cubicOut }}
+							>
+								{@render children()}
+							</div>
+						{/key}
+					</div>
 				</div>
 			</main>
 		</div>

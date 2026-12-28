@@ -2,7 +2,7 @@
 	"appName": "Noruj CMS",
 	"siteName": "My Site",
 	"cmsDir": "apps/cms",
-	"webDir": "apps/web",
+	"websiteDir": "apps/website",
 	"cmsWorkerName": "noruj-cms",
 	"siteWorkerName": "noruj-cms-site",
 	"deployMode": "workers-dev",

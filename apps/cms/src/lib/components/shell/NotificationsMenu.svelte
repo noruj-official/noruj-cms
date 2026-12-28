@@ -20,16 +20,22 @@
 
 	let {
 		isRail = false,
-		railUtil = ''
+		railUtil = '',
+		onOpenChange
 	}: {
 		isRail?: boolean;
 		railUtil?: string;
+		onOpenChange?: (open: boolean) => void;
 	} = $props();
 
 	let open = $state(false);
 	let items = $state<NotificationItem[]>([]);
 	let loading = $state(false);
 	let errorMsg = $state('');
+
+	$effect(() => {
+		onOpenChange?.(open);
+	});
 
 	const unreadCount = $derived(items.filter((n) => !n.read_at).length);
 

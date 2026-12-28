@@ -67,9 +67,9 @@
 	const ytEnabled = $derived(data.youtube?.enabled !== false);
 	const ytRouteSlug = $derived(data.youtube?.routeSlug || "videos");
 	const ytHandle = $derived(data.youtubeHandle || YOUTUBE_CHANNEL_HANDLE);
-	const ytUrl = $derived(siteContent?.social?.youtube?.trim() || data.youtubeUrl || SOCIAL.youtube);
-	const githubUrl = $derived(siteContent?.social?.github?.trim() || SOCIAL.github);
-	const linkedinUrl = $derived(siteContent?.social?.linkedin?.trim() || SOCIAL.linkedin);
+	const ytUrl = $derived(siteContent?.social?.youtube?.trim() || data.youtubeUrl || "");
+	const githubUrl = $derived(siteContent?.social?.github?.trim() || "");
+	const linkedinUrl = $derived(siteContent?.social?.linkedin?.trim() || "");
 
 	const homeEyebrow = $derived(siteContent?.home?.eyebrow?.trim() || "Independent technology lab");
 	const homeHeadline = $derived(siteContent?.home?.headline?.trim() || "");

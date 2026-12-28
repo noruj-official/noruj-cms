@@ -8,6 +8,7 @@ import {
 	mergePermissionsPolicy,
 	type PublicIntegrationPolicy,
 } from "#ui/integrations.js";
+import { designTokensToStyle } from "#ui/theme.js";
 
 const REDIRECT_CACHE_TTL_MS = 3_000;
 const REDIRECT_FAILURE_BACKOFF_MS = 5_000;
@@ -141,6 +142,8 @@ export const handle: Handle = async ({ event, resolve }) => {
 				attrs.push(`data-theme="${ssrTheme.defaultMode}"`);
 				attrs.push(`data-theme-mode="${ssrTheme.defaultMode}"`);
 			}
+			const tokenStyle = designTokensToStyle(ssrTheme.designTokens);
+			if (tokenStyle) attrs.push(`style="${tokenStyle}"`);
 			if (attrs.length === 0) return html;
 			return html.replace("<html lang=\"en\">", `<html lang="en" ${attrs.join(" ")}>`);
 		},
@@ -164,7 +167,7 @@ export const handleError: HandleServerError = ({ error, event }) => {
 	const redactedMessage = message
 		.replace(/\b(?:Bearer|token|secret|password|api[_-]?key)\S*/gi, "[redacted]")
 		.slice(0, 200);
-	console.error("[web] Unhandled server error", {
+	console.error("[website] Unhandled server error", {
 		errorId,
 		method: event.request.method,
 		path: event.url.pathname,

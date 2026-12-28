@@ -90,6 +90,6 @@
 	</div>
 
 	<span class="hidden text-[11px] text-muted sm:inline">
-		Every item is a page — click to edit or publish
+		Every item is a page, click to edit or publish
 	</span>
 </div>

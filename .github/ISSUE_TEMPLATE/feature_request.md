@@ -11,4 +11,4 @@ What would you like to add or improve?
 Why does this help Noruj CMS users or contributors?
 
 ## Proposed Approach
-Optional ideas for how it could fit into `cms/`, `web/`, `packages/ui/`, or `create-noruj-cms`.
+Optional ideas for how it could fit into `apps/cms/`, `apps/website/`, `packages/ui/`, `packages/mcp/`, or `create-noruj-cms`.

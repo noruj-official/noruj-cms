@@ -5,7 +5,7 @@
  * Usage:
  *   npx create-noruj-cms@latest my-project
  *   npm create noruj-cms@latest my-project
- *   npx create-noruj-cms my-project --cms-dir studio --web-dir site --workers-dev --subdomain myname --yes
+ *   npx create-noruj-cms my-project --cms-dir studio --website-dir site --workers-dev --subdomain myname --yes
  */
 import { randomBytes } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
@@ -76,13 +76,13 @@ async function main() {
 	let siteName = String(flags['site-name'] || 'My Lab');
 	let appName = String(flags['app-name'] || `${siteName} CMS`);
 	let cmsDir = slugify(flags['cms-dir'] || 'cms', 'cms');
-	let webDir = slugify(flags['web-dir'] || 'web', 'web');
+	let websiteDir = slugify(flags['website-dir'] || flags['web-dir'] || 'website', 'website');
 	let deployMode = flags['workers-dev'] ? 'workers-dev' : flags['site-domain'] ? 'custom-domain' : 'workers-dev';
 	let subdomain = String(flags.subdomain || '').toLowerCase().replace(/\.workers\.dev$/, '');
 	let siteDomain = normalizeDomain(flags['site-domain'] || '');
 	let cmsDomain = normalizeDomain(flags['cms-domain'] || '');
 	let cmsWorkerName = slugify(flags['cms-worker'] || `${projectDirName}-${cmsDir}`, 'noruj-cms');
-	let siteWorkerName = slugify(flags['site-worker'] || `${projectDirName}-${webDir}`, 'noruj-cms-site');
+	let siteWorkerName = slugify(flags['site-worker'] || `${projectDirName}-${websiteDir}`, 'noruj-cms-site');
 	let d1Name = slugify(flags['d1-name'] || cmsWorkerName, 'noruj-cms');
 	let r2Bucket = String(flags['r2-bucket'] || '').trim();
 	let ownerEmail = String(flags['owner-email'] || 'you@example.com').trim();
@@ -100,10 +100,10 @@ async function main() {
 			siteName = await ask('Public site brand name', siteName);
 			appName = await ask('CMS / Workspace name', `${siteName} CMS`);
 			cmsDir = slugify(await ask('Backend / CMS folder name', cmsDir), 'cms');
-			webDir = slugify(await ask('Frontend / Site folder name', webDir), 'web');
+			websiteDir = slugify(await ask('Frontend / Website folder name', websiteDir), 'website');
 
-			if (cmsDir === webDir) {
-				console.error('CMS folder name and Site folder name must be different.');
+			if (cmsDir === websiteDir) {
+				console.error('CMS folder name and Website folder name must be different.');
 				process.exit(1);
 			}
 
@@ -156,12 +156,22 @@ async function main() {
 	mkdirSync(targetDir, { recursive: true });
 	cpSync(bundledTemplate, targetDir, { recursive: true });
 
-	// Rename cms/ and web/ folders if the user chose custom names
-	if (cmsDir !== 'cms' && existsSync(resolve(targetDir, 'cms'))) {
+	// Rename apps/cms and apps/website (or legacy cms/ and web/) folders if the user chose custom names
+	if (existsSync(resolve(targetDir, 'apps', 'cms'))) {
+		const targetCmsDir = resolve(targetDir, cmsDir);
+		if (targetCmsDir !== resolve(targetDir, 'apps', 'cms')) {
+			renameSync(resolve(targetDir, 'apps', 'cms'), targetCmsDir);
+		}
+	} else if (cmsDir !== 'cms' && existsSync(resolve(targetDir, 'cms'))) {
 		renameSync(resolve(targetDir, 'cms'), resolve(targetDir, cmsDir));
 	}
-	if (webDir !== 'web' && existsSync(resolve(targetDir, 'web'))) {
-		renameSync(resolve(targetDir, 'web'), resolve(targetDir, webDir));
+	if (existsSync(resolve(targetDir, 'apps', 'website'))) {
+		const targetWebsiteDir = resolve(targetDir, websiteDir);
+		if (targetWebsiteDir !== resolve(targetDir, 'apps', 'website')) {
+			renameSync(resolve(targetDir, 'apps', 'website'), targetWebsiteDir);
+		}
+	} else if (websiteDir !== 'web' && existsSync(resolve(targetDir, 'web'))) {
+		renameSync(resolve(targetDir, 'web'), resolve(targetDir, websiteDir));
 	}
 
 	// Update root package.json scripts to use chosen folder names
@@ -171,13 +181,15 @@ async function main() {
 		rootPkg.name = slugify(projectDirName, 'my-noruj-cms');
 		rootPkg.scripts = {
 			...rootPkg.scripts,
-			'install:all': `npm --prefix ${cmsDir} install && npm --prefix ${webDir} install`,
+			'install:all': `npm --prefix ${cmsDir} install && npm --prefix ${websiteDir} install`,
 			'install:cms': `npm --prefix ${cmsDir} install`,
-			'install:web': `npm --prefix ${webDir} install`,
+			'install:website': `npm --prefix ${websiteDir} install`,
+			'install:web': `npm --prefix ${websiteDir} install`,
 			'dev:cms': `npm --prefix ${cmsDir} run dev -- --port 5173`,
-			'dev:web': `npm --prefix ${webDir} run dev -- --port 5174`,
-			check: `npm --prefix ${cmsDir} run check && npm --prefix ${webDir} run check`,
-			build: `npm --prefix ${cmsDir} run build && npm --prefix ${webDir} run build`
+			'dev:website': `npm --prefix ${websiteDir} run dev -- --port 5174`,
+			'dev:web': `npm --prefix ${websiteDir} run dev -- --port 5174`,
+			check: `npm --prefix ${cmsDir} run check && npm --prefix ${websiteDir} run check`,
+			build: `npm --prefix ${cmsDir} run build && npm --prefix ${websiteDir} run build`
 		};
 		writeFileSync(rootPkgPath, JSON.stringify(rootPkg, null, '\t') + '\n', 'utf8');
 	}
@@ -187,7 +199,7 @@ async function main() {
 		appName,
 		siteName,
 		cmsDir,
-		webDir,
+		websiteDir,
 		deployMode,
 		siteDomain,
 		cmsDomain,
@@ -213,14 +225,14 @@ async function main() {
 	].join('\n') + '\n';
 	writeFileSync(resolve(targetDir, cmsDir, '.env.production'), cmsEnv, 'utf8');
 
-	const webEnv = [
+	const websiteEnv = [
 		`PUBLIC_BASE_URL=${siteUrl}`,
 		`CMS_API_URL=${cmsUrl}`,
 		'PUBLIC_TURNSTILE_SITE_KEY=REPLACE_WITH_TURNSTILE_SITE_KEY',
 		'TURNSTILE_SECRET_KEY=REPLACE_WITH_TURNSTILE_SECRET_KEY',
 		'YOUTUBE_API_KEY=REPLACE_WITH_YOUTUBE_API_KEY'
 	].join('\n') + '\n';
-	writeFileSync(resolve(targetDir, webDir, '.env.production'), webEnv, 'utf8');
+	writeFileSync(resolve(targetDir, websiteDir, '.env.production'), websiteEnv, 'utf8');
 
 	// Copy .dev.vars.example -> .dev.vars for local CMS dev if present
 	const devVarsExample = resolve(targetDir, cmsDir, '.dev.vars.example');
@@ -232,7 +244,7 @@ async function main() {
 	if (installDeps) {
 		console.log('\nInstalling dependencies...');
 		spawnSync('npm', ['--prefix', cmsDir, 'install'], { cwd: targetDir, stdio: 'inherit' });
-		spawnSync('npm', ['--prefix', webDir, 'install'], { cwd: targetDir, stdio: 'inherit' });
+		spawnSync('npm', ['--prefix', websiteDir, 'install'], { cwd: targetDir, stdio: 'inherit' });
 	}
 
 	console.log('\n✓ Noruj CMS project ready!');

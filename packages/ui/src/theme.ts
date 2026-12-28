@@ -3,10 +3,20 @@ import type { SiteTemplateId } from './templates.js';
 export type ThemeMode = 'system' | 'light' | 'dark';
 export type ThemeAccent = 'terracotta' | 'blue' | 'emerald' | 'violet' | 'amber' | 'rose';
 
+export interface SiteDesignTokens {
+	accentColor?: string;
+	bgColor?: string;
+	surfaceColor?: string;
+	textColor?: string;
+	radius?: 'none' | 'sm' | 'md' | 'lg' | 'xl';
+	fontPreset?: 'default' | 'sans' | 'serif' | 'mono';
+}
+
 export interface SiteTheme {
 	accent: ThemeAccent;
 	defaultMode: ThemeMode;
 	template?: SiteTemplateId;
+	designTokens?: SiteDesignTokens;
 	updatedAt: number | null;
 }
 
@@ -105,4 +115,67 @@ export function getAccentOption(id: ThemeAccent): AccentOption {
 
 export function themeColorForMode(mode: ThemeMode | 'light' | 'dark'): string {
 	return mode === 'dark' ? THEME_COLOR_DARK : THEME_COLOR_LIGHT;
+}
+
+const HEX_COLOR_RE = /^#[0-9a-fA-F]{3,8}$/;
+const VALID_RADII = new Set(['none', 'sm', 'md', 'lg', 'xl']);
+const VALID_FONT_PRESETS = new Set(['default', 'sans', 'serif', 'mono']);
+
+const RADIUS_VALUES: Record<NonNullable<SiteDesignTokens['radius']>, string> = {
+	none: '0px',
+	sm: '4px',
+	md: '8px',
+	lg: '14px',
+	xl: '20px'
+};
+
+const FONT_PRESET_VALUES: Record<Exclude<NonNullable<SiteDesignTokens['fontPreset']>, 'default'>, string> = {
+	sans: '"Inter Variable", Inter, ui-sans-serif, system-ui, sans-serif',
+	serif: '"Instrument Serif", Georgia, Cambria, serif',
+	mono: '"JetBrains Mono", ui-monospace, SFMono-Regular, monospace'
+};
+
+/** Strictly sanitizes CSP-safe custom design tokens (hex colors, radius preset, font preset). */
+export function sanitizeDesignTokens(raw: unknown): SiteDesignTokens {
+	if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+	const input = raw as Record<string, unknown>;
+	const out: SiteDesignTokens = {};
+	for (const key of ['accentColor', 'bgColor', 'surfaceColor', 'textColor'] as const) {
+		const val = input[key];
+		if (typeof val === 'string' && HEX_COLOR_RE.test(val.trim())) {
+			out[key] = val.trim().toLowerCase();
+		}
+	}
+	if (typeof input.radius === 'string' && VALID_RADII.has(input.radius)) {
+		out.radius = input.radius as SiteDesignTokens['radius'];
+	}
+	if (typeof input.fontPreset === 'string' && VALID_FONT_PRESETS.has(input.fontPreset)) {
+		out.fontPreset = input.fontPreset as SiteDesignTokens['fontPreset'];
+	}
+	return out;
+}
+
+/** Converts sanitized design tokens into safe inline CSS custom properties. */
+export function designTokensToStyle(tokens: SiteDesignTokens | undefined): string {
+	if (!tokens) return '';
+	const decls: string[] = [];
+	if (tokens.accentColor && HEX_COLOR_RE.test(tokens.accentColor)) {
+		decls.push(`--accent:${tokens.accentColor}`);
+	}
+	if (tokens.bgColor && HEX_COLOR_RE.test(tokens.bgColor)) {
+		decls.push(`--bg:${tokens.bgColor}`);
+	}
+	if (tokens.surfaceColor && HEX_COLOR_RE.test(tokens.surfaceColor)) {
+		decls.push(`--surface:${tokens.surfaceColor}`);
+	}
+	if (tokens.textColor && HEX_COLOR_RE.test(tokens.textColor)) {
+		decls.push(`--text:${tokens.textColor}`);
+	}
+	if (tokens.radius && tokens.radius in RADIUS_VALUES) {
+		decls.push(`--radius:${RADIUS_VALUES[tokens.radius]}`);
+	}
+	if (tokens.fontPreset && tokens.fontPreset !== 'default' && tokens.fontPreset in FONT_PRESET_VALUES) {
+		decls.push(`--font-sans:${FONT_PRESET_VALUES[tokens.fontPreset]}`);
+	}
+	return decls.join(';');
 }

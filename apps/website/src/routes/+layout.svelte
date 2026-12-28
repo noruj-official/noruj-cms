@@ -21,7 +21,6 @@
 	import "@fontsource/jetbrains-mono/500.css";
 	import "../lib/styles/app.css";
 	import { page } from "$app/state";
-	import { SITE } from "#lib/shared/site";
 
 	let { data, children } = $props();
 	let open = $state(false);
@@ -44,7 +43,7 @@
 	const logoAltText = $derived(brand.logoAlt || brand.name);
 
 	const currentYear = new Date().getFullYear();
-	const footerTagline = $derived(brand.tagline || "");
+	const footerTagline = $derived(footer.tagline?.trim() || brand.tagline || "");
 	const footerCopyright = $derived(
 		footer.copyright
 			? footer.copyright.replaceAll("{year}", String(currentYear))
@@ -168,6 +167,10 @@
 <svelte:head>
 	{#if brand.faviconUrl}
 		<link rel="icon" href={brand.faviconUrl} type={faviconType} />
+		<link rel="apple-touch-icon" href={brand.faviconUrl} />
+	{:else}
+		<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+		<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 	{/if}
 	{#if social.rssEnabled}
 		<link rel="alternate" type="application/rss+xml" title={`${brand.name} RSS Feed`} href="/rss.xml" />
@@ -349,12 +352,10 @@
 		{@render children()}
 	</main>
 
-	{#if data.customFooter}
-		{#if hasCustomFooter}
-			<footer class="site-footer">
-				<PageBlocks blocks={data.customFooter.blocks} siteData={chromeSiteData} />
-			</footer>
-		{/if}
+	{#if hasCustomFooter && data.customFooter}
+		<footer class="site-footer">
+			<PageBlocks blocks={data.customFooter.blocks} siteData={chromeSiteData} />
+		</footer>
 	{:else}
 	<footer class="site-footer">
 		<div class="container footer-inner">

@@ -14,13 +14,13 @@ function loadSiteConfig() {
 
 const cfg = loadSiteConfig();
 const cmsDir = cfg.cmsDir || 'apps/cms';
-const webDir = cfg.webDir || 'apps/web';
+const websiteDir = cfg.websiteDir || cfg.webDir || 'apps/website';
 const cmsPort = process.env.CMS_PORT || '5173';
-const webPort = process.env.WEB_PORT || '5174';
+const websitePort = process.env.WEBSITE_PORT || process.env.WEB_PORT || '5174';
 
 const apps = [
 	{ name: 'cms', color: '\x1b[36m', cwd: cmsDir, args: ['run', 'dev', '--', '--port', cmsPort] },
-	{ name: 'web', color: '\x1b[33m', cwd: webDir, args: ['run', 'dev', '--', '--port', webPort] }
+	{ name: 'website', color: '\x1b[33m', cwd: websiteDir, args: ['run', 'dev', '--', '--port', websitePort] }
 ];
 
 const reset = '\x1b[0m';
@@ -47,7 +47,7 @@ for (const app of apps) {
 		env: {
 			...process.env,
 			CMS_API_URL: `http://localhost:${cmsPort}`,
-			SITE_URL: `http://localhost:${webPort}`
+			SITE_URL: `http://localhost:${websitePort}`
 		},
 		stdio: ['ignore', 'pipe', 'pipe']
 	});
@@ -63,7 +63,7 @@ for (const app of apps) {
 
 console.log('Starting Noruj CMS apps in parallel:');
 console.log(`  ${cmsDir}/ -> http://localhost:${cmsPort}`);
-console.log(`  ${webDir}/ -> http://localhost:${webPort} (syncs from http://localhost:${cmsPort})`);
+console.log(`  ${websiteDir}/ -> http://localhost:${websitePort} (syncs from http://localhost:${cmsPort})`);
 
 const shutdown = () => {
 	for (const child of children) {

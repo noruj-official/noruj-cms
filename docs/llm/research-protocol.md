@@ -5,8 +5,8 @@ Every AI model working in this monorepo (regardless of vendor or size) should fo
 ## 1. Check Installed Versions First
 
 Never assume a package version. Inspect the target app's `package.json` before writing code:
-- `cms/package.json`
-- `web/package.json`
+- `apps/cms/package.json`
+- `apps/website/package.json`
 
 Key fast-moving dependencies in this repo:
 - `svelte` (5.x), `@sveltejs/kit` (3.x), `vite` (8.x)

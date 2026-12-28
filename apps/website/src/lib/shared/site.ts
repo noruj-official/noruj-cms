@@ -1,7 +1,7 @@
 export const SITE = {
 	name: "Noruj CMS",
 	tagline: "Build. Track. Publish.",
-	title: "Noruj CMS — Open-Source Workspace & Public Site",
+	title: "Noruj CMS - Open-Source Workspace & Public Site",
 	description:
 		"A fast, edge-native personal workspace, project tracker, and public publishing site built on Cloudflare Workers and SvelteKit.",
 	author: "Your Name",
@@ -32,7 +32,7 @@ export const VIDEO_ERAS = [
 ] as const;
 
 export const START_HERE = {
-	title: "Welcome — start here",
+	title: "Welcome - start here",
 	href: "https://www.youtube.com/",
 	note: "",
 } as const;

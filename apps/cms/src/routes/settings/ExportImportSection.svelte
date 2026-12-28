@@ -120,7 +120,7 @@
 		</span>
 		<div>
 			<h2 id="export-title" class="text-base font-semibold tracking-tight text-text">Export</h2>
-			<p class="text-xs text-muted">Your data is yours — download a full JSON backup or a portable ZIP.</p>
+			<p class="text-xs text-muted">Your data is yours - download a full JSON backup or a portable ZIP.</p>
 		</div>
 	</div>
 	<div class="mt-4 grid gap-3 sm:grid-cols-2">
@@ -213,7 +213,7 @@
 
 	<div class="mt-4 rounded-xl border border-dashed border-border bg-surface-alt/30 p-4">
 		<label for="import-files" class="text-sm font-medium text-text">Batch import (up to {MAX_FILES} files)</label>
-		<p class="mt-1 text-xs text-muted">Mix <code class="font-mono">.md</code>, <code class="font-mono">.txt</code>, and <code class="font-mono">.csv</code> files — each becomes its own page.</p>
+		<p class="mt-1 text-xs text-muted">Mix <code class="font-mono">.md</code>, <code class="font-mono">.txt</code>, and <code class="font-mono">.csv</code> files, each becomes its own page.</p>
 		<input
 			id="import-files"
 			type="file"

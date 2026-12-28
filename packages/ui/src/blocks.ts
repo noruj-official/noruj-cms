@@ -976,7 +976,7 @@ export function createDefaultBlock(type: BlockType): PageBlock {
 				hidden: false,
 				spacing: 'md',
 				style: 'editorial',
-				text: 'Good tools disappear into the work — leaving clarity, speed, and room to think.',
+				text: 'Good tools disappear into the work, leaving clarity, speed, and room to think.',
 				author: 'Editorial Team',
 				role: 'Studio Note'
 			};

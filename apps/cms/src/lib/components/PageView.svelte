@@ -482,7 +482,7 @@
 		el.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
 	}
 
-	const stateLabel: Record<SaveState, string> = { saved: 'Saved', dirty: 'Unsaved changes…', saving: 'Saving…', error: 'Save failed — will retry' };
+	const stateLabel: Record<SaveState, string> = { saved: 'Saved', dirty: 'Unsaved changes…', saving: 'Saving…', error: 'Save failed, will retry' };
 	const stateBadgeClass: Record<SaveState, string> = {
 		saved: 'bg-surface-alt/70 text-muted',
 		dirty: 'bg-accent-soft/80 text-accent',
@@ -595,7 +595,7 @@
 		<input bind:this={coverInput} type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/avif" class="hidden" data-testid="cover-input" onchange={(e) => { popover = null; void uploadCover(e.currentTarget.files?.[0]); e.currentTarget.value = ''; }} />
 		{#if !trashed}
 			{#if page.kind === 'doc'}
-				<button type="button" class={btn} title={isLive ? `Live on ${pageState.data.siteHost}/lab — click to update` : `Publish publicly to ${pageState.data.siteHost}/lab`} onclick={() => (publishOpen = true)} data-testid="publish-lab-button">
+				<button type="button" class={btn} title={isLive ? `Live on ${pageState.data.siteHost}/lab - click to update` : `Publish publicly to ${pageState.data.siteHost}/lab`} onclick={() => (publishOpen = true)} data-testid="publish-lab-button">
 					<Globe size={13} class="shrink-0" aria-hidden="true" />
 					<span>Publish</span>
 					{#if isLive}

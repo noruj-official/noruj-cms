@@ -30,9 +30,10 @@ const EXCLUDE_NAMES = new Set([
 ]);
 
 const INCLUDE_ROOT = [
-	'cms',
-	'web',
+	'apps/cms',
+	'apps/website',
 	'packages/ui',
+	'packages/mcp',
 	'scripts',
 	'docs',
 	'package.json',

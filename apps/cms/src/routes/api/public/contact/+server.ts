@@ -2,6 +2,8 @@ import { error, json } from '@sveltejs/kit';
 import { env } from 'cloudflare:workers';
 import { z } from 'zod';
 import { parseBody } from '#lib/server/http.js';
+import { getIntegrationSecret } from '#lib/server/integrations/registry.js';
+import { publicSiteOwnerEmail } from '#lib/server/public-owner.js';
 import type { RequestHandler } from './$types';
 
 const RATE_WINDOW_MS = 60 * 60 * 1000; // 1 hour
@@ -13,7 +15,8 @@ const contactSchema = z
 		email: z.string().trim().email('Please enter a valid email').max(200),
 		topic: z.enum(['general', 'collaboration', 'project', 'youtube']).optional().default('general'),
 		message: z.string().trim().min(10, 'Message must be at least 10 characters').max(3000),
-		website: z.string().max(200).optional().default('') // honeypot
+		website: z.string().max(200).optional().default(''), // honeypot
+		turnstileToken: z.string().trim().max(4096).optional().default('')
 	})
 	.strict();
 
@@ -27,12 +30,45 @@ export const OPTIONS: RequestHandler = async () => {
 	return new Response(null, { status: 204, headers: corsHeaders });
 };
 
+async function verifyTurnstileIfConfigured(token: string, remoteIp: string): Promise<boolean> {
+	const owner = await env.DB.prepare('SELECT id FROM "user" WHERE email = ?1 COLLATE NOCASE LIMIT 1')
+		.bind(publicSiteOwnerEmail())
+		.first<{ id: string }>()
+		.catch(() => null);
+	if (!owner) return true;
+
+	const secret = await getIntegrationSecret(owner.id, 'lab-publisher', 'TURNSTILE_SECRET_KEY').catch(
+		() => null
+	);
+	if (!secret) return true;
+	if (!token) return false;
+
+	const body = new URLSearchParams({ secret, response: token });
+	if (remoteIp) body.set('remoteip', remoteIp);
+	const res = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+		method: 'POST',
+		body,
+		signal: AbortSignal.timeout(5000)
+	});
+	if (!res.ok) return false;
+	const result = (await res.json()) as { success?: boolean };
+	return Boolean(result.success);
+}
+
 export const POST: RequestHandler = async (event) => {
 	const data = await parseBody(event, contactSchema, 8_000);
 
 	// Honeypot triggered: pretend success without storing spam.
 	if (data.website.trim().length > 0) {
 		return json({ ok: true }, { status: 201, headers: corsHeaders });
+	}
+
+	const turnstileOk = await verifyTurnstileIfConfigured(
+		data.turnstileToken,
+		event.request.headers.get('cf-connecting-ip') ?? ''
+	);
+	if (!turnstileOk) {
+		error(403, 'Verification failed. Please refresh and try again.');
 	}
 
 	const email = data.email.toLowerCase();

@@ -104,7 +104,7 @@
 		</div>
 
 		<div>
-			<h2 class="font-serif text-3xl leading-tight tracking-tight text-white">Think, build, publish — faster.</h2>
+			<h2 class="font-serif text-3xl leading-tight tracking-tight text-white">Think, build, publish, faster.</h2>
 			<p class="mt-2 max-w-sm text-sm leading-relaxed text-white/60">
 				One fast, Cloudflare-native workspace for your docs, boards, media, and public website.
 			</p>

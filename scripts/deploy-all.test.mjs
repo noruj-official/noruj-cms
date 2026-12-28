@@ -32,7 +32,7 @@ function fixture(t, env = rootEnv) {
 		cmsUrl: 'https://cms.example.test', siteUrl: 'https://site.example.test'
 	}));
 	writeFileSync(join(cwd, '.env'), env);
-	for (const app of ['cms', 'web']) {
+	for (const app of ['cms', 'website']) {
 		const dir = join(cwd, 'apps', app);
 		mkdirSync(dir, { recursive: true });
 		writeFileSync(join(dir, '.env.production'), 'GOOGLE_CLIENT_SECRET=stale');
@@ -66,20 +66,20 @@ test('deployment uses only the current root .env and isolates each Worker', (t) 
 	const { status, stdout, stderr, calls } = fixture(t)();
 	assert.equal(status, 0, stderr);
 	assert.doesNotMatch(stdout + stderr, /literal|test-secret|Owner@example|never-sync/);
-	const [cms, web] = calls.filter((call) => call.action === 'deploy');
+	const [cms, website] = calls.filter((call) => call.action === 'deploy');
 	assert.deepEqual(cms.secrets, {
 		BETTER_AUTH_SECRET: 'literal $VAL # = secret',
 		GOOGLE_CLIENT_ID: 'test-client', GOOGLE_CLIENT_SECRET: 'test-secret',
 		ADMIN_EMAIL: 'Owner@example.test', ALLOWED_EMAILS: 'owner@example.test', YOUTUBE_API_KEY: 'videos'
 	});
-	assert.deepEqual(web.secrets, {
+	assert.deepEqual(website.secrets, {
 		PUBLIC_BASE_URL: 'https://site.example.test', TURNSTILE_SECRET_KEY: 'turnstile'
 	});
 	assert.equal(cms.CMS_URL, 'https://cms.example.test');
-	assert.equal(cms.SITE_URL, web.PUBLIC_BASE_URL);
-	assert.equal(web.CMS_API_URL, 'https://api.example.test');
+	assert.equal(cms.SITE_URL, website.PUBLIC_BASE_URL);
+	assert.equal(website.CMS_API_URL, 'https://api.example.test');
 	const builds = calls.filter((call) => call.action === 'build');
-	for (const [index, worker] of [cms, web].entries()) {
+	for (const [index, worker] of [cms, website].entries()) {
 		assert.equal(builds[index].NORUJ_SECRET_KEYS, Object.keys(worker.secrets).join(','));
 		assert.equal(worker.mode, 0o600);
 		assert.ok(!existsSync(worker.file));
