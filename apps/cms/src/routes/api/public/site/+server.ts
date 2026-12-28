@@ -4,11 +4,12 @@ import { getPublicSiteContent } from '#lib/server/site-content.js';
 import { getPublicSitePageSummaries } from '#lib/server/site-pages.js';
 import { getPublicSiteRedirects } from '#lib/server/site-redirects.js';
 import { getPublicTaxonomyLabels, getPublicYouTubeConfig } from '#lib/server/site-settings.js';
+import { getPublicIntegrationPolicies } from '#lib/server/integrations/registry.js';
 import { getPublicSiteTheme } from '#lib/server/site-theme.js';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ request, setHeaders }) => {
-	const [routes, categories, categoryLabels, theme, youtube, content, redirects, pages] =
+	const [routes, categories, categoryLabels, theme, youtube, content, redirects, pages, integrations] =
 		await Promise.all([
 			listSiteRoutes(env.DB, { publishedOnly: true }),
 			listLabCategories(env.DB, { publishedOnly: true }),
@@ -17,9 +18,11 @@ export const GET: RequestHandler = async ({ request, setHeaders }) => {
 			getPublicYouTubeConfig(env.DB),
 			getPublicSiteContent(env.DB),
 			getPublicSiteRedirects(env.DB),
-			getPublicSitePageSummaries(env.DB)
+			getPublicSitePageSummaries(env.DB),
+			getPublicIntegrationPolicies(env.DB)
 		]);
 
+	const youtubePolicyEnabled = integrations.some((i) => i.id === 'youtube');
 	const payload = {
 		routes,
 		navRoutes: routes.filter((r) => r.visibleInNav),
@@ -30,10 +33,14 @@ export const GET: RequestHandler = async ({ request, setHeaders }) => {
 			defaultMode: theme.defaultMode,
 			template: theme.template ?? 'editorial-lab'
 		},
-		youtube,
+		youtube: {
+			...youtube,
+			enabled: youtube.enabled && youtubePolicyEnabled
+		},
 		content,
 		redirects,
-		pages
+		pages,
+		integrations
 	};
 
 	const body = JSON.stringify(payload);

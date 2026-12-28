@@ -1,4 +1,5 @@
 import { env } from 'cloudflare:workers';
+import { isIntegrationEnabled } from '#lib/server/integrations/registry.js';
 import { recordMcpRequest } from '#lib/server/mcp-usage.js';
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
@@ -56,6 +57,12 @@ function isFailure(response: Awaited<ReturnType<typeof handleJsonRpcMessage>>) {
 export const POST: RequestHandler = async ({ request }) => {
 	const user = await resolveMcpBearerUser(request);
 	if (!user) return unauthorized(request, 'Valid OAuth Bearer token required for Noruj CMS MCP.');
+	if (!(await isIntegrationEnabled(user.id, 'mcp'))) {
+		return json(
+			{ jsonrpc: '2.0', id: null, error: { code: -32003, message: 'MCP integration is disabled.' } },
+			{ status: 403, headers: { ...CORS_HEADERS, 'cache-control': 'no-store' } }
+		);
+	}
 
 	let failed = true;
 	try {

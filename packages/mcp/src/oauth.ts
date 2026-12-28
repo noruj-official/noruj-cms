@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { isMcpOwnerEmail } from '#lib/server/allowlist.js';
+import { SERVER_DESCRIPTION, SERVER_TITLE } from './context.js';
 
 export const MCP_SCOPE_ALL = 'cms:all';
 export const MCP_SCOPE_READ = 'cms:read';
@@ -103,12 +104,15 @@ export function normalizeResourceUri(raw: string | null | undefined, fallback: s
 export function getProtectedResourceMetadata(requestOrigin?: string) {
 	const issuer = getMcpIssuer(requestOrigin);
 	const resource = `${issuer}/mcp`;
+	const displayName = env.APP_NAME || SERVER_TITLE;
 	return {
 		resource,
 		authorization_servers: [issuer],
 		scopes_supported: [...SUPPORTED_SCOPES],
 		bearer_methods_supported: ['header'],
-		resource_name: `${env.APP_NAME || 'Noruj CMS'} MCP`,
+		resource_name: displayName,
+		resource_description: SERVER_DESCRIPTION,
+		description: SERVER_DESCRIPTION,
 		resource_documentation: `${issuer}/mcp/authorize`
 	};
 }

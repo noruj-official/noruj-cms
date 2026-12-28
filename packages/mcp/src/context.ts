@@ -13,7 +13,10 @@ import { listPages } from '#lib/server/workspace.js';
 import type { McpUser } from './oauth.js';
 
 export const SERVER_NAME = 'noruj-cms';
+export const SERVER_TITLE = 'Noruj CMS';
 export const SERVER_VERSION = '1.0.0';
+export const SERVER_DESCRIPTION =
+	'Manage workspace docs, projects, site builder pages, themes, and publishing in Noruj CMS.';
 
 export const SERVER_INSTRUCTIONS = `You are connected to the unified **Noruj CMS** production MCP server.
 

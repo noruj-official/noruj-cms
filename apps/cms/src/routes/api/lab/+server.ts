@@ -3,6 +3,7 @@ import { env } from 'cloudflare:workers';
 import { z } from 'zod';
 import { labPublishInputSchema, labStatusSchema } from '#lib/lab.js';
 import { parseBody, requireUser } from '#lib/server/http.js';
+import { requireIntegration } from '#lib/server/integrations/registry.js';
 import {
 	deleteLabEntry,
 	getLabEntryBySourcePage,
@@ -19,7 +20,8 @@ const statusPatchSchema = z.object({
 });
 
 export const GET: RequestHandler = async (event) => {
-	requireUser(event);
+	const user = requireUser(event);
+	await requireIntegration(user.id, 'lab-publisher', 'Lab Publisher');
 	const sourceRowId = event.url.searchParams.get('sourceRowId');
 	if (sourceRowId) {
 		const entry = await getLabEntryBySourceRow(env.DB, sourceRowId);
@@ -36,6 +38,7 @@ export const GET: RequestHandler = async (event) => {
 
 export const POST: RequestHandler = async (event) => {
 	const user = requireUser(event);
+	await requireIntegration(user.id, 'lab-publisher', 'Lab Publisher');
 	const input = await parseBody(event, labPublishInputSchema);
 	const entry = await publishLabEntry(env.DB, user.id, input);
 	return json({ entry });

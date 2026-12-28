@@ -9,6 +9,7 @@ import { createAuth } from '#lib/server/auth.js';
 import { isThemeAccent, THEME_COLOR_DARK, THEME_COLOR_LIGHT } from '#ui/theme.js';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+const SIGNED_WEBHOOK_RE = /^\/api\/public\/integrations\/[a-z0-9][a-z0-9-]{1,47}\/webhook$/;
 
 // SvelteKit 3 passes every error here. Errors raised with `error(status, message)` carry a message we wrote and
 // framework errors (404 routes) carry a safe one, so both keep their defaults (returning nothing); an error returned
@@ -40,12 +41,13 @@ function withSecurityHeaders(
 }
 
 export const handle: Handle = async ({ event, resolve }) => {
+	const { pathname } = event.url;
+	const isSignedWebhook = event.request.method === 'POST' && SIGNED_WEBHOOK_RE.test(pathname);
 	// Run before any session lookup, including for public endpoints.
-	if (isForbiddenForm(event.request)) {
+	if (!isSignedWebhook && isForbiddenForm(event.request)) {
 		return withSecurityHeaders(new Response('Forbidden', { status: 403 }), { defaultPrivateNoStore: true });
 	}
 	const auth = createAuth();
-	const { pathname } = event.url;
 	const isAuthApi = pathname.startsWith('/api/auth/');
 	const isMcpProtocol =
 		pathname === '/mcp' ||
@@ -68,8 +70,8 @@ export const handle: Handle = async ({ event, resolve }) => {
 		!isAuthApi;
 
 	// CSRF defence in depth for cookie-authenticated mutations: a browser always sends Origin on cross-origin
-	// writes. (Cookies are also SameSite=Lax.) Exempt stateless OAuth/MCP Bearer-token endpoints.
-	if (!SAFE_METHODS.has(event.request.method) && !isMcpProtocol) {
+	// writes. (Cookies are also SameSite=Lax.) Exempt stateless OAuth/MCP Bearer-token and signed webhook endpoints.
+	if (!SAFE_METHODS.has(event.request.method) && !isMcpProtocol && !isSignedWebhook) {
 		const origin = event.request.headers.get('origin');
 		const secFetchSite = event.request.headers.get('sec-fetch-site');
 		if (

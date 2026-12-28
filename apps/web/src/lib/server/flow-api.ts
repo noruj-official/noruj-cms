@@ -64,6 +64,11 @@ import {
 	type SiteTemplateId,
 } from "#ui/templates.js";
 import {
+	sanitizeCspPolicy,
+	sanitizePermissionsPolicy,
+	type PublicIntegrationPolicy
+} from "#ui/integrations.js";
+import {
 	sanitizePageBlocks,
 	sanitizePageSeo,
 	type SitePageRecord,
@@ -168,6 +173,7 @@ export type FlowSiteData = {
 	youtube: { enabled: boolean; channelHandle: string; routeSlug: string };
 	content: SiteContent;
 	redirects: SiteRedirectRule[];
+	integrations: PublicIntegrationPolicy[];
 };
 
 export async function fetchFlowSite(): Promise<FlowSiteData> {
@@ -188,6 +194,7 @@ export async function fetchFlowSite(): Promise<FlowSiteData> {
 			youtube?: { enabled?: boolean; channelHandle?: string; routeSlug?: string };
 			content?: unknown;
 			redirects?: SiteRedirectRule[];
+			integrations?: unknown;
 		};
 		const routes = data.routes ?? [];
 		const visible = data.navRoutes ?? routes.filter((r) => r.visibleInNav);
@@ -235,6 +242,20 @@ export async function fetchFlowSite(): Promise<FlowSiteData> {
 			},
 			content,
 			redirects,
+			integrations: Array.isArray(data.integrations)
+				? data.integrations
+						.filter((item): item is Record<string, unknown> => Boolean(item && typeof item === "object"))
+						.map((item) => ({
+							id: typeof item.id === "string" ? item.id : "",
+							version: typeof item.version === "string" ? item.version : "1.0.0",
+							csp: sanitizeCspPolicy(item.csp),
+							permissionsPolicy: sanitizePermissionsPolicy(item.permissionsPolicy),
+							publicRoutes: Array.isArray(item.publicRoutes)
+								? item.publicRoutes.filter((r): r is string => typeof r === "string" && r.startsWith("/"))
+								: [],
+						}))
+						.filter((item) => Boolean(item.id))
+				: [],
 		};
 	} catch (cause) {
 		console.error("[web] CMS site configuration unavailable", cause instanceof Error ? cause.name : "unknown");

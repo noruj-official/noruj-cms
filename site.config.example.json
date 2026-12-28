@@ -12,5 +12,14 @@
 	"cmsUrl": "http://localhost:5173",
 	"accountId": "",
 	"d1Name": "noruj-cms",
-	"r2Bucket": ""
+	"r2Bucket": "",
+	"integrations": [
+		"youtube",
+		"ai-rag",
+		"mcp",
+		"lab-publisher",
+		"projects",
+		"reminders",
+		"storage-r2"
+	]
 }

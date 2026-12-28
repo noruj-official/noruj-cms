@@ -2,11 +2,16 @@ import { building } from "$app/env";
 import { redirect } from "@sveltejs/kit";
 import type { Handle, HandleServerError } from "@sveltejs/kit/hooks";
 import { getFlowBaseUrl } from "#lib/server/cms-url";
-import { fetchFlowSite, type SiteRedirectRule } from "#lib/server/flow-api";
+import { fetchFlowSite, type FlowSiteData, type SiteRedirectRule } from "#lib/server/flow-api";
+import {
+	mergeCspOrigins,
+	mergePermissionsPolicy,
+	type PublicIntegrationPolicy,
+} from "#ui/integrations.js";
 
 const REDIRECT_CACHE_TTL_MS = 60_000;
 const REDIRECT_FAILURE_BACKOFF_MS = 5_000;
-let cachedRedirects: { rules: SiteRedirectRule[]; expiresAt: number } | null = null;
+let cachedSite: { site: FlowSiteData | null; rules: SiteRedirectRule[]; integrations: PublicIntegrationPolicy[]; expiresAt: number } | null = null;
 
 function shouldSkipRedirectLookup(pathname: string): boolean {
 	return (
@@ -38,55 +43,83 @@ function normalizePath(pathname: string): string {
 	return collapsed.length > 1 && collapsed.endsWith("/") ? collapsed.slice(0, -1) : collapsed;
 }
 
-async function getCmsRedirects(locals: App.Locals): Promise<SiteRedirectRule[]> {
-	if (building) return [];
+async function getCmsRedirects(locals: App.Locals): Promise<{ rules: SiteRedirectRule[]; integrations: PublicIntegrationPolicy[] }> {
+	if (building) return { rules: [], integrations: [] };
 	const now = Date.now();
-	if (cachedRedirects && cachedRedirects.expiresAt > now) {
-		return cachedRedirects.rules;
+	if (cachedSite && cachedSite.expiresAt > now) {
+		if (cachedSite.site) locals.site = cachedSite.site;
+		return { rules: cachedSite.rules, integrations: cachedSite.integrations };
 	}
 	try {
 		const site = await fetchFlowSite();
 		locals.site = site;
 		const rules = site.redirects ?? [];
-		cachedRedirects = { rules, expiresAt: now + REDIRECT_CACHE_TTL_MS };
-		return rules;
+		const integrations = site.integrations ?? [];
+		cachedSite = { site, rules, integrations, expiresAt: now + REDIRECT_CACHE_TTL_MS };
+		return { rules, integrations };
 	} catch {
-		const fallbackRules = cachedRedirects?.rules ?? [];
-		cachedRedirects = { rules: fallbackRules, expiresAt: now + REDIRECT_FAILURE_BACKOFF_MS };
-		return fallbackRules;
+		const fallbackSite = cachedSite?.site ?? null;
+		const fallbackRules = cachedSite?.rules ?? [];
+		const fallbackIntegrations = cachedSite?.integrations ?? [];
+		if (fallbackSite) locals.site = fallbackSite;
+		cachedSite = { site: fallbackSite, rules: fallbackRules, integrations: fallbackIntegrations, expiresAt: now + REDIRECT_FAILURE_BACKOFF_MS };
+		return { rules: fallbackRules, integrations: fallbackIntegrations };
 	}
 }
 
-function buildSecurityHeaders(): Record<string, string> {
+function buildSecurityHeaders(integrations: PublicIntegrationPolicy[] = []): Record<string, string> {
 	const flowOrigin = new URL(getFlowBaseUrl()).origin;
+	const scriptSrc = mergeCspOrigins(
+		["'self'", "'unsafe-inline'"],
+		integrations.flatMap((i) => i.csp.scriptSrc ?? []),
+	);
+	const imgSrc = mergeCspOrigins(
+		["'self'", "data:", "https:", flowOrigin],
+		integrations.flatMap((i) => i.csp.imgSrc ?? []),
+	);
+	const connectSrc = mergeCspOrigins(
+		["'self'", flowOrigin],
+		integrations.flatMap((i) => i.csp.connectSrc ?? []),
+	);
+	const frameSrc = mergeCspOrigins(
+		[],
+		integrations.flatMap((i) => i.csp.frameSrc ?? []),
+	);
+	const permissionsPolicy = mergePermissionsPolicy(
+		{ camera: "()", microphone: "()", geolocation: "()", payment: "()" },
+		integrations.flatMap((i) => i.permissionsPolicy ?? []),
+	);
+	const directives = [
+		"default-src 'self'",
+		`script-src ${scriptSrc.join(" ")}`,
+		"style-src 'self' 'unsafe-inline'",
+		`img-src ${imgSrc.join(" ")}`,
+		"font-src 'self' data:",
+		`connect-src ${connectSrc.join(" ")}`,
+		`frame-src ${frameSrc.length ? frameSrc.join(" ") : "'none'"}`,
+		"object-src 'none'",
+		"base-uri 'self'",
+		"frame-ancestors 'self'",
+		"form-action 'self'",
+	];
 	return {
 		"x-content-type-options": "nosniff",
 		"referrer-policy": "strict-origin-when-cross-origin",
 		"x-frame-options": "SAMEORIGIN",
-		"permissions-policy": "camera=(), microphone=(), geolocation=()",
-		"content-security-policy": [
-			"default-src 'self'",
-			"script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com",
-			"style-src 'self' 'unsafe-inline'",
-			"img-src 'self' data: https: " + flowOrigin,
-			"font-src 'self' data:",
-			`connect-src 'self' ${flowOrigin} https://challenges.cloudflare.com`,
-			"frame-src https://www.youtube-nocookie.com https://challenges.cloudflare.com",
-			"object-src 'none'",
-			"base-uri 'self'",
-			"frame-ancestors 'self'",
-			"form-action 'self'",
-		].join("; "),
+		"permissions-policy": permissionsPolicy,
+		"content-security-policy": directives.join("; "),
 	};
 }
 
 export const handle: Handle = async ({ event, resolve }) => {
+	let activeIntegrations: PublicIntegrationPolicy[] = cachedSite?.integrations ?? [];
 	if (
 		(event.request.method === "GET" || event.request.method === "HEAD") &&
 		!shouldSkipRedirectLookup(event.url.pathname)
 	) {
 		const norm = normalizePath(event.url.pathname);
-		const rules = await getCmsRedirects(event.locals);
+		const { rules, integrations } = await getCmsRedirects(event.locals);
+		activeIntegrations = integrations;
 		const match = rules.find((r) => r.fromPath === norm);
 		if (match && isSafeRedirectTarget(match.toPath)) {
 			const target = match.toPath.startsWith("/") ? `${match.toPath}${event.url.search}` : match.toPath;
@@ -97,7 +130,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 	}
 
 	const response = await resolve(event);
-	const headers = buildSecurityHeaders();
+	const headers = buildSecurityHeaders(activeIntegrations);
 	if (response.status >= 500) response.headers.set("cache-control", "no-store");
 	if (event.url.protocol === "https:") {
 		headers["strict-transport-security"] = "max-age=31536000; includeSubDomains";

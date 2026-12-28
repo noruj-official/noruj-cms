@@ -17,6 +17,7 @@
 		"./motion": "./src/motion.ts",
 		"./styles": "./src/styles.ts",
 		"./blocks": "./src/blocks.ts",
+		"./integrations": "./src/integrations.ts",
 		"./components/*": "./src/components/*"
 	},
 	"peerDependencies": {

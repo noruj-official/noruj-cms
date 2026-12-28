@@ -210,6 +210,17 @@ async function main() {
 		siteUrl = `https://${siteWorkerName}.${subdomain}.workers.dev`;
 	}
 
+	const INTEGRATION_PRESETS = {
+		minimal: ['lab-publisher'],
+		creator: ['youtube', 'lab-publisher', 'storage-r2'],
+		full: ['youtube', 'ai-rag', 'mcp', 'lab-publisher', 'projects', 'reminders', 'storage-r2']
+	};
+	const presetArg = String(flags.preset ?? '').toLowerCase();
+	const preset = presetArg in INTEGRATION_PRESETS ? presetArg : 'full';
+	const integrations = Array.isArray(current.integrations) && !presetArg
+		? current.integrations
+		: INTEGRATION_PRESETS[preset];
+
 	const config = {
 		appName,
 		siteName,
@@ -224,7 +235,8 @@ async function main() {
 		d1Name,
 		r2Bucket,
 		siteWorkerName,
-		cmsWorkerName
+		cmsWorkerName,
+		integrations
 	};
 
 	console.log('\nPlanned configuration:');
@@ -232,6 +244,7 @@ async function main() {
 	console.log(`  CMS app:      ${cmsUrl}   (dir: ${cmsDir}/, worker: ${config.cmsWorkerName})`);
 	console.log(`  Brand / App:  ${siteName} / ${appName}`);
 	console.log(`  D1 Database:  ${d1Name}${r2Bucket ? `   R2 Bucket: ${r2Bucket}` : '   (R2 skipped)'}`);
+	console.log(`  Integrations: ${integrations.join(', ')}`);
 
 	if (dryRun) {
 		console.log('\n[dry-run] Would write site.config.json and scaffold missing keys in root .env.');

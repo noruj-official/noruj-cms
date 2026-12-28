@@ -3,11 +3,13 @@ import {
 	MCP_PROMPTS,
 	MCP_RESOURCES,
 	readMcpResource,
+	SERVER_DESCRIPTION,
 	SERVER_INSTRUCTIONS,
 	SERVER_NAME,
+	SERVER_TITLE,
 	SERVER_VERSION
 } from './context.js';
-import type { McpUser } from './oauth.js';
+import { getMcpIssuer, type McpUser } from './oauth.js';
 import { callMcpTool, listToolsForClient } from './tools.js';
 
 export const SUPPORTED_PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'] as const;
@@ -71,7 +73,10 @@ export async function handleJsonRpcMessage(
 				},
 				serverInfo: {
 					name: SERVER_NAME,
-					version: SERVER_VERSION
+					title: SERVER_TITLE,
+					version: SERVER_VERSION,
+					description: SERVER_DESCRIPTION,
+					websiteUrl: getMcpIssuer()
 				},
 				instructions: SERVER_INSTRUCTIONS
 			});
