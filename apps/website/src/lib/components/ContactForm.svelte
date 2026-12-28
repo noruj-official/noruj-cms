@@ -3,16 +3,39 @@
 	import Loader2 from "@lucide/svelte/icons/loader-2";
 	import Send from "@lucide/svelte/icons/send";
 
-	let { author = "us" }: { author?: string } = $props();
+	let { author = "us", turnstileSiteKey = "" }: { author?: string; turnstileSiteKey?: string } = $props();
 
 	let name = $state("");
 	let email = $state("");
 	let topic = $state<"general" | "collaboration" | "project" | "youtube">("general");
 	let message = $state("");
 	let website = $state(""); // honeypot
+	let turnstileToken = $state("");
 	let submitting = $state(false);
 	let sent = $state(false);
 	let errorMsg = $state("");
+
+	function attachTurnstileCallbacks(_node: HTMLElement) {
+		if (typeof window === "undefined") return;
+		const w = window as typeof window & {
+			onTurnstileSuccess?: (token: string) => void;
+			onTurnstileExpired?: () => void;
+		};
+		const prevSuccess = w.onTurnstileSuccess;
+		const prevExpired = w.onTurnstileExpired;
+		w.onTurnstileSuccess = (token: string) => {
+			turnstileToken = token;
+		};
+		w.onTurnstileExpired = () => {
+			turnstileToken = "";
+		};
+		return () => {
+			if (prevSuccess !== undefined) w.onTurnstileSuccess = prevSuccess;
+			else delete w.onTurnstileSuccess;
+			if (prevExpired !== undefined) w.onTurnstileExpired = prevExpired;
+			else delete w.onTurnstileExpired;
+		};
+	}
 
 	async function handleSubmit(e: SubmitEvent) {
 		e.preventDefault();
@@ -21,10 +44,23 @@
 		sent = false;
 		submitting = true;
 		try {
+			const form = e.currentTarget as HTMLFormElement | null;
+			let resolvedTurnstileToken = turnstileToken;
+			if (!resolvedTurnstileToken && form) {
+				const input = form.querySelector<HTMLInputElement>('input[name="cf-turnstile-response"]');
+				if (input?.value) resolvedTurnstileToken = input.value;
+			}
 			const res = await fetch("/api/contact", {
 				method: "POST",
 				headers: { "content-type": "application/json" },
-				body: JSON.stringify({ name, email, topic, message, website }),
+				body: JSON.stringify({
+					name,
+					email,
+					topic,
+					message,
+					website,
+					turnstileToken: resolvedTurnstileToken,
+				}),
 			});
 			if (!res.ok) {
 				const data = (await res.json().catch(() => null)) as { message?: string } | null;
@@ -37,6 +73,7 @@
 			topic = "general";
 			message = "";
 			website = "";
+			turnstileToken = "";
 		} catch {
 			errorMsg = "Network error while sending message. Please try again.";
 		} finally {
@@ -104,6 +141,16 @@
 			placeholder="Write your message (at least 10 characters)…"
 		></textarea>
 	</label>
+
+	{#if turnstileSiteKey}
+		<div
+			class="cf-turnstile"
+			data-sitekey={turnstileSiteKey}
+			data-callback="onTurnstileSuccess"
+			data-expired-callback="onTurnstileExpired"
+			{@attach attachTurnstileCallbacks}
+		></div>
+	{/if}
 
 	<div>
 		<button type="submit" class="btn btn-primary" disabled={submitting}>

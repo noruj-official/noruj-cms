@@ -7,6 +7,7 @@
 		Check,
 		Command,
 		Copy,
+		Eye,
 		ExternalLink,
 		Settings,
 		Video,
@@ -52,6 +53,10 @@
 	import { DEFAULT_SITE_TEMPLATE, getSiteTemplate } from '#ui/templates.js';
 	import { DEFAULT_SITE_THEME, getAccentOption, type SiteTheme } from '#ui/theme.js';
 	import BlockCatalogPanel from './BlockCatalogPanel.svelte';
+	import { CUSTOM_CHROME_SLUGS } from '#ui/custom-blocks.js';
+	import { previewPath } from '#ui/preview-path.js';
+	import { canCompact, compactSections, reviewPage } from '#ui/page-review.js';
+	import PageHistory from './PageHistory.svelte';
 	import BlockInspector from './BlockInspector.svelte';
 	import BlocksOutlinePanel from './BlocksOutlinePanel.svelte';
 	import BuilderCommandPalette from './BuilderCommandPalette.svelte';
@@ -71,8 +76,7 @@
 	}
 
 	function routePathFor(slug: string): string {
-		if (slug === 'home') return '/';
-		return `/${slug}`;
+		return previewPath(slug, data.youtube.routeSlug);
 	}
 
 	function resolveInitialPageId(list: SitePageRecord[], param: string | null): string | null {
@@ -125,6 +129,8 @@
 	let statusMsg = $state<string | null>(null);
 	let errorMsg = $state<string | null>(null);
 	let dirty = $state(false);
+	let openingPreview = $state(false);
+	let beforeEdits: SitePageRecord | null = null;
 
 	// Undo / Redo snapshot stack for blocks
 	let undoStack = $state<PageBlock[][]>([]);
@@ -135,7 +141,7 @@
 
 	// Guard navigation away when there are unsaved changes
 	beforeNavigate(({ cancel }) => {
-		if (dirty && !saving) {
+		if (dirty || saving) {
 			if (!confirm('You have unsaved changes on this page. Leave without saving?')) {
 				cancel();
 			}
@@ -143,7 +149,7 @@
 	});
 
 	function handleBeforeUnload(e: BeforeUnloadEvent) {
-		if (dirty && !saving) {
+		if (dirty || saving) {
 			e.preventDefault();
 		}
 	}
@@ -155,6 +161,8 @@
 		deleteTargetId ? pages.find((p) => p.id === deleteTargetId) ?? null : activePage
 	);
 	const currentBlocks = $derived(activePage?.blocks ?? []);
+	const findings = $derived(reviewPage(currentBlocks));
+	const roomyCount = $derived(currentBlocks.filter(canCompact).length);
 	const selectedBlock = $derived(
 		selectedBlockId ? currentBlocks.find((b) => b.id === selectedBlockId) ?? null : null
 	);
@@ -162,7 +170,7 @@
 	const pageOptions = $derived(
 		pages.map((p) => ({
 			value: p.id,
-			label: `${p.status === 'published' ? '●' : '○'} ${p.title}`
+			label: `${p.status === 'published' ? '●' : p.liveSlug ? '◐' : '○'} ${p.title}`
 		}))
 	);
 
@@ -204,7 +212,7 @@
 
 	const previewSiteData = $derived.by(() => {
 		const navLinks = pages
-			.filter((p) => p.showInNav && !p.slug.startsWith('_'))
+			.filter((p) => (p.status === 'published' || p.liveSlug) && p.showInNav && !p.slug.startsWith('_'))
 			.map((p) => ({
 				label: p.title,
 				href: p.slug === 'home' ? '/' : `/${p.slug}`
@@ -259,6 +267,11 @@
 	}
 
 	function performSwitchPage(nextId: string) {
+		if (dirty && beforeEdits) {
+			const original = beforeEdits;
+			pages = pages.map(p => p.id === original.id ? original : p);
+		}
+		beforeEdits = null;
 		activePageId = nextId;
 		selectedBlockId = null;
 		insertAtIndex = null;
@@ -276,6 +289,7 @@
 
 	function switchPage(nextId: string) {
 		if (nextId === activePageId) return;
+		if (saving) return flashStatus('Wait for the current save to finish.');
 		if (dirty) {
 			pendingSwitchPageId = nextId;
 			discardConfirmOpen = true;
@@ -323,6 +337,7 @@
 		if (recordUndo) {
 			pushUndoSnapshot(pages[idx].blocks);
 		}
+		if (!dirty) beforeEdits = clonePlain(pages[idx]);
 		const updated = updater(pages[idx]);
 		pages = pages.map((p, i) => (i === idx ? updated : p));
 		dirty = true;
@@ -474,6 +489,12 @@
 		}, true);
 	}
 
+	function compactPage() {
+		if (!roomyCount) return;
+		mutateActivePage(p => ({ ...p, blocks: compactSections(p.blocks) }), true);
+		flashStatus('Spacing changed locally. Use Undo to revert.');
+	}
+
 	function toggleBlockHidden(id: string) {
 		mutateActivePage(
 			(p) => ({
@@ -536,7 +557,7 @@
 		}
 		if (mod && e.key.toLowerCase() === 's') {
 			e.preventDefault();
-			if (activePage) void savePage(activePage.status);
+			if (activePage && dirty) void savePage('draft');
 			return;
 		}
 
@@ -577,7 +598,7 @@
 	}
 
 	async function createPage(payload: { title: string; slug: string; blocks: PageBlock[] }) {
-		if (creatingPage) return;
+		if (creatingPage || saving) return;
 		creatingPage = true;
 		createError = null;
 		try {
@@ -596,11 +617,7 @@
 			});
 			const created = res.page;
 			pages = [...pages, created];
-			activePageId = created.id;
-			selectedBlockId = created.blocks[0]?.id ?? null;
-			undoStack = [];
-			redoStack = [];
-			dirty = false;
+			switchPage(created.id);
 			newPageOpen = false;
 			flashStatus(`Created “${created.title}”.`);
 		} catch (e) {
@@ -610,15 +627,66 @@
 		}
 	}
 
-	async function savePage(targetStatus?: PageStatus) {
-		if (!activePage || saving) return;
+	async function openSavedPreview() {
+		if (!activePage || openingPreview || dirty || saving) return;
+		const tab = window.open('about:blank', '_blank');
+		if (!tab) return flashError('Allow pop-ups to open a preview.');
+		tab.opener = null;
+		openingPreview = true;
+		try {
+			const result = await api<{ previewPath: string }>('/api/web/preview-token', {
+				method: 'POST',
+				json: {
+					slug: activePage.slug,
+					pageId: activePage.id,
+					kind: CUSTOM_CHROME_SLUGS.has(activePage.slug) ? 'chrome' : 'page'
+				}
+			});
+			tab.location.replace(data.siteUrl + result.previewPath);
+		} catch (cause) {
+			tab.close();
+			flashError(cause instanceof Error ? cause.message : 'Could not open preview.');
+		} finally {
+			openingPreview = false;
+		}
+	}
+
+	async function restoreVersion(revision: number) {
+		if (!activePage || dirty || saving || creatingPage || deletingPage) return;
+		const original = activePage;
+		saving = true;
+		try {
+			const { page: restored } = await api<{ page: SitePageRecord }>(`/api/site/pages/${original.id}/revisions`, {
+				method: 'POST', json: { revision, expectedUpdatedAt: original.updatedAt }
+			});
+			if (activePage !== original) {
+				beforeEdits = restored;
+				pages = pages.map(p => p.id === restored.id ? { ...p, updatedAt: restored.updatedAt, status: restored.status } : p);
+				flashStatus('Restored the draft. Your later edits are still unsaved.');
+				return;
+			}
+			pages = pages.map(p => p.id === restored.id ? restored : p);
+			performSwitchPage(restored.id);
+			flashStatus('Restored as a draft. Preview before publishing.');
+		} catch (cause) {
+			flashError(cause instanceof Error ? cause.message : 'Could not restore version.');
+		} finally {
+			saving = false;
+		}
+	}
+
+	async function savePage(targetStatus: PageStatus) {
+		if (!activePage || saving || creatingPage || deletingPage) return;
+		if (activePage.status === 'published' && !dirty && targetStatus === 'draft') return;
 		saving = true;
 		errorMsg = null;
-		const nextStatus: PageStatus = targetStatus ?? activePage.status;
+		const submitted = activePage;
+		const nextStatus = targetStatus;
 		try {
 			const res = await api<{ page: SitePageRecord }>(`/api/site/pages/${activePage.id}`, {
 				method: 'PATCH',
 				json: {
+					expectedUpdatedAt: activePage.updatedAt,
 					title: activePage.title,
 					slug: activePage.slug,
 					description: activePage.description,
@@ -630,7 +698,14 @@
 				}
 			});
 			const saved = res.page;
-			pages = pages.map((p) => (p.id === saved.id ? saved : p));
+			const changed = activePage !== submitted;
+			pages = pages.map((p) => p.id !== saved.id ? p : p === submitted ? saved :
+				{ ...p, status: saved.status, liveSlug: saved.liveSlug, updatedAt: saved.updatedAt, publishedAt: saved.publishedAt });
+			beforeEdits = changed ? saved : null;
+			if (changed) {
+				flashStatus('Saved the earlier version. Later edits are still unsaved.');
+				return;
+			}
 			dirty = false;
 			flashStatus(
 				nextStatus === 'published'
@@ -645,7 +720,7 @@
 	}
 
 	async function duplicatePage(source: SitePageRecord) {
-		if (creatingPage || isSystemPage(source)) return;
+		if (creatingPage || saving || isSystemPage(source)) return;
 		creatingPage = true;
 		try {
 			const baseSlug = `${source.slug}-copy`.slice(0, 56);
@@ -675,11 +750,7 @@
 			});
 			const created = res.page;
 			pages = [...pages, created];
-			activePageId = created.id;
-			selectedBlockId = null;
-			undoStack = [];
-			redoStack = [];
-			dirty = false;
+			switchPage(created.id);
 			flashStatus(`Duplicated “${source.title}”.`);
 		} catch (e) {
 			flashError(e instanceof Error ? e.message : 'Failed to duplicate page.');
@@ -696,7 +767,7 @@
 
 	async function deleteActivePage() {
 		const target = deleteTargetPage;
-		if (!target || isSystemPage(target) || deletingPage) return;
+		if (!target || isSystemPage(target) || deletingPage || saving) return;
 		deletingPage = true;
 		const deletedTitle = target.title;
 		const deletedId = target.id;
@@ -764,7 +835,7 @@
 					ariaLabel="Select page"
 					size="sm"
 					onValueChange={switchPage}
-					class="w-48 sm:w-56"
+					class="w-36 sm:w-56"
 					testId="builder-page-select"
 				/>
 			{:else}
@@ -815,7 +886,7 @@
 						]}
 						aria-hidden="true"
 					></span>
-					{activePage.status === 'published' ? 'Published' : 'Draft'}
+					{activePage.status === 'published' ? 'Published' : activePage.liveSlug ? 'Live + draft' : 'Draft'}
 				</span>
 				{#if dirty}
 					<Tooltip text="Unsaved changes">
@@ -924,14 +995,14 @@
 		</div>
 
 		<!-- Right: Status & Actions -->
-		<div class="flex items-center gap-2">
+		<div class="flex min-w-0 flex-wrap items-center gap-1.5">
 			{#if statusMsg}
 				<span role="status" class="hidden items-center gap-1 text-xs font-medium text-emerald-700 lg:inline-flex dark:text-emerald-300">
 					<Check size={13} aria-hidden="true" />
 					{statusMsg}
 				</span>
 			{:else if errorMsg}
-				<span role="alert" class="hidden max-w-[200px] truncate text-xs font-medium text-red-600 lg:inline-flex dark:text-red-400">
+				<span role="alert" class="hidden max-w-xs text-xs font-medium text-red-600 lg:inline-flex dark:text-red-400">
 					{errorMsg}
 				</span>
 			{/if}
@@ -955,10 +1026,10 @@
 					</button>
 				</Tooltip>
 
-				{#if activePage.status === 'published' && activePage.slug}
+				{#if activePage.liveSlug}
 					<Tooltip text="Open live page">
 						<a
-							href={`${data.siteUrl}${routePathFor(activePage.slug)}`}
+							href={`${data.siteUrl}${routePathFor(activePage.liveSlug)}`}
 							target="_blank"
 							rel="noopener noreferrer"
 							aria-label="Open live page"
@@ -969,9 +1040,23 @@
 					</Tooltip>
 				{/if}
 
+				{#if activePage.status === 'draft' && data.canManage}
+					<Tooltip text={dirty ? 'Save your draft before previewing' : 'Preview saved draft in a new tab'}>
+						<button
+							type="button"
+							disabled={dirty || openingPreview || saving}
+							onclick={openSavedPreview}
+							aria-label="Preview saved draft in a new tab"
+							data-testid="builder-preview-draft-btn"
+							class="grid size-8 cursor-pointer place-items-center rounded-lg border border-border text-muted hover:bg-surface-alt disabled:opacity-50"
+						>
+							<Eye size={14} aria-hidden="true" />
+						</button>
+					</Tooltip>
+				{/if}
 				<button
 					type="button"
-					disabled={saving}
+					disabled={saving || !dirty}
 					onclick={() => void savePage('draft')}
 					class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 text-xs font-medium text-text transition-colors hover:border-border-strong hover:bg-surface-alt disabled:opacity-60"
 					data-testid="builder-save-draft-btn"
@@ -992,7 +1077,7 @@
 					data-testid="builder-publish-btn"
 				>
 					<Send size={13} aria-hidden="true" />
-					<span>Publish</span>
+					<span>{activePage.liveSlug ? 'Update live' : 'Publish'}</span>
 				</button>
 
 				{#if !activeIsSystem}
@@ -1017,6 +1102,8 @@
 		<p role="alert" class="border-b border-red-500/30 bg-red-500/10 px-4 py-1.5 text-xs font-medium text-red-700 lg:hidden dark:text-red-300">
 			{errorMsg}
 		</p>
+	{:else if statusMsg}
+		<p role="status" class="border-b border-border bg-surface-alt px-4 py-2 text-xs text-text lg:hidden">{statusMsg}</p>
 	{/if}
 
 	<!-- 3-Pane Studio Workspace -->
@@ -1194,6 +1281,7 @@
 			{:else}
 				<div
 					data-template={siteTheme.template ?? DEFAULT_SITE_TEMPLATE}
+					style:container="studio / inline-size"
 					data-accent={siteTheme.accent}
 					data-theme-mode={previewDark ? 'dark' : 'light'}
 					style={previewStyleVars}
@@ -1249,7 +1337,7 @@
 								? content?.header?.announcementText || ''
 								: ''}
 						>
-							<div class="p-4 sm:p-6">
+							<div class={viewport === 'mobile' ? 'p-2' : 'p-4 sm:p-6'}>
 								<PageBlocks
 									blocks={currentBlocks}
 									siteData={previewSiteData}
@@ -1276,7 +1364,7 @@
 							</div>
 						</CanvasChromeFrame>
 					{:else}
-						<div class="p-4 sm:p-6">
+						<div class={viewport === 'mobile' ? 'p-2' : 'p-4 sm:p-6'}>
 							<PageBlocks
 								blocks={currentBlocks}
 								siteData={previewSiteData}
@@ -1357,7 +1445,12 @@
 						</div>
 					</div>
 					<div class="min-h-0 flex-1 overflow-y-auto">
-						<BlockInspector block={selectedBlock} onUpdate={updateBlock} />
+						{#key selectedBlock.id}
+							{#each findings.filter(item => item.blockId === selectedBlock?.id) as finding, i (i)}
+								<p class="border-b border-border bg-surface-alt px-4 py-2 text-xs leading-relaxed text-text">{finding.message}</p>
+							{/each}
+							<BlockInspector block={selectedBlock} onUpdate={updateBlock} />
+						{/key}
 					</div>
 				{:else}
 					<div class="flex shrink-0 items-center justify-between border-b border-border px-4 py-2.5">
@@ -1372,6 +1465,35 @@
 						</button>
 					</div>
 					<div class="min-h-0 flex-1 overflow-y-auto">
+						{#key activePage.id + ':' + activePage.updatedAt}
+							<PageHistory page={activePage} {dirty} {saving} onRestore={restoreVersion} />
+						{/key}
+						{#if roomyCount || findings.length}
+							<section class="space-y-2 border-b border-border p-4 text-xs" aria-label="Page review">
+								<h3 class="font-semibold text-text">Page review</h3>
+								{#if roomyCount}
+									<p class="leading-relaxed text-muted">Reduce outer padding on {roomyCount} {roomyCount === 1 ? 'section' : 'sections'} to 12px per side on mobile and 20px on larger screens.</p>
+									<button type="button" onclick={compactPage} data-testid="builder-compact-spacing"
+										class="w-full cursor-pointer rounded-md border border-border px-3 py-2 font-medium text-text hover:bg-surface-alt">
+										Use compact spacing
+									</button>
+								{/if}
+								{#if findings.length}
+									<details>
+										<summary class="cursor-pointer py-1 text-muted">{findings.length} {findings.length === 1 ? 'suggestion' : 'suggestions'}</summary>
+										{#each findings as finding, i (i)}
+											<button
+												type="button"
+												onclick={() => selectAndScrollToBlock(finding.blockId)}
+												class="block w-full cursor-pointer border-t border-border py-2 text-left leading-relaxed text-text hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset"
+											>
+												<strong>Block {finding.index + 1}</strong> · {finding.message}
+											</button>
+										{/each}
+									</details>
+								{/if}
+							</section>
+						{/if}
 						<PageSeoInspector
 							title={activePage.title}
 							slug={activePage.slug}
@@ -1429,7 +1551,8 @@
 	onSetViewport={(vp) => (viewport = vp)}
 	onToggleDark={() => (previewDark = !previewDark)}
 	onToggleChrome={() => (showChrome = !showChrome)}
-	onSaveDraft={() => { if (activePage) void savePage('draft'); }}
+	published={Boolean(activePage?.liveSlug)}
+	onSaveDraft={() => { if (activePage && dirty) void savePage('draft'); }}
 	onPublish={() => { if (activePage) void savePage('published'); }}
 />
 
@@ -1441,7 +1564,7 @@
 	bind:open={deleteConfirmOpen}
 	title="Delete page?"
 	message={deleteTargetPage
-		? `Permanently delete “${deleteTargetPage.title}” (${routePathFor(deleteTargetPage.slug)}) and all of its blocks?`
+		? `Permanently delete “${deleteTargetPage.title}” (${routePathFor(deleteTargetPage.slug)}) including its draft and publication history?`
 		: ''}
 	confirmLabel="Delete page"
 	danger

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Copy, Eye, EyeOff, Plus, Trash2, X } from '@lucide/svelte';
+	import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CheckCircle2, Copy, Eye, EyeOff, Plus, Trash2, X } from '@lucide/svelte';
 	import { Popover } from 'bits-ui';
 	import { cubicOut } from 'svelte/easing';
 	import { fly } from 'svelte/transition';
@@ -343,6 +343,22 @@
 													}}
 												/>
 												{#if !readonly}
+													{#if property.type === 'select'}
+														<button
+															type="button"
+															class={[
+																'rounded-md p-1 transition-colors hover:bg-surface max-sm:min-h-10',
+																opt.isComplete ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted hover:text-text'
+															]}
+															aria-label="Mark {opt.name} as completed state"
+															aria-pressed={Boolean(opt.isComplete)}
+															title={opt.isComplete ? 'Counts as completed' : 'Mark as completed state'}
+															onclick={() => store.updateOption(property.id, opt.id, { isComplete: !opt.isComplete })}
+															data-testid="db-option-complete"
+														>
+															<CheckCircle2 size={12} aria-hidden="true" />
+														</button>
+													{/if}
 													<button
 														type="button"
 														class={iconBtn}

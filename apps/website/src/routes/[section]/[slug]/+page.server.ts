@@ -63,6 +63,7 @@ export const load: PageServerLoad = async ({ params, url, setHeaders, parent }) 
 			entry: Omit<LabEntryView, "publishedAt" | "createdAt" | "updatedAt"> & RawDates;
 			categoryLabel?: string;
 		};
+		if (!data.entry || data.entry.slug !== params.slug) error(404, "Preview does not match this entry");
 		const entry = hydrateDates(data.entry);
 		return {
 			route,

@@ -25,9 +25,9 @@ test.afterAll(async () => {
 
 // ---------------------------------------------------------------------------------------------- helpers
 
-type Page = { id: string; title: string; icon: string | null; kind: 'doc' | 'database'; parent_id: string | null; content: any; schema: any; trashed_at: number | null };
-type Summary = { id: string; name: string; description: string; kind: 'doc' | 'database'; icon: string | null; builtin: boolean; created_at: number | null };
-type Used = { id: string; kind: 'doc' | 'database'; title: string; url: string };
+type Page = { id: string; title: string; icon: string | null; kind: 'doc' | 'project'; parent_id: string | null; content: any; schema: any; trashed_at: number | null };
+type Summary = { id: string; name: string; description: string; kind: 'doc' | 'project'; icon: string | null; builtin: boolean; created_at: number | null };
+type Used = { id: string; kind: 'doc' | 'project'; title: string; url: string };
 type Row = { id: string; props: Record<string, unknown>; content: unknown; position: number };
 
 async function create(ctx: APIRequestContext, data: object): Promise<Page> {
@@ -130,7 +130,7 @@ test.describe('built-in templates', () => {
 			expect(t.id).toMatch(/^builtin-[a-z0-9-]+$/);
 			expect(t.name.length).toBeGreaterThan(2);
 			expect(t.description.length).toBeGreaterThan(10);
-			expect(['doc', 'database']).toContain(t.kind);
+			expect(['doc', 'project']).toContain(t.kind);
 		}
 		const names = builtin.map((t) => t.name);
 		for (const n of ['Meeting notes', 'Weekly plan', 'Daily journal', 'Project brief', 'Decision log', 'Reading list', 'Task tracker', 'Habit tracker', 'Travel plan', 'Personal CRM', 'Study notes', 'Getting started']) expect(names).toContain(n);
@@ -245,7 +245,7 @@ test.describe('built-in templates', () => {
 		expect((await get(me, dbChild.id)).parent_id).toBe(parent.id);
 
 		const theirs = track(other, await create(other, { kind: 'doc', title: uniq('theirs') }));
-		const db = track(me, await create(me, { kind: 'database', title: uniq('a db') }));
+		const db = track(me, await create(me, { kind: 'project', title: uniq('a db') }));
 		const trashed = await create(me, { kind: 'doc', title: uniq('trashed parent') });
 		await me.delete(`/api/pages/${trashed.id}`);
 		cleanup.push(() => me.delete(`/api/pages/${trashed.id}?permanent=1`));
@@ -324,7 +324,7 @@ test.describe('your own templates', () => {
 
 	test('a database keeps its properties, options, views and rows (in order), and hidden values of deleted properties are left out', async () => {
 		const u = uniq('dbt');
-		const db = track(me, await create(me, { kind: 'database', title: `People ${u}`, icon: '👥' }));
+		const db = track(me, await create(me, { kind: 'project', title: `People ${u}`, icon: '👥' }));
 		const base = (await get(me, db.id)).schema;
 		const schema = { ...base, properties: [...base.properties, { id: 'gone', name: 'Gone', type: 'text' }, { id: 'done', name: 'Finished', type: 'checkbox' }] };
 		await patch(me, db.id, { schema });
@@ -336,7 +336,7 @@ test.describe('your own templates', () => {
 		await patch(me, db.id, { schema: kept }); // "Gone" is deleted; its values stay hidden in the rows
 
 		const saved = trackTemplate(me, await saveTemplate(me, { page_id: db.id, name: `People template ${u}` }));
-		expect(saved).toMatchObject({ kind: 'database', icon: '👥' });
+		expect(saved).toMatchObject({ kind: 'project', icon: '👥' });
 		const full = await templateOf(me, saved.id);
 		expect(full.payload.schema).toEqual(kept);
 		expect(full.payload.rows.map((r: any) => r.props.title)).toEqual([`Ada ${u}`, `Grace ${u}`, `Linus ${u}`]);
@@ -344,7 +344,7 @@ test.describe('your own templates', () => {
 
 		const used = track(me, await useTemplate(me, saved.id));
 		const page = await get(me, used.id);
-		expect(page).toMatchObject({ kind: 'database', title: `People ${u}`, icon: '👥' });
+		expect(page).toMatchObject({ kind: 'project', title: `People ${u}`, icon: '👥' });
 		expect(page.schema).toEqual(kept);
 		const rows = await rowsOf(me, used.id);
 		expect(rows.map((r) => r.props)).toEqual([
@@ -379,7 +379,7 @@ test.describe('your own templates', () => {
 			['name too long', { page_id: p.id, name: 'x'.repeat(101) }],
 			['blank name', { page_id: p.id, name: '   ' }],
 			['description too long', { page_id: p.id, description: 'x'.repeat(301) }],
-			['unknown field', { page_id: p.id, kind: 'database' }],
+			['unknown field', { page_id: p.id, kind: 'project' }],
 			['wrong types', { page_id: p.id, name: 5 }]
 		] as const) {
 			expect((await post(body)).status(), what).toBe(400);
@@ -499,7 +499,7 @@ test.describe('your own templates', () => {
 
 // ---------------------------------------------------------------------------------------------- the trash (API)
 
-type TrashItem = { id: string; parent_id: string | null; kind: 'doc' | 'database'; title: string; icon: string | null; trashed_at: number; descendants: number; rows: number };
+type TrashItem = { id: string; parent_id: string | null; kind: 'doc' | 'project'; title: string; icon: string | null; trashed_at: number; descendants: number; rows: number };
 const trashOf = async (ctx: APIRequestContext): Promise<{ items: TrashItem[]; total_pages: number }> => {
 	const r = await ctx.get('/api/trash/items');
 	expect(r.status(), await r.text()).toBe(200);
@@ -540,10 +540,10 @@ test.describe('the trash: details and "Restore all"', () => {
 		await sleep(20);
 		await trash(me, parent.id);
 		await sleep(20);
-		const db = track(me, await create(me, { kind: 'database', title: `D ${u}` }));
+		const db = track(me, await create(me, { kind: 'project', title: `D ${u}` }));
 		for (const t of ['one', 'two', 'three']) await addRow(me, db.id, { title: t });
 		await trash(me, db.id);
-		const empty = track(me, await create(me, { kind: 'database', title: `E ${u}` }));
+		const empty = track(me, await create(me, { kind: 'project', title: `E ${u}` }));
 		await trash(me, empty.id);
 		const t1 = Date.now();
 
@@ -551,8 +551,8 @@ test.describe('the trash: details and "Restore all"', () => {
 		const byId = new Map(items.map((i) => [i.id, i]));
 		expect(byId.get(parent.id)).toEqual({ id: parent.id, parent_id: null, kind: 'doc', title: `P ${u}`, icon: '🧺', trashed_at: expect.any(Number), descendants: 3, rows: 0 });
 		expect(byId.get(early.id), 'a page trashed earlier keeps its own entry').toMatchObject({ parent_id: parent.id, descendants: 0, rows: 0 });
-		expect(byId.get(db.id)).toMatchObject({ kind: 'database', descendants: 0, rows: 3 });
-		expect(byId.get(empty.id)).toMatchObject({ kind: 'database', rows: 0 });
+		expect(byId.get(db.id)).toMatchObject({ kind: 'project', descendants: 0, rows: 3 });
+		expect(byId.get(empty.id)).toMatchObject({ kind: 'project', rows: 0 });
 		for (const id of [parent.id, early.id, db.id, empty.id]) {
 			expect(byId.get(id)!.trashed_at, 'a timestamp from this test').toBeGreaterThanOrEqual(t0 - 2000);
 			expect(byId.get(id)!.trashed_at).toBeLessThanOrEqual(t1 + 2000);
@@ -585,7 +585,7 @@ test.describe('the trash: details and "Restore all"', () => {
 		const a2 = await create(other, { kind: 'doc', title: `A2 ${word}`, parent_id: a1.id });
 		const b = track(other, await create(other, { kind: 'doc', title: `B ${word}` }));
 		const b1 = await create(other, { kind: 'doc', title: `B1 ${word}`, parent_id: b.id });
-		const d = track(other, await create(other, { kind: 'database', title: `D ${word}` }));
+		const d = track(other, await create(other, { kind: 'project', title: `D ${word}` }));
 		await addRow(other, d.id, { title: `row ${word} one` });
 		await addRow(other, d.id, { title: `row ${word} two` });
 		const e = track(other, await create(other, { kind: 'doc', title: `E ${word}` }));
@@ -901,7 +901,7 @@ test.describe('export: HTML and plain text', () => {
 
 	test('formats are checked: a database is CSV only, a document has no CSV, anything else is refused', async () => {
 		const d = track(me, await create(me, { kind: 'doc', title: uniq('fmt doc') }));
-		const db = track(me, await create(me, { kind: 'database', title: uniq('fmt db') }));
+		const db = track(me, await create(me, { kind: 'project', title: uniq('fmt db') }));
 		for (const format of ['html', 'txt', 'md']) {
 			const r = await me.get(`/api/pages/${db.id}/export?format=${format}`);
 			expect(r.status(), `database as ${format}`).toBe(400);
@@ -952,7 +952,7 @@ test.describe('export: everything as a ZIP', () => {
 		await patch(other, notes.id, { content: doc({ type: 'heading', attrs: { level: 2 }, content: [text(`Heading ${u}`)] }, para(text('Body with '), text('bold', { type: 'bold' })), { type: 'image', attrs: { src: img.url, alt: 'pic' } }) });
 		for (let i = 0; i < 2; i++) track(other, await create(other, { kind: 'doc', title: `Same ${u}` }));
 		track(other, await create(other, { kind: 'doc', title: `../../${u}/..\\evil:name*?` }));
-		const table = track(other, await create(other, { kind: 'database', title: `Table ${u}` }));
+		const table = track(other, await create(other, { kind: 'project', title: `Table ${u}` }));
 		await addRow(other, table.id, { title: 'Plain row' });
 		await addRow(other, table.id, { title: 'Has, comma "and quotes"\nand a line break' });
 		const gone = await create(other, { kind: 'doc', title: `Gone ${u}` });
@@ -1070,7 +1070,7 @@ test.describe('import: plain text', () => {
 		expect(ok.status(), await ok.text()).toBe(201);
 		expect((await get(me, track(me, (await ok.json()) as { id: string }).id)).parent_id).toBe(parent.id);
 		const theirs = track(other, await create(other, { kind: 'doc', title: uniq('theirs') }));
-		const db = track(me, await create(me, { kind: 'database', title: uniq('db') }));
+		const db = track(me, await create(me, { kind: 'project', title: uniq('db') }));
 		for (const [what, id] of [['another user\u2019s page', theirs.id], ['a database', db.id], ['not an id', 'nope']] as const) expect((await importTxt(me, 'x', 'n.txt', id)).status(), what).toBe(400);
 		expect((await other.post(`/api/import/text?filename=a.txt&parent_id=${parent.id}`, { headers: { 'Content-Type': 'text/plain' }, data: 'x' })).status()).toBe(400);
 	});
@@ -1164,7 +1164,7 @@ test.describe('templates screen', () => {
 		await app.getByTestId('template-filter-database').click();
 		await expect(app.getByTestId('template-filter-database')).toHaveAttribute('aria-pressed', 'true');
 		await expect(cards).toHaveCount(4);
-		for (const c of await cards.all()) await expect(c).toHaveAttribute('data-kind', 'database');
+		for (const c of await cards.all()) await expect(c).toHaveAttribute('data-kind', 'project');
 		await app.getByTestId('template-filter-doc').click();
 		await expect(cards).toHaveCount(8);
 		for (const c of await cards.all()) await expect(c).toHaveAttribute('data-kind', 'doc');
@@ -1238,7 +1238,7 @@ test.describe('templates screen', () => {
 		await app.getByTestId('preview-use').click();
 		const id = track(me, { id: await openedPageId(app) }).id;
 		const page = await get(me, id);
-		expect(page).toMatchObject({ kind: 'database', title: (await templateOf(me, 'builtin-task-tracker')).payload.title }); // the page is named by the template's own title ("Tasks"), not the card's name
+		expect(page).toMatchObject({ kind: 'project', title: (await templateOf(me, 'builtin-task-tracker')).payload.title }); // the page is named by the template's own title ("Tasks"), not the card's name
 		expect((await rowsOf(me, id)).length).toBe(6);
 		await expect(app.getByTestId('title')).toHaveValue(page.title);
 	});
@@ -1454,11 +1454,11 @@ test.describe('trash screen: details and "Restore all"', () => {
 		await create(me, { kind: 'doc', title: `C2 ${u}`, parent_id: parent.id });
 		await create(me, { kind: 'doc', title: `G ${u}`, parent_id: c1.id });
 		await trash(me, parent.id);
-		const db = track(me, await create(me, { kind: 'database', title: `Table ${u}` }));
+		const db = track(me, await create(me, { kind: 'project', title: `Table ${u}` }));
 		await addRow(me, db.id, { title: 'a' });
 		await addRow(me, db.id, { title: 'b' });
 		await trash(me, db.id);
-		const empty = track(me, await create(me, { kind: 'database', title: `Empty ${u}` }));
+		const empty = track(me, await create(me, { kind: 'project', title: `Empty ${u}` }));
 		await trash(me, empty.id);
 		const lone = await trashedDoc(`Lone ${u}`);
 
@@ -1541,7 +1541,7 @@ test.describe('trash screen: details and "Restore all"', () => {
 		const u = uniq('RA');
 		const a = track(other, await create(other, { kind: 'doc', title: `First ${u}` }));
 		const child = await create(other, { kind: 'doc', title: `Child ${u}`, parent_id: a.id });
-		const b = track(other, await create(other, { kind: 'database', title: `Second ${u}` }));
+		const b = track(other, await create(other, { kind: 'project', title: `Second ${u}` }));
 		await addRow(other, b.id, { title: 'row' });
 		await trash(other, a.id);
 		await trash(other, b.id);
@@ -1721,7 +1721,7 @@ test.describe('settings: download everything, .txt and several files', () => {
 		expect(alpha).toMatchObject({ kind: 'doc', title: `Alpha heading ${u}` });
 		expect(beta).toMatchObject({ kind: 'doc', title: `Beta ${u}` });
 		expect(beta!.content).toEqual(doc(para(text('line one'), { type: 'hardBreak' }, text('line two')), para(text('second paragraph'))));
-		expect(gamma).toMatchObject({ kind: 'database', title: `Gamma ${u}` });
+		expect(gamma).toMatchObject({ kind: 'project', title: `Gamma ${u}` });
 		expect((await rowsOf(me, ids[2]!)).map((r) => r.props.title)).toEqual(['x', 'y']);
 
 		// the links open the pages

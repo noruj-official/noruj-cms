@@ -33,13 +33,12 @@ export const OPTIONS: RequestHandler = async () => {
 async function verifyTurnstileIfConfigured(token: string, remoteIp: string): Promise<boolean> {
 	const owner = await env.DB.prepare('SELECT id FROM "user" WHERE email = ?1 COLLATE NOCASE LIMIT 1')
 		.bind(publicSiteOwnerEmail())
-		.first<{ id: string }>()
-		.catch(() => null);
-	if (!owner) return true;
+		.first<{ id: string }>();
+	if (!owner) error(503, 'Contact form unavailable.');
 
-	const secret = await getIntegrationSecret(owner.id, 'lab-publisher', 'TURNSTILE_SECRET_KEY').catch(
-		() => null
-	);
+	const configured = (env as { TURNSTILE_SECRET_KEY?: string }).TURNSTILE_SECRET_KEY?.trim();
+	const secret = (await getIntegrationSecret(owner.id, 'lab-publisher', 'TURNSTILE_SECRET_KEY')) ||
+		(configured?.startsWith('REPLACE_') ? '' : configured);
 	if (!secret) return true;
 	if (!token) return false;
 

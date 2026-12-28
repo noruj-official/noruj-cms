@@ -179,6 +179,7 @@
 
 		{#if !store.readOnly}
 			<ProjectPanel
+				{store}
 				pageId={store.pageId}
 				bind:open={projectOpen}
 				onkeychange={(k) => (store.projectKey = k)}

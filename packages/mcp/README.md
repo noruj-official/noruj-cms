@@ -1,4 +1,4 @@
-# `@noruj-cms/mcp` — Noruj CMS MCP Server
+# `@noruj-cms/mcp` - Noruj CMS MCP Server
 
 Dedicated workspace package for the **Noruj CMS** Model Context Protocol (MCP) server, imported inside `apps/cms/` via the `#mcp` alias (same pattern as `@noruj-cms/ui` via `#ui`).
 

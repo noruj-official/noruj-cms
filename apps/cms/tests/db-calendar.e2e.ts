@@ -47,7 +47,7 @@ type RowIn = { title: string; due?: string; done?: boolean };
 
 /** A database with a Name, a Due date and a Done checkbox, a calendar view (first) and a table view. */
 async function createCalDb(rows: RowIn[], view: View = {}, extraProps: object[] = []) {
-	const db = await ok<{ id: string }>(await me.post('/api/pages', { data: { kind: 'database', title: uniq('Cal') } }));
+	const db = await ok<{ id: string }>(await me.post('/api/pages', { data: { kind: 'project', title: uniq('Cal') } }));
 	made.push(db.id);
 	await ok(
 		await me.patch(`/api/pages/${db.id}`, {

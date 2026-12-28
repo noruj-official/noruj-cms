@@ -32,7 +32,7 @@ export interface CustomBlock extends BaseBlock {
 	source?: 'manual' | 'mcp';
 }
 
-export type BlockSpacing = 'none' | 'sm' | 'md' | 'lg';
+export type BlockSpacing = 'compact' | 'none' | 'sm' | 'md' | 'lg';
 export type BlockSurface = 'default' | 'muted' | 'elevated' | 'accent' | 'transparent';
 export type BlockCategory = 'Sections' | 'Content' | 'Media' | 'Layout';
 export type PageStatus = 'draft' | 'published';
@@ -301,7 +301,16 @@ export interface SitePageSeo {
 	schemaType: PageSchemaType;
 }
 
+export interface SitePageRevision {
+	revision: number;
+	title: string;
+	slug: string;
+	blockCount: number;
+	live: boolean;
+}
+
 export interface SitePageSummary {
+	liveSlug?: string | null;
 	id: string;
 	slug: string;
 	title: string;
@@ -426,7 +435,7 @@ export const PAGE_SCHEMA_TYPES: PageSchemaType[] = [
 ];
 
 export const VALID_BLOCK_TYPES = new Set<string>(BLOCK_CATALOG.map((b) => b.type));
-const VALID_SPACING = new Set<BlockSpacing>(['none', 'sm', 'md', 'lg']);
+const VALID_SPACING = new Set<BlockSpacing>(['compact', 'none', 'sm', 'md', 'lg']);
 const VALID_SURFACE = new Set<BlockSurface>(['default', 'muted', 'elevated', 'accent', 'transparent']);
 const VALID_SCHEMA_TYPES = new Set<PageSchemaType>(PAGE_SCHEMA_TYPES);
 const YOUTUBE_ID_RE = /^[a-zA-Z0-9_-]{11}$/;
@@ -872,7 +881,7 @@ export function createDefaultBlock(type: BlockType): PageBlock {
 				id,
 				type: 'hero',
 				hidden: false,
-				spacing: 'md',
+				spacing: 'compact',
 				variant: 'centered',
 				eyebrow: 'New page',
 				headline: 'Craft a clear, compelling headline',
@@ -889,7 +898,7 @@ export function createDefaultBlock(type: BlockType): PageBlock {
 				id,
 				type: 'rich_text',
 				hidden: false,
-				spacing: 'md',
+				spacing: 'compact',
 				heading: 'Section heading',
 				body: 'Write clean Markdown here. Supports **bold**, *italic*, `inline code`, [links](/lab), headings, and bullet lists.\n\n- Fast, static-safe rendering\n- Strict CSP compliance with zero untrusted HTML\n- Styled automatically by your active theme and template',
 				maxWidth: 'normal'
@@ -899,7 +908,7 @@ export function createDefaultBlock(type: BlockType): PageBlock {
 				id,
 				type: 'features',
 				hidden: false,
-				spacing: 'md',
+				spacing: 'compact',
 				eyebrow: 'Highlights',
 				heading: 'Built for clarity and speed',
 				subtitle: 'Three principles that guide every page you publish.',
@@ -915,7 +924,7 @@ export function createDefaultBlock(type: BlockType): PageBlock {
 				id,
 				type: 'cards',
 				hidden: false,
-				spacing: 'md',
+				spacing: 'compact',
 				eyebrow: 'Explore',
 				heading: 'Featured links',
 				subtitle: '',
@@ -931,7 +940,7 @@ export function createDefaultBlock(type: BlockType): PageBlock {
 				id,
 				type: 'split',
 				hidden: false,
-				spacing: 'md',
+				spacing: 'compact',
 				mediaPosition: 'right',
 				eyebrow: 'Spotlight',
 				heading: 'Pair narrative copy with visuals',
@@ -946,7 +955,7 @@ export function createDefaultBlock(type: BlockType): PageBlock {
 				id,
 				type: 'cta',
 				hidden: false,
-				spacing: 'md',
+				spacing: 'compact',
 				style: 'surface',
 				eyebrow: 'Next step',
 				heading: 'Ready to build something thoughtful?',
@@ -961,7 +970,7 @@ export function createDefaultBlock(type: BlockType): PageBlock {
 				id,
 				type: 'stats',
 				hidden: false,
-				spacing: 'md',
+				spacing: 'compact',
 				heading: '',
 				items: [
 					{ id: makeBlockId('stat'), value: '100%', label: 'Metadata-driven', detail: 'Edited in CMS' },
@@ -974,7 +983,7 @@ export function createDefaultBlock(type: BlockType): PageBlock {
 				id,
 				type: 'quote',
 				hidden: false,
-				spacing: 'md',
+				spacing: 'compact',
 				style: 'editorial',
 				text: 'Good tools disappear into the work, leaving clarity, speed, and room to think.',
 				author: 'Editorial Team',
@@ -985,7 +994,7 @@ export function createDefaultBlock(type: BlockType): PageBlock {
 				id,
 				type: 'faq',
 				hidden: false,
-				spacing: 'md',
+				spacing: 'compact',
 				eyebrow: 'FAQ',
 				heading: 'Frequently asked questions',
 				items: [
@@ -1006,7 +1015,7 @@ export function createDefaultBlock(type: BlockType): PageBlock {
 				id,
 				type: 'pricing',
 				hidden: false,
-				spacing: 'md',
+				spacing: 'compact',
 				eyebrow: 'Pricing',
 				heading: 'Simple, transparent plans',
 				subtitle: 'Start small and scale as your audience grows.',
@@ -1055,7 +1064,7 @@ export function createDefaultBlock(type: BlockType): PageBlock {
 				id,
 				type: 'testimonials',
 				hidden: false,
-				spacing: 'md',
+				spacing: 'compact',
 				eyebrow: 'Kind words',
 				heading: 'Loved by builders and writers',
 				columns: 3,
@@ -1088,7 +1097,7 @@ export function createDefaultBlock(type: BlockType): PageBlock {
 				id,
 				type: 'logo_cloud',
 				hidden: false,
-				spacing: 'sm',
+				spacing: 'compact',
 				label: 'Trusted by thoughtful teams',
 				items: [
 					{ id: makeBlockId('logo'), name: 'Acme Studio', imageUrl: '', href: '' },
@@ -1103,7 +1112,7 @@ export function createDefaultBlock(type: BlockType): PageBlock {
 				id,
 				type: 'gallery',
 				hidden: false,
-				spacing: 'md',
+				spacing: 'compact',
 				eyebrow: 'Gallery',
 				heading: 'Selected frames',
 				columns: 3,
@@ -1119,7 +1128,7 @@ export function createDefaultBlock(type: BlockType): PageBlock {
 				id,
 				type: 'timeline',
 				hidden: false,
-				spacing: 'md',
+				spacing: 'compact',
 				eyebrow: 'How it works',
 				heading: 'From idea to live site',
 				subtitle: 'Three focused steps to ship a polished, fast website.',
@@ -1134,7 +1143,7 @@ export function createDefaultBlock(type: BlockType): PageBlock {
 				id,
 				type: 'media',
 				hidden: false,
-				spacing: 'md',
+				spacing: 'compact',
 				imageUrl: '',
 				alt: 'Descriptive image text',
 				caption: '',
@@ -1146,7 +1155,7 @@ export function createDefaultBlock(type: BlockType): PageBlock {
 				id,
 				type: 'embed',
 				hidden: false,
-				spacing: 'md',
+				spacing: 'compact',
 				youtubeUrl: '',
 				youtubeId: '',
 				title: 'Featured video',
@@ -1166,7 +1175,7 @@ export function createDefaultBlock(type: BlockType): PageBlock {
 				id,
 				type: 'custom',
 				hidden: false,
-				spacing: 'md',
+				spacing: 'compact',
 				label: 'Custom Layout',
 				source: 'manual',
 				nodes: structuredClone(CUSTOM_BLOCK_SNIPPETS[0].nodes)

@@ -86,6 +86,8 @@ export default defineConfig((ctx) => {
 					...(hasSecret('ADMIN_EMAIL') ? { ADMIN_EMAIL: bindings.secret() } : {}),
 					...(hasSecret('YOUTUBE_API_KEY') ? { YOUTUBE_API_KEY: bindings.secret() } : {}),
 					// Optional AI (Settings → AI):
+					...(hasSecret('TURNSTILE_SECRET_KEY') ? { TURNSTILE_SECRET_KEY: bindings.secret() } : {}),
+					...(hasSecret('INTEGRATION_VAULT_KEY') ? { INTEGRATION_VAULT_KEY: bindings.secret() } : {}),
 					...(hasSecret('OPENROUTER_API_KEY') ? { OPENROUTER_API_KEY: bindings.secret() } : {}),
 					AI: bindings.ai()
 				}

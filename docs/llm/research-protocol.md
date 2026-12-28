@@ -24,7 +24,7 @@ Key fast-moving dependencies in this repo:
 
 ## 3. Keep Changes Scoped & Verified
 
-1. Search the codebase before creating new helpers or components — reuse existing shared modules.
+1. Search the codebase before creating new helpers or components, reuse existing shared modules.
 2. Make minimal, clean edits matching the repo's conventions.
 3. Run `svelte-autofixer` on every touched `.svelte` file and fix every finding.
 4. Run type/Svelte checks (`npm run check`) and relevant unit tests (`test:unit` / `test`).

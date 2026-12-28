@@ -8,7 +8,10 @@ import {
 	type ContactMessageView,
 	type LabCategory,
 	type LabComponentItem,
+	type LabDraftDiff,
+	type LabEntryRevision,
 	type LabEntryView,
+	type LabFieldChange,
 	type LabPublishInput,
 	type SiteRouteInput,
 	type SiteRouteKind,
@@ -305,16 +308,17 @@ export async function upsertSiteRoute(db: D1Database, input: SiteRouteInput): Pr
 	return toSiteRouteView(saved);
 }
 
-export async function deleteSiteRoute(db: D1Database, id: string): Promise<void> {
+export async function deleteSiteRoute(db: D1Database, id: string, userId: string): Promise<void> {
 	if (id === 'lab' || id === 'videos' || id === 'about') {
 		throw error(400, 'Built-in routes can be renamed or hidden from navigation, but not deleted.');
 	}
 	const countRow = await db
-		.prepare(`SELECT COUNT(*) AS n FROM lab_entries WHERE route_id = ?`)
-		.bind(id)
+		.prepare(`SELECT (SELECT COUNT(*) FROM lab_entries WHERE route_id = ?1) +
+			(SELECT COUNT(*) FROM lab_entry_drafts WHERE user_id = ?2 AND route_id = ?1) AS n`)
+		.bind(id, userId)
 		.first<{ n: number }>();
 	if ((countRow?.n ?? 0) > 0) {
-		throw error(409, `Cannot delete this route because ${countRow?.n} published item(s) still use it.`);
+		throw error(409, `Cannot delete this route because ${countRow?.n} post(s) or draft(s) still use it.`);
 	}
 	await db.prepare(`DELETE FROM site_routes WHERE id = ?`).bind(id).run();
 }
@@ -373,16 +377,47 @@ export async function deleteLabCategory(db: D1Database, id: string): Promise<voi
 	await db.prepare(`DELETE FROM categories WHERE id = ?`).bind(id).run();
 }
 
-export async function listLabEntries(db: D1Database): Promise<LabEntryView[]> {
-	const { results } = await db
-		.prepare(
-			`SELECT e.*, r.slug AS route_slug
-			   FROM lab_entries e
-			   LEFT JOIN site_routes r ON r.id = e.route_id
-			  ORDER BY e.updated_at DESC`
-		)
-		.all<LabEntryRow>();
-	return results.map(toLabEntryView);
+type EditorialRow = LabEntryRow & {
+	payload: string | null;
+	draft_time: number | null;
+	draft_route: string | null;
+};
+
+const editorialQuery = `SELECT e.*, r.slug AS route_slug, d.payload,
+       d.updated_at AS draft_time, dr.slug AS draft_route
+  FROM lab_entries e
+  LEFT JOIN site_routes r ON r.id = e.route_id
+  LEFT JOIN lab_entry_drafts d ON d.entry_id = e.id AND d.user_id = ?1 AND d.base_updated_at = e.updated_at
+  LEFT JOIN site_routes dr ON dr.id = d.route_id`;
+
+function editorialView(row: EditorialRow): LabEntryView {
+	const live = toLabEntryView(row);
+	if (!row.payload) return live;
+	const draft = JSON.parse(row.payload) as LabPublishInput;
+	return {
+		...live, ...draft, id: row.id, status: 'draft',
+		sourcePageId: draft.sourcePageId ?? live.sourcePageId,
+		sourceRowId: draft.sourceRowId ?? live.sourceRowId,
+		blocks: sanitizePageBlocks(draft.blocks), seo: sanitizePageSeo(draft.seo),
+		routeSlug: row.draft_route ?? undefined, updatedAt: row.draft_time!,
+		liveSlug: live.slug, liveRouteSlug: live.routeSlug ?? 'lab'
+	};
+}
+
+export async function listLabEntries(db: D1Database, userId: string): Promise<LabEntryView[]> {
+	const { results } = await db.prepare(
+		`${editorialQuery} ORDER BY coalesce(d.updated_at,e.updated_at) DESC`
+	).bind(userId).all<EditorialRow>();
+	return results.map(editorialView);
+}
+
+export async function getEditorialLabEntry(
+	db: D1Database, userId: string, key: 'id' | 'slug' | 'source_page_id' | 'source_row_id', value: string
+): Promise<LabEntryView | null> {
+	const column = { id: 'e.id', slug: 'coalesce(d.slug,e.slug)', source_page_id: 'e.source_page_id', source_row_id: 'e.source_row_id' }[key];
+	const row = await db.prepare(`${editorialQuery} WHERE ${column} = ?2 LIMIT 1`)
+		.bind(userId, value).first<EditorialRow>();
+	return row ? editorialView(row) : null;
 }
 
 export async function listPublishedLabEntries(
@@ -460,44 +495,12 @@ export async function getPublishedLabEntryBySlug(
 	return row ? toLabEntryView(row) : null;
 }
 
-export async function getLabEntryBySourcePage(
-	db: D1Database,
-	sourcePageId: string
-): Promise<LabEntryView | null> {
-	const row = await db
-		.prepare(
-			`SELECT e.*, r.slug AS route_slug
-			   FROM lab_entries e
-			   LEFT JOIN site_routes r ON r.id = e.route_id
-			  WHERE e.source_page_id = ?`
-		)
-		.bind(sourcePageId)
-		.first<LabEntryRow>();
-	return row ? toLabEntryView(row) : null;
-}
-
-export async function getLabEntryBySourceRow(
-	db: D1Database,
-	sourceRowId: string
-): Promise<LabEntryView | null> {
-	const row = await db
-		.prepare(
-			`SELECT e.*, r.slug AS route_slug
-			   FROM lab_entries e
-			   LEFT JOIN site_routes r ON r.id = e.route_id
-			  WHERE e.source_row_id = ?`
-		)
-		.bind(sourceRowId)
-		.first<LabEntryRow>();
-	return row ? toLabEntryView(row) : null;
-}
-
 export async function publishLabEntry(
 	db: D1Database,
 	userId: string,
-	input: LabPublishInput
+	input: LabPublishInput,
+	useSnapshot = false
 ): Promise<LabEntryView> {
-	const now = Date.now();
 	let bodyMd = input.bodyMd;
 	let title = input.title;
 	let existing: LabEntryRow | null = null;
@@ -508,7 +511,7 @@ export async function publishLabEntry(
 			.bind(input.sourceRowId, userId)
 			.first<{ id: string; page_id: string; props: string; content: string | null }>();
 		if (!dbRow) throw error(404, 'Database row not found');
-		if (!bodyMd && dbRow.content) {
+		if (!useSnapshot && !bodyMd && dbRow.content) {
 			try {
 				bodyMd = docToMarkdown(JSON.parse(dbRow.content));
 			} catch {
@@ -526,7 +529,7 @@ export async function publishLabEntry(
 			.first<{ id: string; title: string; content: string | null; trashed_at: number | null }>();
 		if (!page) throw error(404, 'Source page not found');
 		if (page.trashed_at !== null) throw error(409, 'Restore this page from trash before publishing.');
-		if (!bodyMd && page.content) {
+		if (!useSnapshot && !bodyMd && page.content) {
 			try {
 				bodyMd = docToMarkdown(JSON.parse(page.content));
 			} catch {
@@ -547,8 +550,17 @@ export async function publishLabEntry(
 			.first<LabEntryRow>();
 	}
 
+	if (input.id && existing?.id !== input.id) throw error(409, 'Post or source changed. Reload before saving.');
+	const staged = existing ? await db.prepare(
+		'SELECT updated_at, payload FROM lab_entry_drafts WHERE user_id = ? AND entry_id = ? AND base_updated_at = ?'
+	).bind(userId, existing.id, existing.updated_at).first<{ updated_at: number; payload: string }>() : null;
+	const previous = staged ? JSON.parse(staged.payload) as LabPublishInput : null;
+	const version = staged?.updated_at ?? existing?.updated_at ?? 0;
+	if (input.expectedUpdatedAt !== undefined && input.expectedUpdatedAt !== version)
+		throw error(409, 'Post changed. Reload before saving.');
+	const now = Math.max(Date.now(), version + 1);
 	const routeId = input.routeId || existing?.route_id || 'lab';
-	const slug = input.slug || existing?.slug || slugifyLabTitle(title);
+	const slug = input.slug || previous?.slug || existing?.slug || slugifyLabTitle(title);
 	if (!slug || slug.length < 2) {
 		throw error(400, 'Please provide a valid URL slug.');
 	}
@@ -557,7 +569,9 @@ export async function publishLabEntry(
 		.prepare(`SELECT id FROM lab_entries WHERE slug = ? AND id != ?`)
 		.bind(slug, existing?.id ?? '')
 		.first<{ id: string }>();
-	if (slugConflict) {
+	if (slugConflict || await db.prepare(
+		'SELECT entry_id FROM lab_entry_drafts WHERE user_id = ? AND slug = ? AND entry_id != ?'
+	).bind(userId, slug, existing?.id ?? '').first()) {
 		throw error(409, `Slug "${slug}" is already used by another Lab post.`);
 	}
 
@@ -567,20 +581,38 @@ export async function publishLabEntry(
 	const publishedAt =
 		input.status === 'published' ? (existing?.published_at ?? now) : (existing?.published_at ?? null);
 	const layoutMode = parseLayoutMode(input.layoutMode ?? existing?.layout_mode);
-	const blocks = input.blocks !== undefined ? sanitizePageBlocks(input.blocks) : parseBlocks(existing?.blocks_json);
-	const seo = input.seo !== undefined ? sanitizePageSeo(input.seo) : parseSeo(existing?.seo_json);
+	const blocks = input.blocks !== undefined ? sanitizePageBlocks(input.blocks) : previous ? sanitizePageBlocks(previous.blocks) : parseBlocks(existing?.blocks_json);
+	const seo = input.seo !== undefined ? sanitizePageSeo(input.seo) : previous ? sanitizePageSeo(previous.seo) : parseSeo(existing?.seo_json);
 	const blocksJson = JSON.stringify(blocks);
 	const seoJson = JSON.stringify(seo);
 
+	if (existing?.status === 'published' && input.status === 'draft') {
+		const payload = JSON.stringify({ ...input, expectedUpdatedAt: undefined, id, title, slug, routeId,
+			layoutMode, blocks, seo, costInr, bodyMd });
+		const write = await db.prepare(
+			`INSERT INTO lab_entry_drafts(entry_id,user_id,slug,route_id,payload,base_updated_at,updated_at)
+			 SELECT ?1,?2,?3,?4,?5,?6,?7 FROM lab_entries WHERE id=?1 AND updated_at=?6 AND status='published'
+			 ON CONFLICT(user_id,entry_id) DO UPDATE SET slug=excluded.slug,route_id=excluded.route_id,
+			    payload=excluded.payload,updated_at=excluded.updated_at
+			 WHERE lab_entry_drafts.updated_at=?8`
+		).bind(id,userId,slug,routeId,payload,existing.updated_at,now,version).run();
+		if (!write.meta.changes) throw error(409, 'Post changed. Reload before saving.');
+		const saved = await getEditorialLabEntry(db, userId, 'id', id);
+		if (!saved) throw error(404, 'Lab post no longer exists.');
+		return saved;
+	}
+
 	if (existing) {
-		await db
+		const write = await db
 			.prepare(
 				`UPDATE lab_entries
 				    SET source_page_id = ?, source_row_id = ?, route_id = ?, slug = ?, category = ?, title = ?, summary = ?, problem = ?,
 				        components_json = ?, cost_inr = ?, youtube_url = ?, repo_url = ?, cover_url = ?,
 				        body_md = ?, results = ?, layout_mode = ?, blocks_json = ?, seo_json = ?,
 				        status = ?, featured = ?, updated_at = ?, published_at = ?
-				  WHERE id = ?`
+				  WHERE id = ? AND updated_at = ?
+				    AND coalesce((SELECT updated_at FROM lab_entry_drafts
+				      WHERE user_id = ? AND entry_id = lab_entries.id),updated_at) = ?`
 			)
 			.bind(
 				input.sourceRowId ? null : (input.sourcePageId ?? existing.source_page_id),
@@ -605,9 +637,10 @@ export async function publishLabEntry(
 				input.featured ? 1 : 0,
 				now,
 				publishedAt,
-				id
+				id, existing.updated_at, userId, version
 			)
 			.run();
+		if (!write.meta.changes) throw error(409, 'Post changed. Reload before saving.');
 	} else {
 		await db
 			.prepare(
@@ -658,44 +691,14 @@ export async function publishLabEntry(
 		.first<LabEntryRow>();
 	if (!saved) throw error(500, 'Failed to read saved Lab entry');
 
-	// Auto-sync published posts back to the linked project task & calendar!
+	// Publishing must not infer task status or dates from property labels.
 	if (saved.status === 'published' && saved.source_row_id) {
 		try {
 			const linked = await db
-				.prepare(
-					`SELECT r.id, r.page_id, r.props, p.schema
-					   FROM db_rows r
-					   JOIN pages p ON p.id = r.page_id AND p.user_id = r.user_id
-					  WHERE r.id = ? AND r.user_id = ?
-					  LIMIT 1`
-				)
+				.prepare('SELECT id, page_id FROM db_rows WHERE id = ? AND user_id = ?')
 				.bind(saved.source_row_id, userId)
-				.first<{ id: string; page_id: string; props: string; schema: string | null }>();
+				.first<{ id: string; page_id: string }>();
 			if (linked) {
-				const props = JSON.parse(linked.props || '{}') as Record<string, unknown>;
-				const schema = JSON.parse(linked.schema || '{}') as {
-					properties?: { id: string; name?: string; type: string; options?: { id: string; name: string }[] }[];
-				};
-				let changed = false;
-				const today = new Date().toISOString().slice(0, 10);
-				for (const prop of schema.properties ?? []) {
-					if (prop.type === 'select' && /status/i.test(prop.name ?? '') && Array.isArray(prop.options)) {
-						const doneOpt = prop.options.find((o) => /done|complete|publish/i.test(o.name));
-						if (doneOpt && props[prop.id] !== doneOpt.id) {
-							props[prop.id] = doneOpt.id;
-							changed = true;
-						}
-					} else if (prop.type === 'date' && !props[prop.id]) {
-						props[prop.id] = today;
-						changed = true;
-					}
-				}
-				if (changed) {
-					await db
-						.prepare(`UPDATE db_rows SET props = ?, updated_at = ? WHERE id = ? AND user_id = ?`)
-						.bind(JSON.stringify(props), now, linked.id, userId)
-						.run();
-				}
 				const { createNotification } = await import('./notifications.js');
 				await createNotification(userId, {
 					pageId: linked.page_id,
@@ -703,11 +706,11 @@ export async function publishLabEntry(
 					sourceKey: `published:${saved.id}`,
 					kind: 'published',
 					title: `Published: ${saved.title}`,
-					body: `Live at /${saved.route_slug ?? 'lab'}/${saved.slug}. Task status & calendar updated automatically.`
+					body: `Live at /${saved.route_slug ?? 'lab'}/${saved.slug}.`
 				});
 			}
 		} catch (err) {
-			console.error('[lab] auto-sync task on publish failed:', err);
+			console.error('[lab] publication notification failed:', err);
 		}
 	}
 
@@ -715,27 +718,256 @@ export async function publishLabEntry(
 }
 
 export async function setLabEntryStatus(
-	db: D1Database,
-	id: string,
-	status: 'draft' | 'published'
-): Promise<void> {
-	const now = Date.now();
-	const res = await db
-		.prepare(
-			`UPDATE lab_entries
-			    SET status = ?,
-			        updated_at = ?,
-			        published_at = CASE WHEN ? = 'published' AND published_at IS NULL THEN ? ELSE published_at END
-			  WHERE id = ?`
-		)
-		.bind(status, now, status, now, id)
-		.run();
-	if ((res.meta?.changes ?? 0) === 0) throw error(404, 'Lab entry not found');
+	db: D1Database, id: string, status: 'draft' | 'published', userId: string, expectedUpdatedAt?: number
+): Promise<LabEntryView> {
+	const row = await db.prepare(`${editorialQuery} WHERE e.id = ?2`).bind(userId, id).first<EditorialRow>();
+	if (!row) throw error(404, 'Lab entry not found');
+	const version = row.draft_time ?? row.updated_at;
+	if (expectedUpdatedAt !== undefined && expectedUpdatedAt !== version)
+		throw error(409, 'Post changed. Reload before publishing.');
+	if (row.payload) {
+		if (status !== 'published') throw error(409, 'Resolve the saved draft before unpublishing.');
+		return publishLabEntry(db, userId, { ...JSON.parse(row.payload), id, status, expectedUpdatedAt: version }, true);
+	}
+	if (row.status === status) return editorialView(row);
+	const now = Math.max(Date.now(), version + 1);
+	const res = await db.prepare(
+		`UPDATE lab_entries SET status = ?, updated_at = ?,
+		    published_at = CASE WHEN ? = 'published' AND published_at IS NULL THEN ? ELSE published_at END
+		  WHERE id = ? AND updated_at = ? AND NOT EXISTS
+		    (SELECT 1 FROM lab_entry_drafts WHERE user_id = ? AND entry_id = lab_entries.id)`
+	).bind(status, now, status, now, id, version, userId).run();
+	if (!res.meta.changes) throw error(409, 'Post changed. Reload before publishing.');
+	return toLabEntryView({ ...row, status, updated_at: now,
+		published_at: status === 'published' ? row.published_at ?? now : row.published_at });
 }
 
 export async function deleteLabEntry(db: D1Database, id: string): Promise<void> {
 	const res = await db.prepare(`DELETE FROM lab_entries WHERE id = ?`).bind(id).run();
 	if ((res.meta?.changes ?? 0) === 0) throw error(404, 'Lab entry not found');
+}
+
+type LabRevisionRow = {
+	entry_id: string;
+	revision: number;
+	route_id: string;
+	route_slug?: string | null;
+	slug: string;
+	category: string;
+	title: string;
+	summary: string;
+	problem: string;
+	components_json: string;
+	cost_inr: number;
+	youtube_url: string;
+	repo_url: string;
+	cover_url: string;
+	body_md: string;
+	results: string;
+	layout_mode: string | null;
+	blocks_json: string | null;
+	seo_json: string | null;
+	featured: number;
+};
+
+function toRevisionSummary(row: LabRevisionRow, live: boolean): LabEntryRevision {
+	const blocks = parseBlocks(row.blocks_json);
+	return {
+		revision: row.revision,
+		live,
+		title: row.title,
+		slug: row.slug,
+		routeId: row.route_id,
+		routeSlug: row.route_slug ?? undefined,
+		category: row.category,
+		summary: row.summary,
+		featured: Boolean(row.featured),
+		layoutMode: parseLayoutMode(row.layout_mode),
+		blockCount: blocks.length,
+		bodyLength: row.body_md.length
+	};
+}
+
+export async function listLabEntryRevisions(db: D1Database, entryId: string): Promise<LabEntryRevision[]> {
+	const current = await db
+		.prepare(
+			`SELECT e.id AS entry_id, e.updated_at AS revision, e.route_id, r.slug AS route_slug,
+			        e.slug, e.category, e.title, e.summary, e.problem, e.components_json, e.cost_inr,
+			        e.youtube_url, e.repo_url, e.cover_url, e.body_md, e.results,
+			        e.layout_mode, e.blocks_json, e.seo_json, e.featured, e.status
+			   FROM lab_entries e
+			   LEFT JOIN site_routes r ON r.id = e.route_id
+			  WHERE e.id = ?`
+		)
+		.bind(entryId)
+		.first<LabRevisionRow & { status: 'draft' | 'published' }>();
+	if (!current) return [];
+
+	const { results } = await db
+		.prepare(
+			`SELECT v.entry_id, v.revision, v.route_id, r.slug AS route_slug,
+			        v.slug, v.category, v.title, v.summary, v.problem, v.components_json, v.cost_inr,
+			        v.youtube_url, v.repo_url, v.cover_url, v.body_md, v.results,
+			        v.layout_mode, v.blocks_json, v.seo_json, v.featured
+			   FROM lab_entry_revisions v
+			   LEFT JOIN site_routes r ON r.id = v.route_id
+			  WHERE v.entry_id = ?
+			  ORDER BY v.revision DESC
+			  LIMIT 10`
+		)
+		.bind(entryId)
+		.all<LabRevisionRow>();
+
+	const revisions = results.map((row) => toRevisionSummary(row, false));
+	if (current.status === 'published') {
+		revisions.unshift(toRevisionSummary(current, true));
+	}
+	return revisions;
+}
+
+export async function restoreLabEntryRevision(
+	db: D1Database,
+	userId: string,
+	entryId: string,
+	revision: number,
+	expectedUpdatedAt: number
+): Promise<LabEntryView> {
+	const current = await db
+		.prepare(`SELECT * FROM lab_entries WHERE id = ?`)
+		.bind(entryId)
+		.first<LabEntryRow>();
+	if (!current) throw error(404, 'Lab entry not found');
+
+	const snapshot =
+		current.status === 'published' && current.updated_at === revision
+			? current
+			: await db
+					.prepare(`SELECT * FROM lab_entry_revisions WHERE entry_id = ? AND revision = ?`)
+					.bind(entryId, revision)
+					.first<LabRevisionRow>();
+	if (!snapshot) throw error(404, 'Revision not found');
+
+	const components = parseComponents(snapshot.components_json);
+	const blocks = parseBlocks(snapshot.blocks_json);
+	const seo = parseSeo(snapshot.seo_json);
+
+	return publishLabEntry(
+		db,
+		userId,
+		{
+			id: entryId,
+			expectedUpdatedAt,
+			routeId: snapshot.route_id,
+			slug: snapshot.slug,
+			category: snapshot.category,
+			title: snapshot.title,
+			summary: snapshot.summary,
+			problem: snapshot.problem,
+			components,
+			costInr: snapshot.cost_inr,
+			youtubeUrl: snapshot.youtube_url,
+			repoUrl: snapshot.repo_url,
+			coverUrl: snapshot.cover_url,
+			bodyMd: snapshot.body_md,
+			results: snapshot.results,
+			layoutMode: parseLayoutMode(snapshot.layout_mode),
+			blocks,
+			seo: { ...seo },
+			featured: Boolean(snapshot.featured),
+			status: 'draft'
+		},
+		true
+	);
+}
+
+export async function discardLabEntryDraft(
+	db: D1Database,
+	userId: string,
+	entryId: string,
+	expectedUpdatedAt: number
+): Promise<LabEntryView> {
+	const res = await db
+		.prepare(`DELETE FROM lab_entry_drafts WHERE user_id = ? AND entry_id = ? AND updated_at = ?`)
+		.bind(userId, entryId, expectedUpdatedAt)
+		.run();
+	if ((res.meta?.changes ?? 0) === 0) {
+		const exists = await db
+			.prepare(`SELECT updated_at FROM lab_entry_drafts WHERE user_id = ? AND entry_id = ?`)
+			.bind(userId, entryId)
+			.first<{ updated_at: number }>();
+		if (exists) throw error(409, 'Draft changed. Reload before discarding.');
+		throw error(404, 'No pending draft found for this post.');
+	}
+	const live = await getEditorialLabEntry(db, userId, 'id', entryId);
+	if (!live) throw error(404, 'Lab entry not found');
+	return live;
+}
+
+function summarizeValue(val: unknown): string {
+	if (val === undefined || val === null) return '';
+	if (typeof val === 'boolean') return val ? 'Yes' : 'No';
+	if (typeof val === 'number') return String(val);
+	if (typeof val === 'string') return val;
+	return JSON.stringify(val);
+}
+
+export async function compareLabEntryWithLive(
+	db: D1Database,
+	userId: string,
+	entryId: string
+): Promise<LabDraftDiff> {
+	const row = await db
+		.prepare(`${editorialQuery} WHERE e.id = ?2`)
+		.bind(userId, entryId)
+		.first<EditorialRow>();
+	if (!row) throw error(404, 'Lab entry not found');
+	if (!row.payload) {
+		return { hasDraft: false, liveUpdatedAt: row.updated_at, draftUpdatedAt: null, changes: [] };
+	}
+
+	const live = toLabEntryView(row);
+	const draft = editorialView(row);
+
+	const fields: Array<{ field: keyof LabEntryView; label: string; format?: (v: LabEntryView) => string }> = [
+		{ field: 'title', label: 'Title' },
+		{ field: 'slug', label: 'Slug' },
+		{ field: 'routeId', label: 'Route', format: (v) => v.routeSlug ? `/${v.routeSlug}` : v.routeId },
+		{ field: 'category', label: 'Category' },
+		{ field: 'summary', label: 'Summary' },
+		{ field: 'problem', label: 'Problem' },
+		{ field: 'results', label: 'Results' },
+		{ field: 'bodyMd', label: 'Body', format: (v) => `${v.bodyMd.length} chars` },
+		{ field: 'youtubeUrl', label: 'YouTube URL' },
+		{ field: 'repoUrl', label: 'Repo URL' },
+		{ field: 'coverUrl', label: 'Cover URL' },
+		{ field: 'costInr', label: 'Cost (INR)' },
+		{ field: 'components', label: 'Components', format: (v) => `${v.components.length} item(s)` },
+		{ field: 'layoutMode', label: 'Layout mode' },
+		{ field: 'blocks', label: 'Blocks', format: (v) => `${v.blocks?.length ?? 0} block(s)` },
+		{ field: 'seo', label: 'SEO' },
+		{ field: 'featured', label: 'Featured' }
+	];
+
+	const changes: LabFieldChange[] = [];
+	for (const f of fields) {
+		const liveRaw = summarizeValue(live[f.field]);
+		const draftRaw = summarizeValue(draft[f.field]);
+		if (liveRaw !== draftRaw) {
+			changes.push({
+				field: f.field,
+				label: f.label,
+				live: f.format ? f.format(live) : liveRaw,
+				draft: f.format ? f.format(draft) : draftRaw
+			});
+		}
+	}
+
+	return {
+		hasDraft: true,
+		liveUpdatedAt: row.updated_at,
+		draftUpdatedAt: row.draft_time,
+		changes
+	};
 }
 
 export async function listContactMessages(db: D1Database, limit = 50): Promise<ContactMessageView[]> {

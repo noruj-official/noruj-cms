@@ -49,7 +49,8 @@
 	const filtered = $derived.by(() => {
 		const q = search.trim().toLowerCase();
 		return (data.sitePages ?? []).filter((pg) => {
-			if (statusFilter !== 'all' && pg.status !== statusFilter) return false;
+			if (statusFilter === 'published' && !pg.liveSlug) return false;
+			if (statusFilter === 'draft' && pg.status !== 'draft') return false;
 			if (q && !pg.title.toLowerCase().includes(q) && !pg.slug.toLowerCase().includes(q)) {
 				return false;
 			}
@@ -65,7 +66,7 @@
 			const next = pg.status === 'published' ? 'draft' : 'published';
 			await api(`/api/site/pages/${encodeURIComponent(pg.id)}`, {
 				method: 'PATCH',
-				json: { status: next }
+				json: { status: next, expectedUpdatedAt: pg.updatedAt, unpublish: next === 'draft' ? true : undefined }
 			});
 			await invalidateAll();
 		} catch (e) {
@@ -226,7 +227,7 @@
 														: 'bg-surface-alt text-muted'
 												]}
 											>
-												{pg.status}
+												{pg.liveSlug && pg.status === 'draft' ? 'Live + draft' : pg.status}
 											</span>
 											{#if sys}
 												<span class="inline-flex items-center gap-1 rounded-full border border-border bg-surface-alt px-1.5 py-0.5 text-[10.5px] text-muted">
@@ -264,11 +265,11 @@
 										class="cursor-pointer rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium hover:bg-surface-alt disabled:opacity-50"
 										onclick={() => void toggleStatus(pg)}
 									>
-										{pg.status === 'published' ? 'Unpublish' : 'Publish'}
+										{pg.status === 'published' ? 'Unpublish' : pg.liveSlug ? 'Update live' : 'Publish'}
 									</button>
-									{#if pg.status === 'published' && !chrome}
+									{#if pg.liveSlug && !chrome}
 										<a
-											href="{data.siteUrl}{routePath(pg.slug)}"
+											href="{data.siteUrl}{routePath(pg.liveSlug)}"
 											target="_blank"
 											rel="noopener noreferrer"
 											class="inline-flex items-center rounded-lg border border-border p-1.5 text-muted hover:bg-surface-alt hover:text-text"

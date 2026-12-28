@@ -8,6 +8,7 @@
 	import { DEFAULT_SITE_THEME, type SiteTheme } from '#ui/theme.js';
 	import RedirectsEditor from '../RedirectsEditor.svelte';
 	import SiteContentEditor from '../SiteContentEditor.svelte';
+	import StudioHealthPanel from '#lib/components/web/StudioHealthPanel.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -267,4 +268,6 @@
 			/>
 		</Tabs.Content>
 	</Tabs.Root>
+
+	<StudioHealthPanel />
 </div>

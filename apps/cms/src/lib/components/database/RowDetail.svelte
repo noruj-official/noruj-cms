@@ -1,9 +1,11 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { ArrowLeft, ArrowUpRight, ChevronDown, ChevronUp, Globe, X } from '@lucide/svelte';
+	import { ArrowLeft, ArrowUpRight, ChevronDown, ChevronUp, Globe, Link2, OctagonAlert, Plus, X } from '@lucide/svelte';
 	import { untrack } from 'svelte';
 	import { dbApi, uploadImage } from '#lib/api.js';
+	import Combobox from '#lib/components/ui/Combobox.svelte';
 	import Select from '#lib/components/ui/Select.svelte';
+	import type { IssueRelation, IssueRelationKind } from '#lib/db/relations.js';
 	import type { RowFull } from '#lib/db/types.js';
 	import { iconFileKey } from '#lib/page-icon.js';
 	import { COVER_PRESETS, type CoverPreset } from '#lib/page-settings.js';
@@ -43,6 +45,58 @@
 		}))
 	]);
 	const extraProps = $derived(store.properties.filter((p) => p.id !== titleProp?.id));
+	const rowRelations = $derived(store.relationsForRow(rowId));
+	const blockedByRelations = $derived(rowRelations.filter((r) => r.direction === 'blocked_by'));
+	const blockingRelations = $derived(rowRelations.filter((r) => r.direction === 'blocks'));
+	const RELATION_KIND_OPTIONS = [
+		{ value: 'blocked_by', label: 'Blocked by' },
+		{ value: 'blocks', label: 'Blocks' }
+	] as const;
+	const candidateRelationOptions = $derived(
+		store.rows
+			.filter((r) => r.id !== rowId)
+			.map((r) => {
+				const t = titleProp && typeof r.props[titleProp.id] === 'string' ? (r.props[titleProp.id] as string) : '';
+				return {
+					value: r.id,
+					label: t || 'Untitled',
+					hint: r.issue_key ?? undefined
+				};
+			})
+	);
+	let newRelationKind = $state<IssueRelationKind>('blocked_by');
+	let newRelationTarget = $state('');
+	let relationBusy = $state(false);
+	let relationError = $state<string | null>(null);
+
+	function formatRowLabel(id: string): string {
+		const target = store.rowById(id);
+		if (!target) return id.slice(0, 8);
+		const t = titleProp && typeof target.props[titleProp.id] === 'string' ? (target.props[titleProp.id] as string) : '';
+		return target.issue_key ? `${target.issue_key} ${t || 'Untitled'}` : (t || 'Untitled');
+	}
+
+	async function handleAddRelation() {
+		if (!row || !newRelationTarget || readonly) return;
+		relationError = null;
+		relationBusy = true;
+		const err = await store.addRelation(row.id, newRelationTarget, newRelationKind);
+		relationBusy = false;
+		if (err) {
+			relationError = err;
+			return;
+		}
+		newRelationTarget = '';
+	}
+
+	async function handleRemoveRelation(rel: IssueRelation) {
+		if (readonly) return;
+		relationError = null;
+		relationBusy = true;
+		const err = await store.removeRelation(rel.sourceId, rel.targetId, rel.kind);
+		relationBusy = false;
+		if (err) relationError = err;
+	}
 	// Previous / next row in the order the active view shows them.
 	const order = $derived(store.visibleRows);
 	const position = $derived(order.findIndex((r) => r.id === rowId));
@@ -381,7 +435,7 @@
 
 			<!-- Properties form -->
 			{#if extraProps.length > 0 || store.sprints.length > 0}
-				<div class="mb-6 grid grid-cols-[8rem_1fr] items-center gap-x-3 gap-y-2 border-y border-border py-3 max-sm:grid-cols-1" data-testid="db-row-properties">
+				<div class="mb-4 grid grid-cols-[8rem_1fr] items-center gap-x-3 gap-y-2 border-y border-border py-3 max-sm:grid-cols-1" data-testid="db-row-properties">
 					{#if store.sprints.length > 0}
 						<div class="truncate text-xs font-medium text-muted">Sprint</div>
 						<div class="min-w-0 max-w-xs">
@@ -400,6 +454,129 @@
 						<div class="truncate text-xs font-medium text-muted">{p.name}</div>
 						<div class="min-w-0"><Cell {store} property={p} {row} variant="form" /></div>
 					{/each}
+				</div>
+			{/if}
+
+			<!-- Issue Relations (blocks / blocked_by) -->
+			{#if !readonly || rowRelations.length > 0}
+				<div class="mb-6 space-y-2 border-b border-border pb-3" data-testid="db-row-relations">
+					<div class="flex items-center gap-1.5 text-xs font-medium text-muted">
+						<Link2 size={12} aria-hidden="true" />
+						<span>Relations</span>
+						{#if blockedByRelations.length > 0}
+							<span class="inline-flex items-center gap-1 rounded-full border border-red-300/70 bg-red-50 px-1.5 py-0.5 text-[10px] font-medium text-red-700 dark:border-red-900 dark:bg-red-950/60 dark:text-red-300">
+								<OctagonAlert size={9} aria-hidden="true" />
+								Blocked
+							</span>
+						{/if}
+					</div>
+
+					{#if blockedByRelations.length > 0}
+						<div class="flex flex-wrap items-center gap-1.5">
+							<span class="text-[11px] text-muted">Blocked by:</span>
+							{#each blockedByRelations as item (`${item.relation.sourceId}:${item.relation.targetId}:${item.relation.kind}`)}
+								<span class="inline-flex items-center gap-1 rounded-md border border-border bg-surface-alt px-2 py-0.5 text-xs text-text">
+									<button
+										type="button"
+										class="cursor-pointer truncate hover:text-accent hover:underline"
+										onclick={() => openOther(item.otherId)}
+									>
+										{formatRowLabel(item.otherId)}
+									</button>
+									{#if !readonly}
+										<button
+											type="button"
+											disabled={relationBusy}
+											class="cursor-pointer rounded text-muted hover:text-text disabled:opacity-50"
+											aria-label="Remove blocked by relation"
+											onclick={() => void handleRemoveRelation(item.relation)}
+										>
+											<X size={11} aria-hidden="true" />
+										</button>
+									{/if}
+								</span>
+							{/each}
+						</div>
+					{/if}
+
+					{#if blockingRelations.length > 0}
+						<div class="flex flex-wrap items-center gap-1.5">
+							<span class="text-[11px] text-muted">Blocks:</span>
+							{#each blockingRelations as item (`${item.relation.sourceId}:${item.relation.targetId}:${item.relation.kind}`)}
+								<span class="inline-flex items-center gap-1 rounded-md border border-border bg-surface-alt px-2 py-0.5 text-xs text-text">
+									<button
+										type="button"
+										class="cursor-pointer truncate hover:text-accent hover:underline"
+										onclick={() => openOther(item.otherId)}
+									>
+										{formatRowLabel(item.otherId)}
+									</button>
+									{#if !readonly}
+										<button
+											type="button"
+											disabled={relationBusy}
+											class="cursor-pointer rounded text-muted hover:text-text disabled:opacity-50"
+											aria-label="Remove blocking relation"
+											onclick={() => void handleRemoveRelation(item.relation)}
+										>
+											<X size={11} aria-hidden="true" />
+										</button>
+									{/if}
+								</span>
+							{/each}
+						</div>
+					{/if}
+
+					{#if !readonly && candidateRelationOptions.length > 0}
+						<div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+							<div class="w-32 shrink-0">
+								<Select
+									value={newRelationKind}
+									options={RELATION_KIND_OPTIONS}
+									ariaLabel="Relation type"
+									size="sm"
+									testId="db-row-relation-kind"
+									onValueChange={(next) => {
+										if (next === 'blocks' || next === 'blocked_by') {
+											newRelationKind = next;
+											relationError = null;
+										}
+									}}
+								/>
+							</div>
+							<div class="min-w-44 flex-1">
+								<Combobox
+									value={newRelationTarget}
+									options={candidateRelationOptions}
+									placeholder="Select issue…"
+									emptyText="No matching issues"
+									ariaLabel="Related issue"
+									size="sm"
+									testId="db-row-relation-target"
+									onValueChange={(next) => {
+										newRelationTarget = next;
+										relationError = null;
+									}}
+								/>
+							</div>
+							<button
+								type="button"
+								disabled={relationBusy || !newRelationTarget}
+								onclick={() => void handleAddRelation()}
+								class="inline-flex cursor-pointer items-center gap-1 rounded-md border border-border bg-surface px-2.5 py-1 text-xs font-medium text-text transition-colors hover:bg-surface-alt focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+								data-testid="db-row-relation-add"
+							>
+								<Plus size={12} aria-hidden="true" />
+								Add
+							</button>
+						</div>
+					{/if}
+
+					{#if relationError}
+						<p class="text-xs text-red-600 dark:text-red-400" role="alert" data-testid="db-row-relation-error">
+							{relationError}
+						</p>
+					{/if}
 				</div>
 			{/if}
 

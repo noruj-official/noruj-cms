@@ -114,7 +114,7 @@
 		else if (style.hoverEffect === 'border') cls.push('cb-hover-border');
 		else if (style.hoverEffect === 'glow') cls.push('cb-hover-glow');
 		if (style.hideOnMobile) cls.push('cb-hide-mobile');
-		if (style.hideOnDesktop) cls.push('cb-hide-desktop');
+		if (style.hideOnDesktop) cls.push(previewMode ? 'cb-preview-hide-desktop' : 'cb-hide-desktop');
 		if (style.sticky) cls.push('cb-sticky');
 		if (style.fullWidth || style.width === 'full') cls.push('cb-full-width');
 		if (style.grow) cls.push('cb-grow');
@@ -779,6 +779,17 @@
 		width: 100%;
 		min-width: 0;
 	}
+	/* Studio device controls resize the canvas independently of the browser. */
+	@container studio (max-width: 900px) {
+		.cb-grid { grid-template-columns: repeat(var(--cb-cols-tablet, min(var(--cb-cols, 2), 2)), minmax(0, 1fr)); }
+	}
+	@container studio (max-width: 640px) {
+		.cb-grid { grid-template-columns: repeat(var(--cb-cols-mobile, 1), minmax(0, 1fr)); }
+		.cb-col-span, .cb-row-span { grid-column: auto; grid-row: auto; }
+		.cb-stack-mobile { flex-direction: column; align-items: stretch; }
+		.cb-nav-desktop, .cb-hide-mobile { display: none !important; }
+		.cb-nav-mobile { display: block !important; }
+	}
 	@media (max-width: 900px) {
 		.cb-grid { grid-template-columns: repeat(var(--cb-cols-tablet, min(var(--cb-cols, 2), 2)), minmax(0, 1fr)); }
 	}
@@ -815,6 +826,9 @@
 	.cb-color-inverse { color: var(--accent-ink, #fff); }
 	@media (max-width: 640px) {
 		.cb-hide-mobile { display: none !important; }
+	}
+	@container studio (min-width: 641px) {
+		.cb-preview-hide-desktop { display: none !important; }
 	}
 	@media (min-width: 641px) {
 		.cb-hide-desktop { display: none !important; }

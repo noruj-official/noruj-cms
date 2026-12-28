@@ -33,7 +33,7 @@
 	const filtered = $derived.by(() => {
 		const q = search.trim().toLowerCase();
 		return entries.filter((e) => {
-			if (statusFilter !== 'all' && e.status !== statusFilter) return false;
+			if (statusFilter !== 'all' && e.status !== statusFilter && !(statusFilter === 'published' && e.liveSlug)) return false;
 			if (q && !e.title.toLowerCase().includes(q) && !e.slug.toLowerCase().includes(q)) return false;
 			return true;
 		});
@@ -81,8 +81,8 @@
 		errorMsg = '';
 		const next = entry.status === 'published' ? 'draft' : 'published';
 		try {
-			await api('/api/lab', { method: 'PATCH', json: { id: entry.id, status: next } });
-			entries = entries.map((e) => (e.id === entry.id ? { ...e, status: next } : e));
+			const saved = await api<{ entry: LabEntryView }>('/api/lab', { method: 'PATCH', json: { id: entry.id, status: next, expectedUpdatedAt: entry.updatedAt } });
+			entries = entries.map((e) => (e.id === entry.id ? saved.entry : e));
 		} catch (e) {
 			errorMsg = e instanceof Error ? e.message : 'Could not update post status';
 		}
@@ -112,7 +112,7 @@
 		</div>
 		<div class="flex flex-wrap items-center gap-2 text-xs text-muted">
 			<span class="rounded-full border border-border bg-surface-alt px-2.5 py-1 tabular-nums">
-				{entries.filter((e) => e.status === 'published').length} published
+				{entries.filter((e) => e.status === 'published' || e.liveSlug).length} published
 			</span>
 			<span class="rounded-full border border-border bg-surface-alt px-2.5 py-1 tabular-nums">
 				{entries.filter((e) => e.status === 'draft').length} drafts
@@ -207,7 +207,7 @@
 										: 'bg-surface-alt text-muted'
 								]}
 							>
-								{entry.status}
+								{entry.liveSlug ? 'Live + draft' : entry.status}
 							</span>
 							<span class="rounded-full border border-border px-1.5 py-0.5 text-[10.5px] text-muted">
 								{catMap[entry.category] ?? entry.category}
@@ -218,7 +218,7 @@
 								</span>
 							{/if}
 						</div>
-						<p class="mt-0.5 truncate font-mono text-[11px] text-muted">/lab/{entry.slug}</p>
+						<p class="mt-0.5 truncate font-mono text-[11px] text-muted">/{entry.routeSlug ?? 'lab'}/{entry.slug}</p>
 					</div>
 					<div class="flex flex-wrap items-center gap-2">
 						{#if entry.sourcePageId}
@@ -243,11 +243,11 @@
 							class="cursor-pointer rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium hover:bg-surface-alt"
 							onclick={() => void toggleStatus(entry)}
 						>
-							{entry.status === 'published' ? 'Unpublish' : 'Publish'}
+							{entry.status === 'published' ? 'Unpublish' : entry.liveSlug ? 'Update live' : 'Publish'}
 						</button>
-						{#if entry.status === 'published'}
+						{#if entry.status === 'published' || entry.liveSlug}
 							<a
-								href="{data.siteUrl}/lab/{entry.slug}"
+								href="{data.siteUrl}/{entry.liveRouteSlug ?? entry.routeSlug ?? 'lab'}/{entry.liveSlug ?? entry.slug}"
 								target="_blank"
 								rel="noopener noreferrer"
 								class="inline-flex items-center gap-1 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium hover:bg-surface-alt"

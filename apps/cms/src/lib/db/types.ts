@@ -26,7 +26,7 @@ export type PropertyType = (typeof PROPERTY_TYPES)[number];
 export const COLORS = ['gray', 'red', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink'] as const;
 export type Color = (typeof COLORS)[number];
 
-export type SelectOption = { id: string; name: string; color: Color };
+export type SelectOption = { id: string; name: string; color: Color; isComplete?: boolean };
 
 /** Per-property settings. One flat bag; each key only means something for the types noted. Unknown keys are rejected. */
 export type PropertyConfig = {

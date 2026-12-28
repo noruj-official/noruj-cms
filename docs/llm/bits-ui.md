@@ -1,4 +1,4 @@
-# Bits UI v2 — LLM Context & Reference
+# Bits UI v2 - LLM Context & Reference
 
 Both `apps/website` and `apps/cms` use **Bits UI v2** (`bits-ui` `^2.24.3`).
 

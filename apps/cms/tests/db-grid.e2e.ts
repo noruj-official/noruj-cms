@@ -24,7 +24,7 @@ async function ok<T = unknown>(r: { status(): number; text(): Promise<string>; j
 
 async function createGridDb() {
 	const title = uniq('Grid');
-	const db = await ok<{ id: string }>(await me.post('/api/pages', { data: { kind: 'database', title } }));
+	const db = await ok<{ id: string }>(await me.post('/api/pages', { data: { kind: 'project', title } }));
 	made.push(db.id);
 	await ok(
 		await me.patch(`/api/pages/${db.id}`, {
@@ -175,7 +175,7 @@ test.describe('table grid & cell editors', () => {
 
 	test('renders at most 200 rows at a time with Show more', async ({ app }) => {
 		const title = uniq('ManyRows');
-		const db = await ok<{ id: string }>(await me.post('/api/pages', { data: { kind: 'database', title } }));
+		const db = await ok<{ id: string }>(await me.post('/api/pages', { data: { kind: 'project', title } }));
 		made.push(db.id);
 		// Create 210 rows via 2 bulk calls? bulk only updates/deletes; create 205? Actually 205 sequential would take ~15s, let's do Promise.all in chunks of 20.
 		for (let start = 0; start < 205; start += 25) {
@@ -199,7 +199,7 @@ type PropDef = { id: string; name: string; type: string; options?: { id: string;
 
 /** A database with the given properties (after the title "Name"), one table view and the given rows (created in order). */
 async function makeDb(props: PropDef[], rows: Record<string, unknown>[] = [], view: Record<string, unknown> = {}) {
-	const db = await ok<{ id: string }>(await me.post('/api/pages', { data: { kind: 'database', title: uniq('Cells') } }));
+	const db = await ok<{ id: string }>(await me.post('/api/pages', { data: { kind: 'project', title: uniq('Cells') } }));
 	made.push(db.id);
 	// a relation that names databaseId "self" points at the database being made
 	const own = props.map((p) => (p.config?.databaseId === 'self' ? { ...p, config: { ...p.config, databaseId: db.id } } : p));

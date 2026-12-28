@@ -57,12 +57,12 @@ const PUBLIC_BASE_URL = deploymentUrl('PUBLIC_BASE_URL', SITE_URL);
 
 const REQUIRED_CMS_SECRETS = ['BETTER_AUTH_SECRET', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'ALLOWED_EMAILS'];
 function selectSecrets(keys) {
-	return Object.fromEntries(keys.filter((key) => vars[key]).map((key) => [key, vars[key]]));
+	return Object.fromEntries(keys.filter((key) => vars[key] && !vars[key].startsWith('REPLACE_')).map((key) => [key, vars[key]]));
 }
-const cmsSecrets = selectSecrets([...REQUIRED_CMS_SECRETS, 'ADMIN_EMAIL', 'OPENROUTER_API_KEY', 'YOUTUBE_API_KEY']);
+const cmsSecrets = selectSecrets([...REQUIRED_CMS_SECRETS, 'ADMIN_EMAIL', 'OPENROUTER_API_KEY', 'YOUTUBE_API_KEY', 'TURNSTILE_SECRET_KEY', 'INTEGRATION_VAULT_KEY']);
 const websiteSecrets = {
 	PUBLIC_BASE_URL,
-	...selectSecrets(['PUBLIC_TURNSTILE_SITE_KEY', 'TURNSTILE_SECRET_KEY'])
+	...selectSecrets(['PUBLIC_TURNSTILE_SITE_KEY'])
 };
 
 function validateEnv() {

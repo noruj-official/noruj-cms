@@ -1,9 +1,10 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { ExternalLink, Globe, Images, Plus, RotateCcw, Trash2, X } from '@lucide/svelte';
+	import { ArrowRight, Database, ExternalLink, Eye, FileText, Globe, Images, Plus, RotateCcw, Trash2, X } from '@lucide/svelte';
 	import { cubicOut } from 'svelte/easing';
 	import { slide } from 'svelte/transition';
-	import { api } from '#lib/api.js';
+	import { api, ApiError } from '#lib/api.js';
+	import LabHistory from '#lib/components/page/LabHistory.svelte';
 	import Sheet from '#lib/components/ui/Sheet.svelte';
 	import Select from '#lib/components/ui/Select.svelte';
 	import Switch from '#lib/components/ui/Switch.svelte';
@@ -31,7 +32,9 @@
 
 	let loading = $state(false);
 	let saving = $state(false);
+	let previewing = $state(false);
 	let errorMsg = $state('');
+	let hasConflict = $state(false);
 	let categories = $state<LabCategory[]>([]);
 	let categoryLabel = $state('Category');
 	let siteRoutes = $state<SiteRouteView[]>([]);
@@ -76,15 +79,63 @@
 		siteRoutes.find((r) => r.id === routeId)?.slug ?? linkedEntry?.routeSlug ?? 'lab'
 	);
 	const categoryOptions = $derived(categories.map((c) => ({ value: c.id, label: c.label })));
-	const liveUrl = $derived(
-		linkedEntry?.status === 'published' && linkedEntry.slug
-			? `${page.data.siteUrl}/${activeRouteSlug}/${linkedEntry.slug}`
+	const livePath = $derived(
+		linkedEntry && (linkedEntry.status === 'published' || linkedEntry.liveSlug)
+			? `/${linkedEntry.liveRouteSlug ?? linkedEntry.routeSlug ?? 'lab'}/${linkedEntry.liveSlug ?? linkedEntry.slug}`
 			: null
 	);
+	const liveUrl = $derived(livePath ? `${page.data.siteUrl}${livePath}` : null);
+	const isRowSource = $derived(Boolean(rowId || linkedEntry?.sourceRowId));
+	const shippingState = $derived(
+		!linkedEntry
+			? { label: 'Not synced', tone: 'muted' as const }
+			: linkedEntry.liveSlug
+				? { label: 'Live + draft', tone: 'amber' as const }
+				: linkedEntry.status === 'published'
+					? { label: 'Published', tone: 'accent' as const }
+					: { label: 'Draft', tone: 'muted' as const }
+	);
+
+	async function openPreview() {
+		if (!linkedEntry || previewing) return;
+		previewing = true;
+		errorMsg = '';
+		try {
+			const res = await api<{ previewPath: string }>('/api/web/preview-token', {
+				method: 'POST',
+				json: { slug: linkedEntry.slug, entryId: linkedEntry.id }
+			});
+			window.open(`${page.data.siteUrl}${res.previewPath}`, '_blank', 'noopener,noreferrer');
+		} catch (e) {
+			errorMsg = e instanceof Error ? e.message : 'Could not open preview';
+		} finally {
+			previewing = false;
+		}
+	}
+
+	function applyEntry(e: LabEntryView) {
+		linkedEntry = e;
+		title = e.title;
+		slug = e.slug;
+		slugTouched = true;
+		routeId = e.routeId || 'lab';
+		category = e.category;
+		summary = e.summary;
+		problem = e.problem;
+		results = e.results;
+		youtubeUrl = e.youtubeUrl;
+		repoUrl = e.repoUrl;
+		coverUrl = e.coverUrl;
+		costInr = e.costInr;
+		featured = e.featured;
+		status = e.status;
+		components = e.components.map((c) => ({ ...c, uid: nextUid++ }));
+	}
 
 	async function loadState() {
 		loading = true;
 		errorMsg = '';
+		hasConflict = false;
 		mediaPickerOpen = false;
 		try {
 			const query = rowId
@@ -104,22 +155,7 @@
 			siteRoutes = routeRes.routes;
 			linkedEntry = entryRes.entry;
 			if (entryRes.entry) {
-				const e = entryRes.entry;
-				title = e.title;
-				slug = e.slug;
-				slugTouched = true;
-				routeId = e.routeId || 'lab';
-				category = e.category;
-				summary = e.summary;
-				problem = e.problem;
-				results = e.results;
-				youtubeUrl = e.youtubeUrl;
-				repoUrl = e.repoUrl;
-				coverUrl = e.coverUrl;
-				costInr = e.costInr;
-				featured = e.featured;
-				status = e.status;
-				components = e.components.map((c) => ({ ...c, uid: nextUid++ }));
+				applyEntry(entryRes.entry);
 			} else {
 				title = pageTitle || 'Untitled Page';
 				slug = slugifyLabTitle(title);
@@ -192,6 +228,8 @@
 					sourceRowId: rowId,
 					routeId,
 					id: linkedEntry?.id,
+					expectedUpdatedAt: linkedEntry?.updatedAt,
+					layoutMode: linkedEntry?.layoutMode,
 					title: title.trim(),
 					slug: slug.trim() || slugifyLabTitle(title),
 					category,
@@ -217,6 +255,7 @@
 					: 'Saved draft'
 			);
 		} catch (e) {
+			hasConflict = e instanceof ApiError && e.status === 409;
 			errorMsg = e instanceof Error ? e.message : 'Publish failed';
 		} finally {
 			saving = false;
@@ -247,19 +286,66 @@
 		{#if loading}
 			<p class="text-sm text-muted">Loading Lab metadata…</p>
 		{:else}
-			{#if liveUrl}
-				<div class="flex items-center justify-between gap-2 rounded-lg border border-border bg-accent-soft/60 px-3 py-2 text-xs">
-					<span class="truncate font-mono text-accent">Live: /{activeRouteSlug}/{linkedEntry?.slug}</span>
-					<a
-						href={liveUrl}
-						target="_blank"
-						rel="noopener noreferrer"
-						class="inline-flex shrink-0 items-center gap-1 font-semibold text-accent hover:underline"
+			<div class="space-y-2 rounded-xl border border-border bg-surface-alt/40 px-3 py-2.5 text-xs" aria-label="Shipping path">
+				<div class="flex items-center justify-between gap-2">
+					<span class="text-[11px] font-semibold uppercase tracking-wide text-muted">Shipping path</span>
+					<span
+						class={[
+							'rounded-full px-2 py-0.5 text-[10px] font-semibold',
+							shippingState.tone === 'accent'
+								? 'bg-accent-soft text-accent'
+								: shippingState.tone === 'amber'
+									? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+									: 'bg-surface-alt text-muted'
+						]}
 					>
-						Open <ExternalLink size={12} />
-					</a>
+						{shippingState.label}
+					</span>
 				</div>
-			{/if}
+				<div class="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px]">
+					<span class="inline-flex max-w-[46%] items-center gap-1 rounded-md border border-border bg-surface px-1.5 py-0.5 text-text">
+						{#if isRowSource}
+							<Database size={11} class="shrink-0 text-muted" aria-hidden="true" />
+						{:else}
+							<FileText size={11} class="shrink-0 text-muted" aria-hidden="true" />
+						{/if}
+						<span class="truncate" title={pageTitle || 'Untitled'}>
+							{isRowSource ? 'Issue' : 'Doc'}: {pageTitle || 'Untitled'}
+						</span>
+					</span>
+					<ArrowRight size={11} class="shrink-0 text-muted" aria-hidden="true" />
+					{#if linkedEntry}
+						<button
+							type="button"
+							disabled={previewing}
+							class="inline-flex cursor-pointer items-center gap-1 rounded-md border border-border bg-surface px-1.5 py-0.5 font-medium text-text hover:bg-surface-alt disabled:opacity-50"
+							onclick={() => void openPreview()}
+						>
+							<Eye size={11} class="shrink-0 text-muted" aria-hidden="true" />
+							{previewing ? 'Opening…' : 'Preview'}
+						</button>
+					{:else}
+						<span class="rounded-md border border-dashed border-border px-1.5 py-0.5 text-muted">
+							Save draft to preview
+						</span>
+					{/if}
+					<ArrowRight size={11} class="shrink-0 text-muted" aria-hidden="true" />
+					{#if liveUrl && livePath}
+						<a
+							href={liveUrl}
+							target="_blank"
+							rel="noopener noreferrer"
+							class="inline-flex min-w-0 items-center gap-1 rounded-md bg-accent-soft/70 px-1.5 py-0.5 font-mono text-accent hover:underline"
+							title={liveUrl}
+						>
+							<span class="truncate">{livePath}</span>
+							<ExternalLink size={11} class="shrink-0" aria-hidden="true" />
+						</a>
+					{:else}
+						<span class="text-muted">Not live yet</span>
+					{/if}
+				</div>
+			</div>
 
 			{#if routeOptions.length > 0}
 				<div class="space-y-1">
@@ -488,10 +574,32 @@
 				<Switch id="lab-featured" bind:checked={featured} ariaLabel="Feature on home" />
 			</div>
 
+			{#if linkedEntry}
+				<LabHistory
+					entry={linkedEntry}
+					busy={saving || loading}
+					onEntryChange={(next, msg) => {
+						applyEntry(next);
+						errorMsg = '';
+						hasConflict = false;
+						onnotify?.(msg);
+					}}
+				/>
+			{/if}
+
 			{#if errorMsg}
-				<p role="alert" class="rounded-lg bg-red-600/10 px-3 py-2 text-xs text-red-700 dark:text-red-400">
-					{errorMsg}
-				</p>
+				<div role="alert" class="space-y-2 rounded-lg bg-red-600/10 px-3 py-2 text-xs text-red-700 dark:text-red-400">
+					<p>{errorMsg}</p>
+					{#if hasConflict}
+						<button
+							type="button"
+							class="cursor-pointer rounded-md border border-red-600/30 bg-surface px-2.5 py-1 text-[11px] font-medium text-text hover:bg-surface-alt"
+							onclick={() => void loadState()}
+						>
+							Reload latest version
+						</button>
+					{/if}
+				</div>
 			{/if}
 		{/if}
 	</div>
@@ -503,7 +611,7 @@
 			class="cursor-pointer rounded-lg border border-border px-3 py-2 text-sm font-medium text-text hover:bg-surface-alt disabled:opacity-50"
 			onclick={() => void save('draft')}
 		>
-			{status === 'published' ? 'Move to Draft' : 'Save Draft'}
+			Save draft
 		</button>
 		<button
 			type="button"
@@ -511,7 +619,7 @@
 			class="cursor-pointer rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
 			onclick={() => void save('published')}
 		>
-			{saving ? 'Syncing…' : status === 'published' ? 'Update Live Post' : 'Publish'}
+			{saving ? 'Syncing…' : status === 'published' || linkedEntry?.liveSlug ? 'Update Live Post' : 'Publish'}
 		</button>
 	</div>
 </Sheet>

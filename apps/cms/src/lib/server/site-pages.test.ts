@@ -150,7 +150,8 @@ function createFakeD1(): D1Database {
 						user_id
 					] = params;
 					const idx = rows.findIndex((r) => r.id === id && r.user_id === user_id);
-					if (idx === -1) return { success: true, meta: { changes: 0 } };
+					if (idx === -1 || (q.includes('updated_at) = ?13') && params[12] !== rows[idx].updated_at))
+						return { success: true, meta: { changes: 0 } };
 					rows[idx] = {
 						...rows[idx],
 						slug: String(slug),
@@ -183,6 +184,17 @@ function createFakeD1(): D1Database {
 }
 
 describe('site-pages CRUD & tenant isolation', () => {
+	it('rejects a stale save without overwriting a more recent edit', async () => {
+		const db = createFakeD1();
+		const created = await createSitePage('a', { title: 'First', slug: 'first', description: '', showInNav: false, sortOrder: 0, status: 'draft', blocks: [], seo: {} }, db);
+		expect(created.ok).toBe(true);
+		if (!created.ok) return;
+		const { id, updatedAt: expectedUpdatedAt } = created.page;
+		expect((await updateSitePage('a', id, { expectedUpdatedAt, title: 'Second' }, db)).ok).toBe(true);
+		expect(await updateSitePage('a', id, { expectedUpdatedAt, title: 'Stale' }, db)).toMatchObject({ status: 409 });
+		expect((await getSitePageById('a', id, db))?.title).toBe('Second');
+	});
+
 	it('isolates list, get, update, and delete strictly by user_id', async () => {
 		const db = createFakeD1();
 

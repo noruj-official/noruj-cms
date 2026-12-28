@@ -23,7 +23,7 @@ test.afterAll(async () => {
 
 // ---------------------------------------------------------------------------------------------- helpers
 
-type Page = { id: string; title: string; kind: 'doc' | 'database'; parent_id: string | null; content: any; schema: any; cover_key: string | null; trashed_at: number | null };
+type Page = { id: string; title: string; kind: 'doc' | 'project'; parent_id: string | null; content: any; schema: any; cover_key: string | null; trashed_at: number | null };
 
 async function create(ctx: APIRequestContext, data: object): Promise<Page> {
 	const r = await ctx.post('/api/pages', { data });
@@ -159,7 +159,7 @@ test.describe('export: documents as Markdown', () => {
 
 	test('picks the format from the kind of page when none is given, and refuses the wrong or an unknown one', async () => {
 		const d = await create(me, { kind: 'doc', title: uniq('d') });
-		const db = await create(me, { kind: 'database', title: uniq('db') });
+		const db = await create(me, { kind: 'project', title: uniq('db') });
 		expect((await me.get(`/api/pages/${d.id}/export`)).headers()['content-type']).toContain('text/markdown');
 		expect((await me.get(`/api/pages/${db.id}/export`)).headers()['content-type']).toContain('text/csv');
 		expect((await me.get(`/api/pages/${d.id}/export?format=csv`)).status()).toBe(400);
@@ -171,7 +171,7 @@ test.describe('export: documents as Markdown', () => {
 
 	test('is private: 404 for another user, for a trashed page and for ids that do not exist; 401 when signed out', async () => {
 		const d = await create(me, { kind: 'doc', title: uniq('private') });
-		const db = await create(me, { kind: 'database', title: uniq('privatedb') });
+		const db = await create(me, { kind: 'project', title: uniq('privatedb') });
 		for (const [id, format] of [[d.id, 'md'], [db.id, 'csv']] as const) {
 			expect((await other.get(`/api/pages/${id}/export?format=${format}`)).status(), `other ${format}`).toBe(404);
 			expect((await other.get(`/api/pages/${id}/export`)).status()).toBe(404);
@@ -208,7 +208,7 @@ test.describe('export: databases as CSV', () => {
 
 	test('writes one record per row with RFC 4180 quoting and formula protection', async () => {
 		const u = uniq('tasks');
-		const db = await create(me, { kind: 'database', title: `Tasks ${u}` });
+		const db = await create(me, { kind: 'project', title: `Tasks ${u}` });
 		await patch(me, db.id, { schema });
 		await addRow(me, db.id, { title: 'Write, "tests"', status: 'doing', due: '2026-12-31', tags: ['a', 'b'], n: -3.5, done: true, note: '=HYPERLINK("http://evil.test","x")' });
 		await addRow(me, db.id, { title: '+cmd', n: 7, note: 'line1\nline2' });
@@ -233,7 +233,7 @@ test.describe('export: databases as CSV', () => {
 	});
 
 	test('an empty database is just the header, and a large one is complete and in order', async () => {
-		const empty = await create(me, { kind: 'database', title: uniq('empty') });
+		const empty = await create(me, { kind: 'project', title: uniq('empty') });
 		expect(await (await me.get(`/api/pages/${empty.id}/export?format=csv`)).text()).toBe('Name,Status,Due\r\n');
 		const lines = ['name,qty'];
 		for (let i = 1; i <= 1234; i++) lines.push(`item ${String(i).padStart(4, '0')},${i}`);
@@ -256,14 +256,14 @@ test.describe('full backup', () => {
 		const secret = uniq('other-secret');
 		const theirDoc = await create(other, { kind: 'doc', title: secret });
 		const theirImg = await upload(other);
-		const theirDb = await create(other, { kind: 'database', title: `${secret}-db` });
+		const theirDb = await create(other, { kind: 'project', title: `${secret}-db` });
 		await addRow(other, theirDb.id, { title: `${secret}-row` });
 
 		const u = uniq('bk');
 		const d = await create(me, { kind: 'doc', title: `Doc ${u}` });
 		const content = doc({ type: 'heading', attrs: { level: 1 }, content: [text('Hello')] }, { type: 'image', attrs: { src: img.url, alt: 'x' } });
 		await patch(me, d.id, { content, icon: '📝', favorite: true });
-		const db = await create(me, { kind: 'database', title: `Db ${u}` });
+		const db = await create(me, { kind: 'project', title: `Db ${u}` });
 		const row = await addRow(me, db.id, { title: `row ${u}`, status: 'todo' });
 		const gone = await create(me, { kind: 'doc', title: `Trashed ${u}` });
 		await me.delete(`/api/pages/${gone.id}`);
@@ -284,7 +284,7 @@ test.describe('full backup', () => {
 		const page = (id: string) => backup.pages.find((p: { id: string }) => p.id === id);
 		expect(page(d.id)).toMatchObject({ title: `Doc ${u}`, kind: 'doc', icon: '📝', favorite: true, content, parent_id: null, trashed_at: null });
 		expect(page(d.id)).not.toHaveProperty('user_id');
-		expect(page(db.id)).toMatchObject({ title: `Db ${u}`, kind: 'database' });
+		expect(page(db.id)).toMatchObject({ title: `Db ${u}`, kind: 'project' });
 		expect(page(db.id).schema.properties.map((p: { id: string }) => p.id)).toEqual(['title', 'status', 'due']);
 		expect(page(gone.id).trashed_at).toEqual(expect.any(Number));
 		expect(backup.rows.find((x: { id: string }) => x.id === row.id)).toMatchObject({ page_id: db.id, props: { title: `row ${u}`, status: 'todo' } });
@@ -393,7 +393,7 @@ test.describe('import: Markdown', () => {
 		expect((await get(me, (await ok.json()).id)).parent_id).toBe(parent.id);
 
 		const theirs = await create(other, { kind: 'doc', title: uniq('theirs') });
-		const db = await create(me, { kind: 'database', title: uniq('db') });
+		const db = await create(me, { kind: 'project', title: uniq('db') });
 		const trashed = await create(me, { kind: 'doc', title: uniq('trashed') });
 		await me.delete(`/api/pages/${trashed.id}`);
 		for (const [name, id] of [['another user\u2019s page', theirs.id], ['a database', db.id], ['a trashed page', trashed.id], ['a made-up id', '00000000-0000-4000-8000-000000000000'], ['not an id', 'nope']] as const) {
@@ -472,10 +472,10 @@ test.describe('import: CSV', () => {
 		const r = await importCsv(me, csv, 'My table.csv');
 		expect(r.status(), await r.text()).toBe(201);
 		const out = await r.json();
-		expect(out).toMatchObject({ title: 'My table', kind: 'database', rows: 4, columns: 8, url: `/p/${out.id}` });
+		expect(out).toMatchObject({ title: 'My table', kind: 'project', rows: 4, columns: 8, url: `/p/${out.id}` });
 
 		const page = await get(me, out.id);
-		expect(page.kind).toBe('database');
+		expect(page.kind).toBe('project');
 		expect(page.schema.properties.map((p: { name: string; type: string }) => [p.name, p.type])).toEqual([
 			['Name', 'title'],
 			['Qty', 'number'],
@@ -673,7 +673,7 @@ test.describe('round trips: export -> import', () => {
 	});
 
 	test('a database comes back with the same rows, values and column types', async () => {
-		const db = await create(me, { kind: 'database', title: uniq('rtdb') });
+		const db = await create(me, { kind: 'project', title: uniq('rtdb') });
 		await patch(me, db.id, {
 			schema: {
 				properties: [
@@ -751,7 +751,7 @@ test.describe('storage clean-up (images nothing refers to)', () => {
 		trashedId = t.id;
 		await patch(other, t.id, { content: doc({ type: 'image', attrs: { src: s.inTrashedDoc!.url, alt: '' } }) });
 		await other.delete(`/api/pages/${t.id}`);
-		const db = await create(other, { kind: 'database', title: uniq('db with image') });
+		const db = await create(other, { kind: 'project', title: uniq('db with image') });
 		rowDbId = db.id;
 		await addRow(other, db.id, { title: `see ${s.inRow!.url}` });
 		const v = await create(other, { kind: 'doc', title: uniq('has history') });
@@ -979,7 +979,7 @@ test.describe('settings screen', () => {
 		expect(md.suggestedFilename()).toBe(`${t}.md`);
 		expect(readFileSync((await md.path())!, 'utf8')).toBe(`# ${t}\n\nFrom the menu.\n`);
 
-		const db = await create(me, { kind: 'database', title: `${t} db` });
+		const db = await create(me, { kind: 'project', title: `${t} db` });
 		await addRow(me, db.id, { title: 'Row one', status: 'todo' });
 		await go(app, `/p/${db.id}`);
 		await app.getByTestId('page-options-button').click();

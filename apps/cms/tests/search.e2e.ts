@@ -98,12 +98,12 @@ test.describe('search', () => {
 
 	test('database rows are searchable, point at their database, and follow edits and deletes', async () => {
 		const tag = uniq('task').replace(/-/g, '');
-		const database = await post(me, '/api/pages', { kind: 'database', title: `Board ${uniq('b')}`, icon: '🚀' });
+		const database = await post(me, '/api/pages', { kind: 'project', title: `Board ${uniq('b')}`, icon: '🚀' });
 		const row = await post(me, `/api/pages/${database.id}/rows`, { props: { title: `Fix ${tag} bug`, status: 'doing' } });
 
 		const hits = await search(me, tag);
 		expect(hits).toHaveLength(1);
-		expect(hits[0]).toMatchObject({ type: 'row', id: row.id, page_id: database.id, kind: 'database', title: `Fix ${tag} bug`, context: database.title, icon: '🚀' });
+		expect(hits[0]).toMatchObject({ type: 'row', id: row.id, page_id: database.id, kind: 'project', title: `Fix ${tag} bug`, context: database.title, icon: '🚀' });
 
 		// the option id behind a select is not text people typed: it must not match
 		expect(await search(me, 'doing')).not.toContainEqual(expect.objectContaining({ id: row.id }));
@@ -129,7 +129,7 @@ test.describe('search', () => {
 	});
 
 	test('rows keep their search text correct under concurrent edits', async () => {
-		const database = await post(me, '/api/pages', { kind: 'database', title: uniq('conc') });
+		const database = await post(me, '/api/pages', { kind: 'project', title: uniq('conc') });
 		const schema = structuredClone(database.schema);
 		for (const id of ['a', 'b', 'c', 'd']) schema.properties.push({ id, name: id, type: 'text' });
 		await me.patch(`/api/pages/${database.id}`, { data: { schema } });
@@ -168,7 +168,7 @@ test.describe('search', () => {
 		const tag = uniq('private').replace(/-/g, '');
 		const page = await post(me, '/api/pages', { kind: 'doc', title: `Secret ${tag}` });
 		await me.patch(`/api/pages/${page.id}`, { data: { content: doc(para(`body ${tag}`)) } });
-		const database = await post(me, '/api/pages', { kind: 'database', title: 'Mine' });
+		const database = await post(me, '/api/pages', { kind: 'project', title: 'Mine' });
 		await post(me, `/api/pages/${database.id}/rows`, { props: { title: `row ${tag}` } });
 
 		expect((await search(me, tag)).length).toBe(2);

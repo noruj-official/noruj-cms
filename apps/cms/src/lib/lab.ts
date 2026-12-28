@@ -93,6 +93,7 @@ export interface SiteRouteView {
 }
 
 export const labPublishInputSchema = z.object({
+	expectedUpdatedAt: z.number().int().nonnegative().optional(),
 	sourcePageId: z.string().trim().min(1).optional(),
 	sourceRowId: z.string().trim().min(1).optional(),
 	routeId: z.string().trim().min(1).max(60).default('lab'),
@@ -147,6 +148,8 @@ export const DEFAULT_TAXONOMY_LABELS: TaxonomyLabels = {
 };
 
 export interface LabEntryView {
+	liveSlug?: string;
+	liveRouteSlug?: string;
 	id: string;
 	sourcePageId: string | null;
 	sourceRowId: string | null;
@@ -172,6 +175,35 @@ export interface LabEntryView {
 	createdAt: number;
 	updatedAt: number;
 	publishedAt: number | null;
+}
+
+export interface LabEntryRevision {
+	revision: number;
+	live: boolean;
+	title: string;
+	slug: string;
+	routeId: string;
+	routeSlug?: string;
+	category: string;
+	summary: string;
+	featured: boolean;
+	layoutMode: 'markdown' | 'blocks' | 'hybrid';
+	blockCount: number;
+	bodyLength: number;
+}
+
+export interface LabFieldChange {
+	field: string;
+	label: string;
+	live: string;
+	draft: string;
+}
+
+export interface LabDraftDiff {
+	hasDraft: boolean;
+	liveUpdatedAt: number;
+	draftUpdatedAt: number | null;
+	changes: LabFieldChange[];
 }
 
 export interface ContactMessageView {

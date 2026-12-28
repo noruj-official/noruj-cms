@@ -1,6 +1,6 @@
 import { defineConfig } from '@playwright/test';
 
-// Tests run against the real app in workerd (the Cloudflare Vite plugin) with LOCAL simulated D1 + R2 — the same
+// Tests run against the real app in workerd (the Cloudflare Vite plugin) with LOCAL simulated D1 + R2 - the same
 // runtime as production. The dev server must be on :5173 because BETTER_AUTH_URL is http://localhost:5173.
 // TARGET=build runs the very same suite against the compiled production bundle (what gets deployed, including the
 // Content-Security-Policy) instead of the dev server. Both use LOCAL simulated D1/R2 and local-only test config.

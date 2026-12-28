@@ -32,6 +32,7 @@
 		onSetViewport: (vp: 'desktop' | 'tablet' | 'mobile') => void;
 		onToggleDark: () => void;
 		onToggleChrome: () => void;
+		published: boolean;
 		onSaveDraft: () => void;
 		onPublish: () => void;
 	}
@@ -47,6 +48,7 @@
 		onSetViewport,
 		onToggleDark,
 		onToggleChrome,
+		published,
 		onSaveDraft,
 		onPublish
 	}: Props = $props();
@@ -110,7 +112,7 @@
 							<Save size={13} class="text-muted" aria-hidden="true" /> Save draft
 						</button>
 						<button type="button" onclick={() => runAndClose(onPublish)} class="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-text hover:bg-surface-alt">
-							<Send size={13} class="text-accent" aria-hidden="true" /> Publish page
+							<Send size={13} class="text-accent" aria-hidden="true" /> {published ? 'Update live' : 'Publish page'}
 						</button>
 						<button type="button" onclick={() => runAndClose(onToggleDark)} class="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-text hover:bg-surface-alt">
 							{#if previewDark}<Sun size={13} class="text-muted" aria-hidden="true" />{:else}<Moon size={13} class="text-muted" aria-hidden="true" />{/if}

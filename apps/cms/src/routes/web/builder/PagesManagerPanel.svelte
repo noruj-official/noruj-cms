@@ -141,10 +141,10 @@
 											<span
 												class={[
 													'inline-block size-1.5 shrink-0 rounded-full',
-													pg.status === 'published' ? 'bg-emerald-500' : 'bg-muted/50'
+													pg.status === 'published' ? 'bg-emerald-500' : pg.liveSlug ? 'bg-amber-500' : 'bg-muted/50'
 												]}
-												title={pg.status === 'published' ? 'Published' : 'Draft'}
-												aria-label={pg.status === 'published' ? 'Published' : 'Draft'}
+												title={pg.status === 'published' ? 'Published' : pg.liveSlug ? 'Live with draft changes' : 'Draft'}
+												aria-label={pg.status === 'published' ? 'Published' : pg.liveSlug ? 'Live with draft changes' : 'Draft'}
 											></span>
 										</span>
 										<span class="block truncate font-mono text-[10px] text-muted">{routePath(pg.slug)}</span>
@@ -195,10 +195,10 @@
 											<span
 												class={[
 													'inline-block size-1.5 shrink-0 rounded-full',
-													pg.status === 'published' ? 'bg-emerald-500' : 'bg-muted/50'
+													pg.status === 'published' ? 'bg-emerald-500' : pg.liveSlug ? 'bg-amber-500' : 'bg-muted/50'
 												]}
-												title={pg.status === 'published' ? 'Published' : 'Draft'}
-												aria-label={pg.status === 'published' ? 'Published' : 'Draft'}
+												title={pg.status === 'published' ? 'Published' : pg.liveSlug ? 'Live with draft changes' : 'Draft'}
+												aria-label={pg.status === 'published' ? 'Published' : pg.liveSlug ? 'Live with draft changes' : 'Draft'}
 											></span>
 										</span>
 										<span class="block truncate font-mono text-[10px] text-muted">{pg.slug} · {pg.blockCount} {pg.blockCount === 1 ? 'block' : 'blocks'}</span>
@@ -251,7 +251,7 @@
 											<span
 												class={[
 													'inline-block size-1.5 shrink-0 rounded-full',
-													pg.status === 'published' ? 'bg-emerald-500' : 'bg-muted/50'
+													pg.status === 'published' ? 'bg-emerald-500' : pg.liveSlug ? 'bg-amber-500' : 'bg-muted/50'
 												]}
 												aria-hidden="true"
 											></span>

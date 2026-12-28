@@ -27,7 +27,7 @@ async function ok<T = unknown>(r: { status(): number; text(): Promise<string>; j
 
 async function createDbWithRow(rowTitle = uniq('RowItem')) {
 	const title = uniq('RowsDb');
-	const db = await ok<{ id: string }>(await me.post('/api/pages', { data: { kind: 'database', title } }));
+	const db = await ok<{ id: string }>(await me.post('/api/pages', { data: { kind: 'project', title } }));
 	made.push(db.id);
 	await ok(
 		await me.patch(`/api/pages/${db.id}`, {
@@ -167,7 +167,7 @@ const rootOf = (app: import('@playwright/test').Page, mode: 'peek' | 'page') => 
 
 /** A database with one property of every type, and the given row titles. */
 async function createAllTypesDb(titles: string[] = ['Subject', 'Other']) {
-	const db = await ok<{ id: string }>(await me.post('/api/pages', { data: { kind: 'database', title: uniq('AllTypes') } }));
+	const db = await ok<{ id: string }>(await me.post('/api/pages', { data: { kind: 'project', title: uniq('AllTypes') } }));
 	made.push(db.id);
 	await ok(
 		await me.patch(`/api/pages/${db.id}`, {
@@ -468,7 +468,7 @@ test.describe('another tenant', () => {
 		expect((await me.get(`/p/${dbId}/r/${crypto.randomUUID()}`)).status()).toBe(404);
 
 		// an id of someone else's row in the address of my own database opens nothing and shows nothing of theirs
-		const theirs = await ok<{ id: string }>(await other.post('/api/pages', { data: { kind: 'database', title: uniq('Theirs') } }));
+		const theirs = await ok<{ id: string }>(await other.post('/api/pages', { data: { kind: 'project', title: uniq('Theirs') } }));
 		const theirRow = await ok<{ id: string }>(await other.post(`/api/pages/${theirs.id}/rows`, { data: { props: { title: 'THEIR-PRIVATE-TITLE' } } }));
 		try {
 			await go(app, `/p/${dbId}?row=${theirRow.id}`);

@@ -9,6 +9,7 @@ import {
 	slugifyPageTitle,
 	type PageStatus,
 	type SitePageRecord,
+	type SitePageRevision,
 	type SitePageSummary
 } from '#ui/blocks.js';
 import { CUSTOM_CHROME_SLUGS } from '#ui/custom-blocks.js';
@@ -62,6 +63,8 @@ export const updateSitePageSchema = z
 		slug: z.string().trim().max(80).optional(),
 		description: z.string().trim().max(320).optional(),
 		status: pageStatusSchema.optional(),
+		expectedUpdatedAt: z.number().int().nonnegative().optional(),
+		unpublish: z.literal(true).optional(),
 		showInNav: z.boolean().optional(),
 		sortOrder: z.number().int().min(-10000).max(10000).optional(),
 		seo: pageSeoInputSchema.optional(),
@@ -73,6 +76,7 @@ export type CreateSitePageInput = z.infer<typeof createSitePageSchema>;
 export type UpdateSitePageInput = z.infer<typeof updateSitePageSchema>;
 
 type SitePageRow = {
+	live_slug?: string | null;
 	id: string;
 	user_id: string;
 	slug: string;
@@ -116,6 +120,7 @@ function rowToRecord(row: SitePageRow): SitePageRecord {
 		title: row.title,
 		description: row.description,
 		status: toStatus(row.status),
+		...(row.live_slug !== undefined ? { liveSlug: row.live_slug } : {}),
 		showInNav: Boolean(row.show_in_nav),
 		sortOrder: row.sort_order,
 		createdAt: row.created_at,
@@ -143,6 +148,7 @@ function rowToSummary(row: SitePageSummaryRow): SitePageSummary {
 		title: row.title,
 		description: row.description,
 		status: toStatus(row.status),
+		...(row.live_slug !== undefined ? { liveSlug: row.live_slug } : {}),
 		showInNav: Boolean(row.show_in_nav),
 		sortOrder: row.sort_order,
 		updatedAt: row.updated_at,
@@ -170,7 +176,45 @@ async function findWebProjectIdSafe(userId: string, db: D1Database): Promise<str
 function isUniqueConstraintError(err: unknown): boolean {
 	if (!err || typeof err !== 'object') return false;
 	const msg = 'message' in err ? String(err.message) : '';
-	return /UNIQUE constraint failed/i.test(msg);
+	return /UNIQUE constraint failed|Slug reserved by draft/i.test(msg);
+}
+
+export async function listEditablePages(userId: string, db: D1Database = env.DB): Promise<SitePageRecord[]> {
+	const rows = await db.prepare(
+		'SELECT * FROM site_page_edits WHERE user_id = ?1 ORDER BY is_system DESC, sort_order ASC, updated_at DESC'
+	).bind(userId).all<SitePageRow>();
+	return rows.results.map(rowToRecord);
+}
+
+export async function listPageRevisions(userId: string, id: string, db: D1Database = env.DB): Promise<SitePageRevision[]> {
+	const { results } = await db.prepare(
+		`SELECT updated_at AS revision, title, slug, json_array_length(blocks_json) AS blockCount, 1 AS live
+		   FROM site_pages WHERE user_id = ?1 AND id = ?2 AND status = 'published'
+		 UNION ALL
+		 SELECT revision, title, slug, json_array_length(blocks_json) AS blockCount, 0 AS live
+		   FROM site_page_revisions WHERE user_id = ?1 AND page_id = ?2
+		 ORDER BY revision DESC`
+	).bind(userId, id).all<Omit<SitePageRevision, 'live'> & { live: number }>();
+	return results.map(row => ({ ...row, live: Boolean(row.live) }));
+}
+
+// Restoring is always a draft write. Publishing requires a separate action.
+export async function restorePageRevision(
+	userId: string, id: string, revision: number, expectedUpdatedAt: number, db: D1Database = env.DB
+): Promise<SitePageMutationResult> {
+	const row = await db.prepare(
+		`SELECT title, slug, description, show_in_nav, sort_order, seo_json, blocks_json
+		   FROM site_page_revisions WHERE user_id = ?1 AND page_id = ?2 AND revision = ?3
+		 UNION ALL
+		 SELECT title, slug, description, show_in_nav, sort_order, seo_json, blocks_json
+		   FROM site_pages WHERE user_id = ?1 AND id = ?2 AND updated_at = ?3 AND status = 'published'`
+	).bind(userId, id, revision).first<SitePageRow>();
+	if (!row) return { ok: false, status: 404, error: 'Published version not found.' };
+	return updateSitePage(userId, id, {
+		title: row.title, slug: row.slug, description: row.description, showInNav: Boolean(row.show_in_nav),
+		sortOrder: row.sort_order, seo: JSON.parse(row.seo_json), blocks: JSON.parse(row.blocks_json),
+		status: 'draft', expectedUpdatedAt
+	}, db);
 }
 
 export async function listSitePages(
@@ -180,10 +224,10 @@ export async function listSitePages(
 	try {
 		const { results } = await db
 			.prepare(
-				`SELECT id, user_id, slug, title, description, status, show_in_nav, sort_order,
+				`SELECT id, user_id, live_slug, slug, title, description, status, show_in_nav, sort_order,
 				        seo_json, COALESCE(json_array_length(blocks_json), 0) AS block_count,
 				        created_at, updated_at, published_at, is_system, source_project_id
-				 FROM site_pages
+				 FROM site_page_edits
 				 WHERE user_id = ?1
 				 ORDER BY sort_order ASC, updated_at DESC`
 			)
@@ -203,10 +247,10 @@ export async function getSitePageById(
 ): Promise<SitePageRecord | null> {
 	const row = await db
 		.prepare(
-			`SELECT id, user_id, slug, title, description, status, show_in_nav, sort_order,
+			`SELECT id, user_id, live_slug, slug, title, description, status, show_in_nav, sort_order,
 			        seo_json, blocks_json, created_at, updated_at, published_at,
 			        is_system, source_project_id
-			 FROM site_pages
+			 FROM site_page_edits
 			 WHERE id = ?1 AND user_id = ?2`
 		)
 		.bind(id, userId)
@@ -309,6 +353,7 @@ export async function createSitePage(
 		page: {
 			id,
 			slug,
+			liveSlug: status === 'published' ? slug : null,
 			title: input.title,
 			description: input.description ?? '',
 			status,
@@ -334,10 +379,10 @@ export async function updateSitePage(
 ): Promise<SitePageMutationResult> {
 	const current = await db
 		.prepare(
-			`SELECT id, user_id, slug, title, description, status, show_in_nav, sort_order,
+			`SELECT id, user_id, live_slug, slug, title, description, status, show_in_nav, sort_order,
 			        seo_json, blocks_json, created_at, updated_at, published_at,
 			        is_system, source_project_id
-			 FROM site_pages
+			 FROM site_page_edits
 			 WHERE id = ?1 AND user_id = ?2`
 		)
 		.bind(id, userId)
@@ -348,12 +393,15 @@ export async function updateSitePage(
 	}
 
 	const isSystem = Boolean(current.is_system);
+	if (input.unpublish && (input.status !== 'draft' || input.expectedUpdatedAt === undefined)) {
+		return { ok: false, status: 400, error: 'Unpublish requires draft status and a saved version.' };
+	}
 	let nextSlug = current.slug;
 	if (input.slug !== undefined) {
 		const trimmedRaw = input.slug.trim().toLowerCase();
 		const isChromeSlug = CUSTOM_CHROME_SLUGS.has(trimmedRaw);
 		nextSlug = isChromeSlug ? trimmedRaw : slugifyPageTitle(input.slug);
-		if (isSystem && nextSlug !== current.slug) {
+		if ((isSystem || isChromeSlug || CUSTOM_CHROME_SLUGS.has(current.slug)) && nextSlug !== current.slug) {
 			return {
 				ok: false,
 				status: 400,
@@ -387,6 +435,7 @@ export async function updateSitePage(
 	const nextTitle = input.title ?? current.title;
 	const nextDescription = input.description ?? current.description;
 	const nextStatus: PageStatus = input.status ?? toStatus(current.status);
+	const overlay = !input.unpublish && nextStatus === 'draft' && Boolean(current.live_slug);
 	const nextShowInNav = input.showInNav ?? Boolean(current.show_in_nav);
 	const nextSortOrder = input.sortOrder ?? current.sort_order;
 	const nextSeo =
@@ -398,17 +447,28 @@ export async function updateSitePage(
 			? sanitizePageBlocks(input.blocks)
 			: sanitizePageBlocks(safeParseJson<unknown>(current.blocks_json, []));
 
-	const now = Date.now();
+	const now = Math.max(Date.now(), current.updated_at + 1);
 	const nextPublishedAt =
-		nextStatus === 'published' ? (current.published_at ?? now) : null;
+		nextStatus === 'published' ? (current.published_at ?? now) : overlay ? current.published_at : null;
 
 	try {
-		await db
-			.prepare(
+		const expected = input.expectedUpdatedAt ?? current.updated_at;
+		const write = overlay
+			? await db.prepare(
+				`UPDATE site_pages SET draft_json = ?1, draft_updated_at = ?2
+				 WHERE id = ?3 AND user_id = ?4 AND status = 'published'
+				   AND coalesce(draft_updated_at, updated_at) = ?5`
+			).bind(JSON.stringify({
+				slug: nextSlug, title: nextTitle, description: nextDescription,
+				show_in_nav: nextShowInNav ? 1 : 0, sort_order: nextSortOrder,
+				seo_json: JSON.stringify(nextSeo), blocks_json: JSON.stringify(nextBlocks)
+			}), now, id, userId, expected).run()
+			: await db.prepare(
 				`UPDATE site_pages
 				 SET slug = ?1, title = ?2, description = ?3, status = ?4, show_in_nav = ?5,
-				     sort_order = ?6, seo_json = ?7, blocks_json = ?8, updated_at = ?9, published_at = ?10
-				 WHERE id = ?11 AND user_id = ?12`
+				     sort_order = ?6, seo_json = ?7, blocks_json = ?8, updated_at = ?9, published_at = ?10,
+				     draft_json = NULL, draft_updated_at = NULL
+				 WHERE id = ?11 AND user_id = ?12 AND coalesce(draft_updated_at, updated_at) = ?13`
 			)
 			.bind(
 				nextSlug,
@@ -422,9 +482,13 @@ export async function updateSitePage(
 				now,
 				nextPublishedAt,
 				id,
-				userId
+				userId,
+				expected
 			)
 			.run();
+		if (!write.meta.changes) {
+			return { ok: false, status: 409, error: 'Page changed elsewhere. Copy your edits and reload before saving.' };
+		}
 	} catch (err) {
 		if (isUniqueConstraintError(err)) {
 			return {
@@ -437,7 +501,7 @@ export async function updateSitePage(
 	}
 
 	const sourceProjectId = current.source_project_id ?? null;
-	if (sourceProjectId) {
+	if (sourceProjectId && !overlay) {
 		await syncWebProjectRows(userId, sourceProjectId, db);
 	}
 
@@ -449,6 +513,7 @@ export async function updateSitePage(
 			title: nextTitle,
 			description: nextDescription,
 			status: nextStatus,
+			liveSlug: nextStatus === 'published' ? nextSlug : overlay ? current.live_slug : null,
 			showInNav: nextShowInNav,
 			sortOrder: nextSortOrder,
 			createdAt: current.created_at,

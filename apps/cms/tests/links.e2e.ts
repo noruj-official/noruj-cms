@@ -231,7 +231,7 @@ test.describe('backlinks API', () => {
 
 	test('database pages have no document to link from: only documents are listed', async () => {
 		const target = await mkDoc(uniq('bl-db-target'));
-		const db = await create(me, { kind: 'database', title: uniq('bl-db') });
+		const db = await create(me, { kind: 'project', title: uniq('bl-db') });
 		expect(await backlinkIds(target.id)).toEqual([]);
 		expect(await backlinkIds(db.id)).toEqual([]);
 	});
@@ -685,7 +685,7 @@ test.describe('linked from', () => {
 	});
 
 	test('a failing lookup shows nothing (and no error), a database page has none', async ({ app }) => {
-		const db = await create(me, { kind: 'database', title: uniq('lf-db') });
+		const db = await create(me, { kind: 'project', title: uniq('lf-db') });
 		await app.route('**/api/pages/*/backlinks', (r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"boom"}' }));
 		const t = await mkDoc(uniq('lf-fail'));
 		await openDoc(app, t.id);

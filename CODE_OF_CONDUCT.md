@@ -7,7 +7,7 @@ We pledge to make participation in **Noruj CMS** a welcoming, respectful, and ha
 ## Expected Behavior
 
 - Be constructive, empathetic, and respectful in issues, pull requests, and discussions.
-- Focus feedback on ideas, architecture, and code — never on people.
+- Focus feedback on ideas, architecture, and code, never on people.
 - Help newcomers get started with Noruj CMS.
 
 ## Unacceptable Behavior

@@ -76,7 +76,7 @@ function fullSchema(dbId: string) {
 
 type Db = { id: string; title: string; schema: ReturnType<typeof fullSchema> };
 async function newDb(ctx: APIRequestContext = me, prefix = 'db', mutate?: (s: ReturnType<typeof fullSchema>) => void): Promise<Db> {
-	const page = await ok(await ctx.post('/api/pages', { data: { kind: 'database', title: uniq(prefix) } }), 201);
+	const page = await ok(await ctx.post('/api/pages', { data: { kind: 'project', title: uniq(prefix) } }), 201);
 	const schema = fullSchema(page.id);
 	mutate?.(schema);
 	const r = await ok(await ctx.patch(`/api/pages/${page.id}`, { data: { schema } }));
@@ -798,7 +798,7 @@ test.describe('row search', () => {
 			expect(hits.map((h) => h.id), q).toContain(row.id);
 		}
 		const hit = (await searchRows(me, `${t}body`)).find((h) => h.id === row.id)!;
-		expect(hit).toMatchObject({ type: 'row', id: row.id, row_id: row.id, page_id: db.id, kind: 'database', context: db.title, title: `Task ${t}title` });
+		expect(hit).toMatchObject({ type: 'row', id: row.id, row_id: row.id, page_id: db.id, kind: 'project', context: db.title, title: `Task ${t}title` });
 		expect(hit.snippet).toContain(`${t}body`); // an excerpt of the BODY, in its original case
 		const byNote = (await searchRows(me, `${t}note`)).find((h) => h.id === row.id)!;
 		expect(byNote.snippet).toContain(`memo ${t}note`);

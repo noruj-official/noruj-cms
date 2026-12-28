@@ -70,10 +70,10 @@ test('deployment uses only the current root .env and isolates each Worker', (t) 
 	assert.deepEqual(cms.secrets, {
 		BETTER_AUTH_SECRET: 'literal $VAL # = secret',
 		GOOGLE_CLIENT_ID: 'test-client', GOOGLE_CLIENT_SECRET: 'test-secret',
-		ADMIN_EMAIL: 'Owner@example.test', ALLOWED_EMAILS: 'owner@example.test', YOUTUBE_API_KEY: 'videos'
+		ADMIN_EMAIL: 'Owner@example.test', ALLOWED_EMAILS: 'owner@example.test', YOUTUBE_API_KEY: 'videos', TURNSTILE_SECRET_KEY: 'turnstile'
 	});
 	assert.deepEqual(website.secrets, {
-		PUBLIC_BASE_URL: 'https://site.example.test', TURNSTILE_SECRET_KEY: 'turnstile'
+		PUBLIC_BASE_URL: 'https://site.example.test'
 	});
 	assert.equal(cms.CMS_URL, 'https://cms.example.test');
 	assert.equal(cms.SITE_URL, website.PUBLIC_BASE_URL);

@@ -1,10 +1,14 @@
 <script lang="ts">
 	import { CheckCircle2, FileText, KanbanSquare, Play, Plus, X } from '@lucide/svelte';
+	import { Dialog } from 'bits-ui';
 	import { api, ApiError } from '#lib/api.js';
 	import PageIcon from '#lib/components/page/PageIcon.svelte';
+	import Checkbox from '#lib/components/ui/Checkbox.svelte';
 	import Sheet from '#lib/components/ui/Sheet.svelte';
 	import ToggleGroup from '#lib/components/ui/ToggleGroup.svelte';
 	import { projectKeySchema, type SprintStatus, type SprintView } from '#lib/projects.js';
+	import { summarizeSprintClosure } from './sprint-summary.js';
+	import type { DatabaseStore } from './store.svelte.js';
 
 	interface LinkedDocItem {
 		pageId: string;
@@ -16,11 +20,13 @@
 	}
 
 	let {
+		store,
 		pageId,
 		open = $bindable(false),
 		onkeychange,
 		onsprintschange
 	}: {
+		store?: DatabaseStore;
 		pageId: string;
 		open?: boolean;
 		onkeychange?: (key: string | null) => void;
@@ -50,6 +56,12 @@
 	let newGoal = $state('');
 	let creatingSprint = $state(false);
 	let busySprintId = $state<string | null>(null);
+	let closingSprint = $state<SprintView | null>(null);
+	let moveRemainingToBacklog = $state(true);
+
+	const closingSummary = $derived(
+		closingSprint && store ? summarizeSprintClosure(store.rows, store.properties, closingSprint.id) : null
+	);
 
 	const STATUS_LABEL: Record<SprintStatus, string> = {
 		planned: 'Planned',
@@ -173,7 +185,7 @@
 		}
 	}
 
-	async function updateSprintStatus(sprintId: string, status: SprintStatus) {
+	async function updateSprintStatus(sprintId: string, status: SprintStatus): Promise<boolean> {
 		sprintsError = null;
 		busySprintId = sprintId;
 		try {
@@ -183,11 +195,36 @@
 			});
 			sprints = sprints.map((s) => (s.id === sprintId ? { ...s, status } : s));
 			onsprintschange?.(sprints);
+			return true;
 		} catch (err) {
 			sprintsError = errorMessage(err, 'Could not update sprint status.');
+			return false;
 		} finally {
 			busySprintId = null;
 		}
+	}
+
+	function requestCompleteSprint(sprint: SprintView) {
+		if (sprint.status === 'active' && store) {
+			moveRemainingToBacklog = true;
+			closingSprint = sprint;
+			return;
+		}
+		void updateSprintStatus(sprint.id, 'completed');
+	}
+
+	async function confirmCloseSprint() {
+		const sprint = closingSprint;
+		const summary = closingSummary;
+		if (!sprint) return;
+		const ok = await updateSprintStatus(sprint.id, 'completed');
+		if (!ok) return;
+		if (store && moveRemainingToBacklog && summary && summary.remainingRows.length > 0) {
+			for (const row of summary.remainingRows) {
+				store.setRowSprint(row.id, null);
+			}
+		}
+		closingSprint = null;
 	}
 </script>
 
@@ -200,7 +237,7 @@
 				</span>
 				<div>
 					<h2 class="text-sm font-semibold text-text">Project settings</h2>
-					<p class="text-xs text-muted">Issue key &amp; sprints for this database</p>
+					<p class="text-xs text-muted">Issue key &amp; sprints for this project</p>
 				</div>
 			</div>
 			<button
@@ -431,7 +468,7 @@
 										<button
 											type="button"
 											disabled={busySprintId === sprint.id}
-											onclick={() => updateSprintStatus(sprint.id, 'completed')}
+											onclick={() => requestCompleteSprint(sprint)}
 											class="inline-flex items-center gap-1 rounded-md border border-border bg-surface px-2 py-1 text-xs font-medium text-muted transition-colors hover:bg-surface-alt hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
 											data-testid="sprint-complete"
 										>
@@ -449,3 +486,96 @@
 		</div>
 	</div>
 </Sheet>
+
+<Dialog.Root
+	open={closingSprint !== null}
+	onOpenChange={(next) => {
+		if (!next && busySprintId === null) closingSprint = null;
+	}}
+>
+	<Dialog.Portal>
+		<Dialog.Overlay class="fixed inset-0 z-50 bg-black/55 backdrop-blur-[4px]" />
+		<Dialog.Content
+			class="studio-popover fixed top-1/2 left-1/2 z-50 w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 space-y-4 rounded-2xl border border-border bg-surface p-5 text-text shadow-xl outline-none"
+			data-testid="sprint-close-dialog"
+		>
+			{#if closingSprint && closingSummary}
+				<div class="space-y-1">
+					<Dialog.Title class="text-base font-semibold text-text">
+						Complete “{closingSprint.name}”?
+					</Dialog.Title>
+					<Dialog.Description class="text-xs text-muted">
+						Review the issues in this sprint before closing it.
+					</Dialog.Description>
+				</div>
+
+				<div class="grid grid-cols-2 gap-2.5">
+					<div class="rounded-xl border border-border bg-surface-alt/60 px-3 py-2.5">
+						<p class="text-[11px] font-medium text-muted uppercase">Completed</p>
+						<p class="mt-0.5 text-xl font-semibold tabular-nums text-emerald-600 dark:text-emerald-400" data-testid="sprint-close-done">
+							{closingSummary.doneCount}
+						</p>
+					</div>
+					<div class="rounded-xl border border-border bg-surface-alt/60 px-3 py-2.5">
+						<p class="text-[11px] font-medium text-muted uppercase">Remaining</p>
+						<p class="mt-0.5 text-xl font-semibold tabular-nums text-text" data-testid="sprint-close-remaining">
+							{closingSummary.remainingCount}
+						</p>
+					</div>
+				</div>
+
+				{#if closingSummary.doneOptionIds.size === 0 && closingSummary.total > 0}
+					<p class="text-xs text-muted">
+						Completion counts only status options marked complete or with id <span class="font-mono text-text">done</span>.
+					</p>
+				{/if}
+
+				{#if closingSummary.remainingCount > 0}
+					<label class="flex cursor-pointer items-start gap-2.5 rounded-xl border border-border bg-surface-alt/40 px-3 py-2.5 text-sm">
+						<Checkbox
+							bind:checked={moveRemainingToBacklog}
+							ariaLabel="Move remaining issues to backlog"
+							testId="sprint-close-move-backlog"
+						/>
+						<span class="leading-snug">
+							<span class="font-medium text-text">
+								Move {closingSummary.remainingCount} remaining {closingSummary.remainingCount === 1 ? 'issue' : 'issues'} to backlog
+							</span>
+							<span class="block text-xs text-muted">
+								Leave unchecked to keep them assigned to this completed sprint.
+							</span>
+						</span>
+					</label>
+				{:else}
+					<p class="rounded-xl border border-border bg-surface-alt/40 px-3 py-2 text-xs text-muted">
+						{closingSummary.total === 0
+							? 'No issues are assigned to this sprint.'
+							: 'All issues in this sprint are complete.'}
+					</p>
+				{/if}
+
+				<div class="flex items-center justify-end gap-2 pt-1">
+					<button
+						type="button"
+						disabled={busySprintId !== null}
+						onclick={() => (closingSprint = null)}
+						class="inline-flex items-center justify-center rounded-lg border border-border bg-surface px-3 py-1.5 text-xs font-medium text-text transition-colors hover:bg-surface-alt focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none disabled:opacity-50"
+						data-testid="sprint-close-cancel"
+					>
+						Cancel
+					</button>
+					<button
+						type="button"
+						disabled={busySprintId !== null}
+						onclick={() => void confirmCloseSprint()}
+						class="inline-flex items-center justify-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-white transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none disabled:opacity-50"
+						data-testid="sprint-close-confirm"
+					>
+						<CheckCircle2 size={13} aria-hidden="true" />
+						{busySprintId !== null ? 'Completing…' : 'Complete sprint'}
+					</button>
+				</div>
+			{/if}
+		</Dialog.Content>
+	</Dialog.Portal>
+</Dialog.Root>

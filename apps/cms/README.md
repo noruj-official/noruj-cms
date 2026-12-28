@@ -6,21 +6,21 @@ hosted on Cloudflare: **SvelteKit + Workers + D1 (SQLite) + R2 (images) + Better
 The name is a placeholder. It is the `APP_NAME` value in `cloudflare.config.ts` (plus the Worker `name`); nothing else
 hard-codes it.
 
-- **Pages** — rich-text documents (headings, bold/italic/strike/underline/colours/alignment, floating selection toolbar, links,
+- **Pages** - rich-text documents (headings, bold/italic/strike/underline/colours/alignment, floating selection toolbar, links,
   bullet/numbered lists, checklists, callouts, toggles, tables, code highlighting, slash `/` menu, embedded databases, find & replace,
   images pasted/dropped/uploaded to R2), nested in a sidebar tree with drag-reorder, lock indicator, icon, cover, favorites,
   version history (with page-mention/sub-page previews), templates, and Markdown/HTML/TXT/ZIP/JSON export (incl. page settings) & import.
-- **Databases** — table, board (with column management), gallery, list, and month calendar views (range bars, drag/Alt+Arrow, unscheduled
+- **Databases** - table, board (with column management), gallery, list, and month calendar views (range bars, drag/Alt+Arrow, unscheduled
   list, "+N more", 375 px agenda) over the same rows, plus databases embedded inside pages. 13 property types (title, text,
   number, select, multi-select, date/time/range, checkbox, URL, checklist, created/last-edited time, relation, media),
   nested AND/OR filters, multi-level sorts, footer calculations, row peek & full-page detail (`/p/:id/r/:rowId`),
   bulk actions, 200-row windowing, and CSV v2 import/export.
-- **AI (optional, off by default)** — Settings → AI supports OpenRouter (`OPENROUTER_API_KEY` Worker secret, 25 s timeout,
+- **AI (optional, off by default)** - Settings → AI supports OpenRouter (`OPENROUTER_API_KEY` Worker secret, 25 s timeout,
   `max_tokens: 1024`) or Cloudflare Workers AI (`AI` binding), with a shared D1 rate limiter (`0009_ai_rate_limit.sql`), privacy
   notices in Settings and Editor, and an "Ask AI" assistant in the editor that inserts replies safely via the Markdown parser.
-- **Search** — `Ctrl/Cmd+K` quick switcher over titles, document text, and database rows (deep-linking to `?row=<id>`).
-- **Trash** — everything is soft-deleted first; restore, restore all, or delete forever.
-- **Auth** — Google only, restricted to an allow-list of exact email addresses.
+- **Search** - `Ctrl/Cmd+K` quick switcher over titles, document text, and database rows (deep-linking to `?row=<id>`).
+- **Trash** - everything is soft-deleted first; restore, restore all, or delete forever.
+- **Auth** - Google only, restricted to an allow-list of exact email addresses.
 
 Deploy both apps from the repo root with `npm run deploy` (after `npx wrangler login` and `npx cf auth login`).
 

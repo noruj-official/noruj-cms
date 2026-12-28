@@ -1,3 +1,6 @@
+import { getEditorialLabEntry } from '#lib/server/lab.js';
+import { previewPath as pagePath } from '#ui/preview-path.js';
+import { getYouTubeSettings } from '#lib/server/site-settings.js';
 import { error, json } from '@sveltejs/kit';
 import { env } from 'cloudflare:workers';
 import { z } from 'zod';
@@ -25,6 +28,8 @@ export const POST: RequestHandler = async (event) => {
 	}
 	const data = await parseBody(event, previewTokenRequestSchema, 4_000);
 
+	data.slug = data.slug.replace(/^\/+|\/+$/g, '');
+	if (!data.slug) error(400, 'Slug is required');
 	if (!env.BETTER_AUTH_SECRET) {
 		throw error(500, 'Preview signing secret is not configured');
 	}
@@ -42,26 +47,12 @@ export const POST: RequestHandler = async (event) => {
 
 	let previewPath: string;
 	if (data.kind === 'page' || data.kind === 'chrome') {
-		const normalizedSlug = data.slug.trim().replace(/^\/+|\/+$/g, '');
-		if (data.kind === 'chrome' || normalizedSlug === 'home') {
-			previewPath = `/?preview=${token}`;
-		} else {
-			previewPath = `/${normalizedSlug}?preview=${token}`;
-		}
+		const videoSlug = data.slug === '_videos' ? (await getYouTubeSettings(user.id)).routeSlug : 'videos';
+		previewPath = pagePath(data.slug, videoSlug) + '?preview=' + encodeURIComponent(token);
 	} else {
-		let routeSlug = 'lab';
-		try {
-			const row = await env.DB.prepare(
-				`SELECT r.slug AS route_slug
-				   FROM lab_entries e
-				   LEFT JOIN site_routes r ON r.id = e.route_id
-				  WHERE ${data.entryId ? 'e.id = ?1' : 'e.slug = ?1'}
-				  LIMIT 1`
-			)
-				.bind(data.entryId ?? data.slug)
-				.first<{ route_slug: string | null }>();
-			if (row?.route_slug?.trim()) routeSlug = row.route_slug.trim().replace(/^\/+|\/+$/g, '');
-		} catch {}
+		const entry = await getEditorialLabEntry(env.DB, user.id, data.entryId ? 'id' : 'slug', data.entryId ?? data.slug);
+		if (!entry || entry.slug !== data.slug) error(404, 'Post not found');
+		const routeSlug = entry.routeSlug ?? 'lab';
 		previewPath = `/${routeSlug}/${data.slug}?preview=${token}`;
 	}
 

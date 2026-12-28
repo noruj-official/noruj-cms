@@ -1,7 +1,9 @@
+import { previewPath } from '#ui/preview-path.js';
+import { inspectLayout, layoutGuide, prepareLayout } from './layout.js';
+import { BLOCK_ARRAY_SCHEMA, BLOCK_ONEOF_SCHEMA, BLOCK_PATCH_SCHEMA } from './block-schemas.js';
 import { env } from 'cloudflare:workers';
 import {
-	BLOCK_PRESETS,
-	sanitizePageBlocks
+	BLOCK_PRESETS
 } from '#ui/blocks.js';
 import {
 	validateCustomNodes
@@ -9,15 +11,20 @@ import {
 import { categoryInputSchema, labPublishInputSchema, siteRouteInputSchema } from '#lib/lab.js';
 import { createPageSchema, createRowSchema, movePageSchema, updatePageSchema, updateRowSchema } from '#lib/schemas.js';
 import {
+	compareLabEntryWithLive,
 	deleteContactMessage,
 	deleteLabCategory,
 	deleteLabEntry,
 	deleteSiteRoute,
+	discardLabEntryDraft,
 	listContactMessages,
 	listLabCategories,
+	listLabEntryRevisions,
+	getEditorialLabEntry,
 	listLabEntries,
 	listSiteRoutes,
 	publishLabEntry,
+	restoreLabEntryRevision,
 	setLabEntryStatus,
 	upsertLabCategory,
 	upsertSiteRoute
@@ -49,6 +56,8 @@ import {
 	createSitePageSchema,
 	deleteSitePage,
 	getSitePageById,
+	listPageRevisions,
+	restorePageRevision,
 	listSitePages,
 	updateSitePage,
 	updateSitePageSchema
@@ -82,6 +91,13 @@ import {
 	updatePage
 } from '#lib/server/workspace.js';
 import { scopeAllowsWrite, type McpUser } from './oauth.js';
+import { publicSiteOwnerEmail } from '#lib/server/public-owner.js';
+
+function requireSiteOwner(user: McpUser, area: string): void {
+	if (user.email.toLowerCase() !== publicSiteOwnerEmail()) {
+		throw new Error(`Only the site owner can manage ${area}.`);
+	}
+}
 
 export interface McpToolAnnotations {
 	readOnlyHint?: boolean;
@@ -163,7 +179,40 @@ const getPublicSiteUrl = (): string =>
 
 const BLOCK_PRESET_IDS = BLOCK_PRESETS.map((p) => p.id);
 
+async function saveBlocks(userId: string, page: { id: string; updatedAt: number }, blocks: { id: string }[]) {
+	if (new Set(blocks.map(b => b.id)).size !== blocks.length) throw new Error('Duplicate block ID.');
+	const input = updateSitePageSchema.parse({ blocks, expectedUpdatedAt: page.updatedAt });
+	const result = await updateSitePage(userId, page.id, input);
+	if (!result.ok) throw new Error(result.error);
+	return result;
+}
+
+function protectLivePage(page: { status: string }, approved: boolean, field = 'status: published') {
+	if (page.status === 'published' && approved !== true) {
+		throw new Error(`Live page. Obtain approval and pass ${field} or edit a separate draft.`);
+	}
+}
+
+const liveApproval = { type: 'boolean', description: 'Required on live pages. Set true only with explicit approval.' };
+
 export const MCP_TOOLS: McpToolDef[] = [
+	{
+		name: 'site_layout_guide',
+		description: 'Get native block examples and responsive spacing guidance before designing a page.',
+		inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+		annotations: { readOnlyHint: true },
+		handler: async () => layoutGuide()
+	},
+	{
+		name: 'site_page_review',
+		description: 'Dry-run a proposed page. Check spacing, visibility, anchors, links and image descriptions without saving.',
+		inputSchema: {
+			type: 'object', required: ['blocks'], additionalProperties: false,
+			properties: { blocks: BLOCK_ARRAY_SCHEMA, chrome: { type: 'boolean', description: 'Use zero outer spacing for header or footer.' } }
+		},
+		annotations: { readOnlyHint: true },
+		handler: async (args) => ({ ...inspectLayout(args.blocks, args.chrome === true), warnings: collectBlockWarnings(args.blocks) })
+	},
 	// ========================================================================= Overview & Search
 	{
 		name: 'cms_get_overview',
@@ -182,7 +231,7 @@ export const MCP_TOOLS: McpToolDef[] = [
 					listLabCategories(env.DB),
 					getTaxonomyLabels(user.id),
 					getYouTubeSettings(user.id),
-					listLabEntries(env.DB),
+					listLabEntries(env.DB, user.id),
 					listPages(user.id)
 				]);
 			return {
@@ -195,12 +244,12 @@ export const MCP_TOOLS: McpToolDef[] = [
 				youtube,
 				counts: {
 					sitePages: sitePages.length,
-					publishedSitePages: sitePages.filter((p) => p.status === 'published').length,
+					publishedSitePages: sitePages.filter((p) => p.liveSlug || p.status === 'published').length,
 					routes: routes.length,
 					redirects: redirects.length,
 					categories: categories.length,
 					labEntries: labEntries.length,
-					publishedLabEntries: labEntries.filter((e) => e.status === 'published').length,
+					publishedLabEntries: labEntries.filter((e) => e.liveSlug || e.status === 'published').length,
 					workspaceDocs: pages.filter((p) => p.kind === 'doc').length,
 					workspaceProjects: pages.filter((p) => p.kind === 'project').length
 				},
@@ -415,7 +464,7 @@ export const MCP_TOOLS: McpToolDef[] = [
 	},
 	{
 		name: 'site_pages_create',
-		description: 'Create a new custom Site Builder page with structured blocks (including `type: "custom"` declarative layout trees with live video/blog feeds). Read `noruj://guide/builder-blocks` for all 18 block schemas. Returns `warnings` if any custom block nodes, props, styles, or URLs were stripped.',
+		description: 'Create a new custom Site Builder page with structured blocks (including `type: "custom"` declarative layout trees with live video/blog feeds). Read `noruj://guide/builder-blocks` or call site_layout_guide for all 18 examples. Prefer native blocks and compact spacing. Returns `warnings` if any custom block nodes, props, styles, or URLs were stripped.',
 		inputSchema: {
 			type: 'object',
 			properties: {
@@ -426,7 +475,7 @@ export const MCP_TOOLS: McpToolDef[] = [
 				showInNav: { type: 'boolean' },
 				sortOrder: { type: 'number' },
 				seo: { type: 'object' },
-				blocks: { type: 'array', items: { type: 'object' } }
+				blocks: BLOCK_ARRAY_SCHEMA
 			},
 			required: ['title'],
 			additionalProperties: false
@@ -436,6 +485,7 @@ export const MCP_TOOLS: McpToolDef[] = [
 		handler: async (args, user) => {
 			const warnings = collectBlockWarnings(args.blocks);
 			const parsed = createSitePageSchema.parse(args);
+			parsed.blocks = prepareLayout(parsed.blocks, parsed.slug === '_header' || parsed.slug === '_footer');
 			const res = await createSitePage(user.id, parsed);
 			if (!res.ok) throw new Error(res.error);
 			return { page: res.page, ...(warnings.length > 0 ? { warnings } : {}) };
@@ -443,11 +493,12 @@ export const MCP_TOOLS: McpToolDef[] = [
 	},
 	{
 		name: 'site_pages_update',
-		description: 'Update a Site Builder page (title, slug, description, status, showInNav, sortOrder, seo, or blocks). System page slugs (`home`, `about`) cannot be renamed. Chrome slots (`_header`, `_footer`, `_videos`, `_blog`) preserve their leading underscore. Returns `warnings` if any custom block nodes, props, styles, or URLs were stripped.',
+		description: 'Set status to draft for private changes, including on live pages. Publish only after approval using status published and expectedUpdatedAt from site_pages_get. Update a Site Builder page (title, slug, description, status, showInNav, sortOrder, seo, or blocks). System page slugs (`home`, `about`) cannot be renamed. Chrome slots (`_header`, `_footer`, `_videos`, `_blog`) preserve their leading underscore. Returns `warnings` if any custom block nodes, props, styles, or URLs were stripped.',
 		inputSchema: {
 			type: 'object',
 			properties: {
 				id: { type: 'string' },
+				expectedUpdatedAt: { type: 'integer', description: 'Timestamp returned by site_pages_get to detect stale changes.' },
 				title: { type: 'string' },
 				slug: { type: 'string' },
 				description: { type: 'string' },
@@ -455,7 +506,7 @@ export const MCP_TOOLS: McpToolDef[] = [
 				showInNav: { type: 'boolean' },
 				sortOrder: { type: 'number' },
 				seo: { type: 'object' },
-				blocks: { type: 'array', items: { type: 'object' } }
+				blocks: BLOCK_ARRAY_SCHEMA
 			},
 			required: ['id'],
 			additionalProperties: false
@@ -465,10 +516,42 @@ export const MCP_TOOLS: McpToolDef[] = [
 		handler: async (args, user) => {
 			const { id, ...rest } = args;
 			const warnings = collectBlockWarnings(rest.blocks);
-			const parsed = updateSitePageSchema.parse(rest);
-			const res = await updateSitePage(user.id, asString(id), parsed);
+			const parsed = updateSitePageSchema.omit({ unpublish: true }).parse(rest);
+			const page = await getSitePageById(user.id, asString(id));
+			if (!page) throw new Error('Site page not found.');
+			if (!parsed.status) protectLivePage(page, false, 'status: draft or status: published');
+			if (parsed.blocks) parsed.blocks = prepareLayout(parsed.blocks, page.slug === '_header' || page.slug === '_footer');
+			parsed.expectedUpdatedAt ??= page.updatedAt;
+			const res = await updateSitePage(user.id, page.id, parsed);
 			if (!res.ok) throw new Error(res.error);
 			return { page: res.page, ...(warnings.length > 0 ? { warnings } : {}) };
+		}
+	},
+	{
+		name: 'site_pages_history',
+		description: 'List the live version and up to 30 prior published versions for a page or slot.',
+		inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'], additionalProperties: false },
+		annotations: { readOnlyHint: true },
+		handler: async (args, user) => ({ revisions: await listPageRevisions(user.id, asString(args.id)) })
+	},
+	{
+		name: 'site_pages_restore_draft',
+		description: 'Replace the current working draft with a published revision after confirmation. The live page is unchanged.',
+		inputSchema: {
+			type: 'object', additionalProperties: false, required: ['id', 'revision', 'expectedUpdatedAt', 'confirm'],
+			properties: { id: { type: 'string' }, revision: { type: 'integer' }, expectedUpdatedAt: { type: 'integer' }, confirm: { type: 'boolean' } }
+		},
+		annotations: { destructiveHint: true },
+		write: true,
+		handler: async (args, user) => {
+			const revision = asNumber(args.revision);
+			const expected = asNumber(args.expectedUpdatedAt);
+			if (args.confirm !== true || revision === undefined || expected === undefined) {
+				throw new Error('Confirm replacement of the draft and provide revision and expectedUpdatedAt.');
+			}
+			const result = await restorePageRevision(user.id, asString(args.id), revision, expected);
+			if (!result.ok) throw new Error(result.error);
+			return { page: result.page };
 		}
 	},
 	{
@@ -501,7 +584,8 @@ export const MCP_TOOLS: McpToolDef[] = [
 			type: 'object',
 			properties: {
 				pageId: { type: 'string' },
-				block: { type: 'object' },
+				publish: liveApproval,
+				block: BLOCK_ONEOF_SCHEMA,
 				index: { type: 'number', description: 'Optional 0-based insertion index. Omit to append.' }
 			},
 			required: ['pageId', 'block'],
@@ -512,9 +596,10 @@ export const MCP_TOOLS: McpToolDef[] = [
 		handler: async (args, user) => {
 			const page = await getSitePageById(user.id, asString(args.pageId));
 			if (!page) throw new Error('Site page not found.');
+			protectLivePage(page, args.publish === true, 'publish: true');
 			const rawBlock = args.block;
 			const warnings = collectBlockWarnings([rawBlock]);
-			const sanitizedNew = sanitizePageBlocks([rawBlock]);
+			const sanitizedNew = prepareLayout([rawBlock], page.slug === '_header' || page.slug === '_footer');
 			if (sanitizedNew.length === 0) {
 				throw new Error('Block is invalid or has an unknown type.');
 			}
@@ -525,8 +610,7 @@ export const MCP_TOOLS: McpToolDef[] = [
 			} else {
 				nextBlocks.push(sanitizedNew[0]);
 			}
-			const res = await updateSitePage(user.id, page.id, { blocks: sanitizePageBlocks(nextBlocks) });
-			if (!res.ok) throw new Error(res.error);
+			const res = await saveBlocks(user.id, page, nextBlocks);
 			return { page: res.page, blockId: sanitizedNew[0].id, ...(warnings.length > 0 ? { warnings } : {}) };
 		}
 	},
@@ -537,8 +621,9 @@ export const MCP_TOOLS: McpToolDef[] = [
 			type: 'object',
 			properties: {
 				pageId: { type: 'string' },
+				publish: liveApproval,
 				blockId: { type: 'string' },
-				block: { type: 'object', description: 'Fields to merge/replace on the target block.' }
+				block: { ...BLOCK_PATCH_SCHEMA, description: 'Fields to merge/replace on the target block.' }
 			},
 			required: ['pageId', 'blockId', 'block'],
 			additionalProperties: false
@@ -548,6 +633,7 @@ export const MCP_TOOLS: McpToolDef[] = [
 		handler: async (args, user) => {
 			const page = await getSitePageById(user.id, asString(args.pageId));
 			if (!page) throw new Error('Site page not found.');
+			protectLivePage(page, args.publish === true, 'publish: true');
 			const blockId = asString(args.blockId);
 			const idx = page.blocks.findIndex((b) => b.id === blockId);
 			if (idx === -1) throw new Error(`Block "${blockId}" not found on page.`);
@@ -555,12 +641,11 @@ export const MCP_TOOLS: McpToolDef[] = [
 			const patch = args.block && typeof args.block === 'object' ? (args.block as Record<string, unknown>) : {};
 			const merged = { ...current, ...patch, id: blockId };
 			const warnings = collectBlockWarnings([merged]);
-			const sanitizedOne = sanitizePageBlocks([merged]);
+			const sanitizedOne = prepareLayout([merged]);
 			if (sanitizedOne.length === 0) throw new Error('Updated block is invalid.');
 			const nextBlocks = [...page.blocks];
 			nextBlocks[idx] = sanitizedOne[0];
-			const res = await updateSitePage(user.id, page.id, { blocks: nextBlocks });
-			if (!res.ok) throw new Error(res.error);
+			const res = await saveBlocks(user.id, page, nextBlocks);
 			return { page: res.page, blockId, ...(warnings.length > 0 ? { warnings } : {}) };
 		}
 	},
@@ -571,6 +656,7 @@ export const MCP_TOOLS: McpToolDef[] = [
 			type: 'object',
 			properties: {
 				pageId: { type: 'string' },
+				publish: liveApproval,
 				blockId: { type: 'string' },
 				toIndex: { type: 'number' }
 			},
@@ -582,6 +668,7 @@ export const MCP_TOOLS: McpToolDef[] = [
 		handler: async (args, user) => {
 			const page = await getSitePageById(user.id, asString(args.pageId));
 			if (!page) throw new Error('Site page not found.');
+			protectLivePage(page, args.publish === true, 'publish: true');
 			const blockId = asString(args.blockId);
 			const fromIdx = page.blocks.findIndex((b) => b.id === blockId);
 			if (fromIdx === -1) throw new Error(`Block "${blockId}" not found on page.`);
@@ -589,8 +676,7 @@ export const MCP_TOOLS: McpToolDef[] = [
 			const [item] = nextBlocks.splice(fromIdx, 1);
 			const target = Math.max(0, Math.min(nextBlocks.length, Math.trunc(asNumber(args.toIndex) ?? 0)));
 			nextBlocks.splice(target, 0, item);
-			const res = await updateSitePage(user.id, page.id, { blocks: nextBlocks });
-			if (!res.ok) throw new Error(res.error);
+			const res = await saveBlocks(user.id, page, nextBlocks);
 			return { page: res.page, blockId, toIndex: target };
 		}
 	},
@@ -601,6 +687,7 @@ export const MCP_TOOLS: McpToolDef[] = [
 			type: 'object',
 			properties: {
 				pageId: { type: 'string' },
+				publish: liveApproval,
 				blockId: { type: 'string' },
 				confirm: { type: 'boolean', description: 'Set to true only after explicit user confirmation to remove the block.' }
 			},
@@ -616,10 +703,10 @@ export const MCP_TOOLS: McpToolDef[] = [
 			if (gate) return gate;
 			const page = await getSitePageById(user.id, pageId);
 			if (!page) throw new Error('Site page not found.');
+			protectLivePage(page, args.publish === true, 'publish: true');
 			const nextBlocks = page.blocks.filter((b) => b.id !== blockId);
 			if (nextBlocks.length === page.blocks.length) throw new Error(`Block "${blockId}" not found on page.`);
-			const res = await updateSitePage(user.id, page.id, { blocks: nextBlocks });
-			if (!res.ok) throw new Error(res.error);
+			const res = await saveBlocks(user.id, page, nextBlocks);
 			return { deleted: true, pageId, blockId, page: res.page };
 		}
 	},
@@ -630,6 +717,7 @@ export const MCP_TOOLS: McpToolDef[] = [
 			type: 'object',
 			properties: {
 				pageId: { type: 'string' },
+				publish: liveApproval,
 				presetId: { type: 'string', enum: BLOCK_PRESET_IDS },
 				mode: { type: 'string', enum: ['append', 'replace'], description: 'Default: append' }
 			},
@@ -641,15 +729,15 @@ export const MCP_TOOLS: McpToolDef[] = [
 		handler: async (args, user) => {
 			const page = await getSitePageById(user.id, asString(args.pageId));
 			if (!page) throw new Error('Site page not found.');
+			protectLivePage(page, args.publish === true, 'publish: true');
 			const preset = BLOCK_PRESETS.find((p) => p.id === asString(args.presetId));
 			if (!preset) throw new Error(`Unknown preset: ${asString(args.presetId)}`);
 			const freshBlocks = preset.build();
 			const nextBlocks =
 				args.mode === 'replace'
-					? sanitizePageBlocks(freshBlocks)
-					: sanitizePageBlocks([...page.blocks, ...freshBlocks]);
-			const res = await updateSitePage(user.id, page.id, { blocks: nextBlocks });
-			if (!res.ok) throw new Error(res.error);
+					? freshBlocks
+					: [...page.blocks, ...freshBlocks];
+			const res = await saveBlocks(user.id, page, nextBlocks);
 			return { page: res.page, presetApplied: preset.id };
 		}
 	},
@@ -685,9 +773,10 @@ export const MCP_TOOLS: McpToolDef[] = [
 			type: 'object',
 			properties: {
 				slot: { type: 'string', enum: ['_header', '_footer', '_videos', '_blog'] },
+				confirm: { type: 'boolean', description: 'Required for reset after owner approval.' },
 				mode: { type: 'string', enum: ['set', 'reset'], description: 'Default: set. Reset removes custom blocks by setting draft with empty blocks so built-in UI is used.' },
-				status: { type: 'string', enum: ['draft', 'published'], description: 'Default: published' },
-				blocks: { type: 'array', items: { type: 'object' } }
+				status: { type: 'string', enum: ['draft', 'published'], description: 'Defaults to draft, preserving any live version. Set published only with approval.' },
+				blocks: BLOCK_ARRAY_SCHEMA
 			},
 			required: ['slot'],
 			additionalProperties: false
@@ -707,22 +796,20 @@ export const MCP_TOOLS: McpToolDef[] = [
 			};
 			const existing = (await listSitePages(user.id)).find((p) => p.slug === slot);
 			if (args.mode === 'reset') {
+				if (args.confirm !== true) throw new Error('Reset clears this slot. Confirm with the owner and pass confirm: true.');
 				if (!existing) return { slot, reset: true, page: null };
-				const res = await updateSitePage(user.id, existing.id, { status: 'draft', blocks: [] });
+				const res = await updateSitePage(user.id, existing.id, { status: 'draft', blocks: [], expectedUpdatedAt: existing.updatedAt, unpublish: true });
 				if (!res.ok) throw new Error(res.error);
 				return { slot, reset: true, page: res.page };
 			}
-			const status = args.status === 'draft' ? 'draft' : 'published';
+			if (args.status !== undefined && !['draft', 'published'].includes(asString(args.status))) throw new Error('Invalid status.');
+			const status = args.status === 'published' ? 'published' : 'draft';
 			const rawBlocks = Array.isArray(args.blocks) ? args.blocks : [];
-			const taggedBlocks = rawBlocks.map((b) =>
-				b && typeof b === 'object' && (b as Record<string, unknown>).type === 'custom'
-					? { ...(b as Record<string, unknown>), source: 'mcp' }
-					: b
-			);
-			const warnings = collectBlockWarnings(taggedBlocks);
-			const sanitized = sanitizePageBlocks(taggedBlocks);
+			if (!rawBlocks.length) throw new Error('Provide blocks or use mode reset explicitly.');
+			const warnings = collectBlockWarnings(rawBlocks);
+			const sanitized = prepareLayout(rawBlocks, slot === '_header' || slot === '_footer');
 			if (existing) {
-				const res = await updateSitePage(user.id, existing.id, { status, blocks: sanitized });
+				const res = await updateSitePage(user.id, existing.id, { status, blocks: sanitized, expectedUpdatedAt: existing.updatedAt });
 				if (!res.ok) throw new Error(res.error);
 				return { slot, page: res.page, ...(warnings.length > 0 ? { warnings } : {}) };
 			}
@@ -747,7 +834,10 @@ export const MCP_TOOLS: McpToolDef[] = [
 		description: 'List all top-level public navigation/collection routes (e.g. lab, videos, about, custom collections).',
 		inputSchema: { type: 'object', properties: {}, additionalProperties: false },
 		annotations: { readOnlyHint: true, idempotentHint: true },
-		handler: async () => ({ routes: await listSiteRoutes(env.DB) })
+		handler: async (_, user) => {
+			requireSiteOwner(user, 'site routes');
+			return { routes: await listSiteRoutes(env.DB) };
+		}
 	},
 	{
 		name: 'site_routes_upsert',
@@ -769,7 +859,8 @@ export const MCP_TOOLS: McpToolDef[] = [
 		},
 		annotations: { destructiveHint: false, idempotentHint: true },
 		write: true,
-		handler: async (args) => {
+		handler: async (args, user) => {
+			requireSiteOwner(user, 'site routes');
 			const parsed = siteRouteInputSchema.parse(args);
 			return { route: await upsertSiteRoute(env.DB, parsed) };
 		}
@@ -788,11 +879,12 @@ export const MCP_TOOLS: McpToolDef[] = [
 		},
 		annotations: { destructiveHint: true },
 		write: true,
-		handler: async (args) => {
+		handler: async (args, user) => {
+			requireSiteOwner(user, 'site routes');
 			const id = asString(args.id);
 			const gate = requireDeleteConfirmation(args, 'site_routes_delete', `site route "${id}"`);
 			if (gate) return gate;
-			await deleteSiteRoute(env.DB, id);
+			await deleteSiteRoute(env.DB, id, user.id);
 			return { deleted: true, id };
 		}
 	},
@@ -873,11 +965,14 @@ export const MCP_TOOLS: McpToolDef[] = [
 		description: 'List all Lab / public collection entries (both drafts and published).',
 		inputSchema: { type: 'object', properties: {}, additionalProperties: false },
 		annotations: { readOnlyHint: true, idempotentHint: true },
-		handler: async () => ({ entries: await listLabEntries(env.DB) })
+		handler: async (_, user) => {
+			requireSiteOwner(user, 'Lab posts');
+			return { entries: await listLabEntries(env.DB, user.id) };
+		}
 	},
 	{
 		name: 'lab_entries_publish',
-		description: 'Create or update a Lab / public collection entry (optionally linked to a workspace doc via sourcePageId or project row via sourceRowId). Set status="published" to push it live immediately.',
+		description: 'Create or update a Lab / public collection entry (optionally linked to a workspace doc via sourcePageId or project row via sourceRowId). Save with status="draft" to keep the public version unchanged. Set status="published" to push it live immediately.',
 		inputSchema: {
 			type: 'object',
 			properties: {
@@ -909,8 +1004,9 @@ export const MCP_TOOLS: McpToolDef[] = [
 				bodyMd: { type: 'string' },
 				results: { type: 'string' },
 				layoutMode: { type: 'string', enum: ['markdown', 'blocks', 'hybrid'], description: 'Post layout mode (default: markdown)' },
-				blocks: { type: 'array', description: 'Optional array of Site Builder blocks for blocks or hybrid posts' },
+				blocks: { ...BLOCK_ARRAY_SCHEMA, description: 'Optional array of Site Builder blocks for blocks or hybrid posts' },
 				seo: { type: 'object', description: 'Optional per-post SEO overrides (title, description, canonical, ogImageUrl, noindex)' },
+				expectedUpdatedAt: { type: 'integer', description: 'Use updatedAt from lab_entries_list to reject stale changes.' },
 				status: { type: 'string', enum: ['draft', 'published'] },
 				featured: { type: 'boolean' }
 			},
@@ -920,6 +1016,7 @@ export const MCP_TOOLS: McpToolDef[] = [
 		annotations: { destructiveHint: false },
 		write: true,
 		handler: async (args, user) => {
+			requireSiteOwner(user, 'Lab posts');
 			const parsed = labPublishInputSchema.parse(args);
 			return { entry: await publishLabEntry(env.DB, user.id, parsed) };
 		}
@@ -931,6 +1028,7 @@ export const MCP_TOOLS: McpToolDef[] = [
 			type: 'object',
 			properties: {
 				id: { type: 'string' },
+				expectedUpdatedAt: { type: 'integer', description: 'Use updatedAt from lab_entries_list to reject stale changes.' },
 				status: { type: 'string', enum: ['draft', 'published'] }
 			},
 			required: ['id', 'status'],
@@ -938,9 +1036,80 @@ export const MCP_TOOLS: McpToolDef[] = [
 		},
 		annotations: { destructiveHint: false, idempotentHint: true },
 		write: true,
-		handler: async (args) => {
-			const status = args.status === 'published' ? 'published' : 'draft';
-			return { entry: await setLabEntryStatus(env.DB, asString(args.id), status) };
+		handler: async (args, user) => {
+			requireSiteOwner(user, 'Lab posts');
+			if (args.status !== 'published' && args.status !== 'draft') throw new Error('Invalid Lab status');
+			return { entry: await setLabEntryStatus(env.DB, asString(args.id), args.status, user.id, asNumber(args.expectedUpdatedAt)) };
+		}
+	},
+	{
+		name: 'lab_entries_history',
+		description: 'List the live version and up to 10 prior published versions for a Lab entry.',
+		inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'], additionalProperties: false },
+		annotations: { readOnlyHint: true, idempotentHint: true },
+		handler: async (args, user) => {
+			requireSiteOwner(user, 'Lab posts');
+			return { revisions: await listLabEntryRevisions(env.DB, asString(args.id)) };
+		}
+	},
+	{
+		name: 'lab_entries_diff',
+		description: 'Compare a Lab entry pending draft against its currently live release.',
+		inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'], additionalProperties: false },
+		annotations: { readOnlyHint: true, idempotentHint: true },
+		handler: async (args, user) => {
+			requireSiteOwner(user, 'Lab posts');
+			return { diff: await compareLabEntryWithLive(env.DB, user.id, asString(args.id)) };
+		}
+	},
+	{
+		name: 'lab_entries_restore_draft',
+		description: 'Replace the current working draft of a Lab entry with a published revision after confirmation. The live post is unchanged.',
+		inputSchema: {
+			type: 'object',
+			additionalProperties: false,
+			required: ['id', 'revision', 'expectedUpdatedAt', 'confirm'],
+			properties: {
+				id: { type: 'string' },
+				revision: { type: 'integer' },
+				expectedUpdatedAt: { type: 'integer', description: 'Use updatedAt from lab_entries_list to reject stale changes.' },
+				confirm: { type: 'boolean', description: 'Set to true only after explicit user confirmation.' }
+			}
+		},
+		annotations: { destructiveHint: true },
+		write: true,
+		handler: async (args, user) => {
+			requireSiteOwner(user, 'Lab posts');
+			const revision = asNumber(args.revision);
+			const expected = asNumber(args.expectedUpdatedAt);
+			if (args.confirm !== true || revision === undefined || expected === undefined) {
+				throw new Error('Confirm replacement of the draft and provide revision and expectedUpdatedAt.');
+			}
+			return { entry: await restoreLabEntryRevision(env.DB, user.id, asString(args.id), revision, expected) };
+		}
+	},
+	{
+		name: 'lab_entries_discard_draft',
+		description: 'Discard the pending working draft for a published Lab entry after confirmation, reverting to the live version.',
+		inputSchema: {
+			type: 'object',
+			additionalProperties: false,
+			required: ['id', 'expectedUpdatedAt', 'confirm'],
+			properties: {
+				id: { type: 'string' },
+				expectedUpdatedAt: { type: 'integer', description: 'Use updatedAt from lab_entries_list to reject stale changes.' },
+				confirm: { type: 'boolean', description: 'Set to true only after explicit user confirmation.' }
+			}
+		},
+		annotations: { destructiveHint: true },
+		write: true,
+		handler: async (args, user) => {
+			requireSiteOwner(user, 'Lab posts');
+			const expected = asNumber(args.expectedUpdatedAt);
+			if (args.confirm !== true || expected === undefined) {
+				throw new Error('Confirm discarding the draft and provide expectedUpdatedAt.');
+			}
+			return { entry: await discardLabEntryDraft(env.DB, user.id, asString(args.id), expected) };
 		}
 	},
 	{
@@ -957,7 +1126,8 @@ export const MCP_TOOLS: McpToolDef[] = [
 		},
 		annotations: { destructiveHint: true },
 		write: true,
-		handler: async (args) => {
+		handler: async (args, user) => {
+			requireSiteOwner(user, 'Lab posts');
 			const id = asString(args.id);
 			const gate = requireDeleteConfirmation(args, 'lab_entries_delete', `lab entry "${id}"`);
 			if (gate) return gate;
@@ -970,7 +1140,10 @@ export const MCP_TOOLS: McpToolDef[] = [
 		description: 'List all Lab taxonomy categories with post counts.',
 		inputSchema: { type: 'object', properties: {}, additionalProperties: false },
 		annotations: { readOnlyHint: true, idempotentHint: true },
-		handler: async () => ({ categories: await listLabCategories(env.DB) })
+		handler: async (_, user) => {
+			requireSiteOwner(user, 'categories');
+			return { categories: await listLabCategories(env.DB) };
+		}
 	},
 	{
 		name: 'lab_categories_upsert',
@@ -989,7 +1162,10 @@ export const MCP_TOOLS: McpToolDef[] = [
 		},
 		annotations: { destructiveHint: false, idempotentHint: true },
 		write: true,
-		handler: async (args) => ({ category: await upsertLabCategory(env.DB, categoryInputSchema.parse(args)) })
+		handler: async (args, user) => {
+			requireSiteOwner(user, 'categories');
+			return { category: await upsertLabCategory(env.DB, categoryInputSchema.parse(args)) };
+		}
 	},
 	{
 		name: 'lab_categories_delete',
@@ -1005,7 +1181,8 @@ export const MCP_TOOLS: McpToolDef[] = [
 		},
 		annotations: { destructiveHint: true },
 		write: true,
-		handler: async (args) => {
+		handler: async (args, user) => {
+			requireSiteOwner(user, 'categories');
 			const id = asString(args.id);
 			const gate = requireDeleteConfirmation(args, 'lab_categories_delete', `lab category "${id}"`);
 			if (gate) return gate;
@@ -1022,9 +1199,12 @@ export const MCP_TOOLS: McpToolDef[] = [
 			additionalProperties: false
 		},
 		annotations: { readOnlyHint: true, idempotentHint: true },
-		handler: async (args) => ({
-			messages: await listContactMessages(env.DB, Math.min(200, Math.max(1, Math.trunc(asNumber(args.limit) ?? 50))))
-		})
+		handler: async (args, user) => {
+			requireSiteOwner(user, 'the contact inbox');
+			return {
+				messages: await listContactMessages(env.DB, Math.min(200, Math.max(1, Math.trunc(asNumber(args.limit) ?? 50))))
+			};
+		}
 	},
 	{
 		name: 'lab_inbox_delete',
@@ -1040,7 +1220,8 @@ export const MCP_TOOLS: McpToolDef[] = [
 		},
 		annotations: { destructiveHint: true },
 		write: true,
-		handler: async (args) => {
+		handler: async (args, user) => {
+			requireSiteOwner(user, 'the contact inbox');
 			const id = asString(args.id);
 			const gate = requireDeleteConfirmation(args, 'lab_inbox_delete', `inbox message "${id}"`);
 			if (gate) return gate;
@@ -1564,8 +1745,8 @@ export const MCP_TOOLS: McpToolDef[] = [
 			additionalProperties: false
 		},
 		annotations: { readOnlyHint: true },
-		handler: async (args) => {
-			const slug = asString(args.slug).trim();
+		handler: async (args, user) => {
+			const slug = asString(args.slug).trim().replace(/^\/+|\/+$/g, '');
 			const rawKind = asOptString(args.kind);
 			const kind: 'entry' | 'page' | 'chrome' =
 				rawKind === 'page' || rawKind === 'chrome' ? rawKind : 'entry';
@@ -1579,25 +1760,12 @@ export const MCP_TOOLS: McpToolDef[] = [
 			const baseUrl = getPublicSiteUrl();
 			let path: string;
 			if (kind === 'page' || kind === 'chrome') {
-				const cleanSlug = slug.replace(/^\/+|\/+$/g, '');
-				path =
-					kind === 'chrome' || cleanSlug === 'home'
-						? `/?preview=${encodeURIComponent(token)}`
-						: `/${encodeURIComponent(cleanSlug)}?preview=${encodeURIComponent(token)}`;
+				const videoSlug = slug === '_videos' ? (await getYouTubeSettings(user.id)).routeSlug : 'videos';
+				path = previewPath(slug, videoSlug) + '?preview=' + encodeURIComponent(token);
 			} else {
-				let routeSlug = 'lab';
-				try {
-					const row = await env.DB.prepare(
-						`SELECT r.slug AS route_slug
-						   FROM lab_entries e
-						   LEFT JOIN site_routes r ON r.id = e.route_id
-						  WHERE ${entryId ? 'e.id = ?1' : 'e.slug = ?1'}
-						  LIMIT 1`
-					)
-						.bind(entryId ?? slug)
-						.first<{ route_slug: string | null }>();
-					if (row?.route_slug?.trim()) routeSlug = row.route_slug.trim().replace(/^\/+|\/+$/g, '');
-				} catch {}
+				const entry = await getEditorialLabEntry(env.DB, user.id, entryId ? 'id' : 'slug', entryId ?? slug);
+				if (!entry || entry.slug !== slug) throw new Error('Post not found');
+				const routeSlug = entry.routeSlug ?? 'lab';
 				path = `/${encodeURIComponent(routeSlug)}/${encodeURIComponent(slug)}?preview=${encodeURIComponent(token)}`;
 			}
 			return {

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { CheckCircle2, CircleDashed, Hash, Layers } from '@lucide/svelte';
+	import { summarizeRowsCompletion } from './sprint-summary.js';
 	import type { DatabaseStore } from './store.svelte.js';
 
 	let {
@@ -10,30 +11,13 @@
 		onopenproject: () => void;
 	} = $props();
 
-	const total = $derived(store.rows.length);
-
-	const statusProp = $derived(
-		store.properties.find((p) => p.type === 'select' && (p.id === 'status' || p.name.toLowerCase() === 'status'))
-	);
-
-	const doneOptionIds = $derived(
-		new Set(
-			(statusProp?.options ?? [])
-				.filter((o) => /^(done|complete|completed|shipped|closed)$/i.test(o.name.trim()) || o.id === 'done')
-				.map((o) => o.id)
-		)
-	);
-
-	const doneCount = $derived.by(() => {
-		if (!statusProp || doneOptionIds.size === 0) return 0;
-		return store.rows.filter((r) => {
-			const val = r.props[statusProp.id];
-			return typeof val === 'string' && doneOptionIds.has(val);
-		}).length;
-	});
-
-	const progressPct = $derived(total > 0 ? Math.round((doneCount / total) * 100) : 0);
-	const activeSprint = $derived(store.sprints.find((s) => s.status === 'active') ?? null);
+	const summary = $derived(summarizeRowsCompletion(store.rows, store.properties));
+	const total = $derived(summary.total);
+	const statusProp = $derived(summary.statusProp);
+	const doneOptionIds = $derived(summary.doneOptionIds);
+	const doneCount = $derived(summary.doneCount);
+	const progressPct = $derived(summary.progressPct);
+	const activeSprints = $derived(store.sprints.filter((s) => s.status === 'active'));
 </script>
 
 <div
@@ -42,7 +26,7 @@
 >
 	<div class="flex flex-wrap items-center gap-3">
 		<span class="inline-flex items-center gap-1.5 text-text">
-			{#if total > 0 && doneCount === total}
+			{#if total > 0 && doneOptionIds.size > 0 && doneCount === total}
 				<CheckCircle2 size={14} class="text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
 			{:else}
 				<CircleDashed size={14} class="text-muted" aria-hidden="true" />
@@ -51,7 +35,7 @@
 			<span class="text-muted">{total === 1 ? 'item' : 'items'}</span>
 		</span>
 
-		{#if statusProp && total > 0}
+		{#if statusProp && doneOptionIds.size > 0 && total > 0}
 			<div class="flex items-center gap-2">
 				<div
 					class="h-1.5 w-20 overflow-hidden rounded-full bg-surface-alt"
@@ -77,7 +61,7 @@
 			</span>
 		{/if}
 
-		{#if activeSprint}
+		{#each activeSprints as activeSprint (activeSprint.id)}
 			<button
 				type="button"
 				onclick={onopenproject}
@@ -86,7 +70,7 @@
 				<Layers size={11} aria-hidden="true" />
 				<span>{activeSprint.name}</span>
 			</button>
-		{/if}
+		{/each}
 	</div>
 
 	<span class="hidden text-[11px] text-muted sm:inline">

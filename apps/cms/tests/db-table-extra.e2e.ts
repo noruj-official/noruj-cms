@@ -27,7 +27,7 @@ async function ok<T = unknown>(r: { status(): number; text(): Promise<string>; j
 
 type PropDef = { id: string; name: string; type: string; options?: { id: string; name: string; color: string }[]; config?: Record<string, unknown> };
 async function makeDb(props: PropDef[], rows: Record<string, unknown>[] = [], view: Record<string, unknown> = {}) {
-	const db = await ok<{ id: string }>(await me.post('/api/pages', { data: { kind: 'database', title: uniq('Tbl') } }));
+	const db = await ok<{ id: string }>(await me.post('/api/pages', { data: { kind: 'project', title: uniq('Tbl') } }));
 	made.push(db.id);
 	await ok(
 		await me.patch(`/api/pages/${db.id}`, {

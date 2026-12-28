@@ -1,3 +1,4 @@
+import { publicSiteOwnerEmail } from '#lib/server/public-owner.js';
 import { json } from '@sveltejs/kit';
 import { env } from 'cloudflare:workers';
 import type { LabEntryView } from '#lib/lab.js';
@@ -95,13 +96,13 @@ export const GET: RequestHandler = async ({ url, setHeaders }) => {
 		env.DB.prepare(
 			`SELECT id, slug, title, description, seo_json, updated_at, published_at
 			   FROM site_pages
-			  WHERE status = 'published'
+			  WHERE status = 'published' AND user_id = (SELECT id FROM "user" WHERE email = ?3 COLLATE NOCASE)
 			    AND slug NOT LIKE '\\_%' ESCAPE '\\'
 			    AND (instr(lower(title), ?1) > 0 OR instr(lower(description), ?1) > 0 OR instr(lower(slug), ?1) > 0)
 			  ORDER BY sort_order ASC, updated_at DESC
 			  LIMIT ?2`
 		)
-			.bind(needle, limit)
+			.bind(needle, limit, publicSiteOwnerEmail())
 			.all<SearchPageRow>()
 			.catch(() => ({ results: [] as SearchPageRow[] }))
 	]);

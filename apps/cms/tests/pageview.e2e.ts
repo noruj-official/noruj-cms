@@ -164,7 +164,7 @@ test.describe('version history API', () => {
 		expect((await me.post(`/api/pages/${page.id}/versions`)).status()).toBe(201);
 		expect(await versions(me, page.id)).toHaveLength(2);
 
-		const db = await newPage(me, { kind: 'database', title: uniq('db') });
+		const db = await newPage(me, { kind: 'project', title: uniq('db') });
 		expect((await me.post(`/api/pages/${db.id}/versions`)).status()).toBe(400);
 		expect(await versions(me, db.id)).toEqual([]); // databases have no history, listing is simply empty
 
@@ -294,7 +294,7 @@ test.describe('page settings API', () => {
 		expect(await (await me.get(`/api/pages/${page.id}/settings`)).json()).toEqual({ fullWidth: false, smallText: true, font: 'serif', coverPreset: null, locked: false });
 		expect(countRows('page_settings', page.id)).toBe(1); // one row per page, updated in place
 
-		const db = await newPage(me, { kind: 'database', title: uniq('dbsettings') });
+		const db = await newPage(me, { kind: 'project', title: uniq('dbsettings') });
 		expect((await me.put(`/api/pages/${db.id}/settings`, { data: { fullWidth: true } })).status()).toBe(200); // databases too
 	});
 
@@ -488,7 +488,7 @@ test.describe('page options menu', () => {
 
 	test('export links point at the export endpoint for the right format; history only for documents; none when trashed', async ({ app }) => {
 		const docPage = await newPage(me, { kind: 'doc', title: uniq('Exp') });
-		const dbPage = await newPage(me, { kind: 'database', title: uniq('ExpDb') });
+		const dbPage = await newPage(me, { kind: 'project', title: uniq('ExpDb') });
 
 		await go(app, `/p/${docPage.id}`);
 		const menu = await openMenu(app);
@@ -644,7 +644,7 @@ test.describe('outline', () => {
 		await expect(app.locator('.tiptap')).toContainText('just text');
 		await expect(app.getByTestId('outline')).toHaveCount(0);
 
-		const database = await newPage(me, { kind: 'database', title: uniq('NoOutline') });
+		const database = await newPage(me, { kind: 'project', title: uniq('NoOutline') });
 		await go(app, `/p/${database.id}`);
 		await expect(app.getByTestId('table-view')).toBeVisible();
 		await expect(app.getByTestId('outline')).toHaveCount(0);
@@ -688,7 +688,7 @@ test.describe('page footer: words, reading time, last edit', () => {
 		await expect(app.getByTestId('word-count')).toHaveText('0 words');
 		await expect(app.getByTestId('reading-time')).toHaveCount(0);
 
-		const database = await newPage(me, { kind: 'database', title: uniq('DbFooter') });
+		const database = await newPage(me, { kind: 'project', title: uniq('DbFooter') });
 		await go(app, `/p/${database.id}`);
 		await expect(app.getByTestId('edited-at')).toContainText('Edited');
 		await expect(app.getByTestId('word-count')).toHaveCount(0);
@@ -1090,7 +1090,7 @@ test.describe('cover presets', () => {
 	});
 
 	test('presets work on databases and not on a trashed page', async ({ app }) => {
-		const database = await newPage(me, { kind: 'database', title: uniq('DbCover') });
+		const database = await newPage(me, { kind: 'project', title: uniq('DbCover') });
 		await go(app, `/p/${database.id}`);
 		await app.getByTestId('add-cover').click();
 		await app.getByTestId('cover-preset-rose').click();
@@ -1127,7 +1127,7 @@ test.describe('lazy-loaded editor', () => {
 			await Promise.all(pending);
 			return scripts.slice();
 		};
-		const database = await newPage(me, { kind: 'database', title: uniq('LazyDb') });
+		const database = await newPage(me, { kind: 'project', title: uniq('LazyDb') });
 		const docPage = await newPage(me, { kind: 'doc', title: uniq('LazyDoc') });
 
 		await go(app, '/');

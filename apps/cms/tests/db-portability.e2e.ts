@@ -42,7 +42,7 @@ const TABLE = { id: 'v1', type: 'table', name: 'Table' };
 
 /** A database with the given properties (after the title), rows and views. A relation whose databaseId is "self" points at this database. */
 async function makeDb(ctx: APIRequestContext, bag: string[], props: Json[], rows: Json[] = [], views: Json[] = [TABLE]) {
-	const db = await ok<{ id: string; title: string }>(await ctx.post('/api/pages', { data: { kind: 'database', title: uniq('Port') } }));
+	const db = await ok<{ id: string; title: string }>(await ctx.post('/api/pages', { data: { kind: 'project', title: uniq('Port') } }));
 	bag.push(db.id);
 	const own = props.map((p) => ((p.config as Json | undefined)?.databaseId === 'self' ? { ...p, config: { ...(p.config as Json), databaseId: db.id } } : p));
 	await ok(await ctx.patch(`/api/pages/${db.id}`, { data: { schema: { properties: [{ id: 'title', name: 'Name', type: 'title' }, ...own], views } } }));
@@ -130,7 +130,7 @@ test.describe('CSV v2 & database templates v2', () => {
 
 	test('database template v2 preserves row icon, cover, and body content', async () => {
 		const title = uniq('TplDb');
-		const db = await ok<{ id: string }>(await me.post('/api/pages', { data: { kind: 'database', title } }));
+		const db = await ok<{ id: string }>(await me.post('/api/pages', { data: { kind: 'project', title } }));
 		made.push(db.id);
 		const uniqueBody = uniq('TplBody');
 		await ok(
@@ -671,7 +671,7 @@ test.describe('backup', () => {
 		expect(Array.isArray(backup.files)).toBe(true);
 
 		const page = backup.pages.find((p) => p.id === dbId)!;
-		expect(page.kind).toBe('database');
+		expect(page.kind).toBe('project');
 		expect(page.title).toBe(title);
 		expect(page.schema.properties.map((p) => [p.id, p.type])).toEqual([['title', 'title'], ['qty', 'number'], ['notes', 'text']]);
 		const rows = backup.rows.filter((r) => r.page_id === dbId);

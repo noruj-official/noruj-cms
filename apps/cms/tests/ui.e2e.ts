@@ -445,7 +445,7 @@ test.describe('search', () => {
 
 	test('database rows show up as rows of their database and open it', async ({ app }) => {
 		const tag = uniq('story').replace(/-/g, '');
-		const database = await post(app, '/api/pages', { kind: 'database', title: 'Sprint board' });
+		const database = await post(app, '/api/pages', { kind: 'project', title: 'Sprint board' });
 		await post(app, `/api/pages/${database.id}/rows`, { props: { title: `Ship ${tag}`, status: 'doing' } });
 
 		await go(app, '/');

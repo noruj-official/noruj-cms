@@ -28,6 +28,8 @@
 	} from '#ui/custom-blocks.js';
 	import { inputClass, labelClass, monoInputClass } from '../content-editor/styles.js';
 
+	import { spacingLabels } from '#ui/page-review.js';
+
 	interface Props {
 		block: PageBlock;
 		onUpdate: (next: PageBlock) => void;
@@ -35,19 +37,9 @@
 
 	let { block, onUpdate }: Props = $props();
 	let inspectorTab = $state<'content' | 'style' | 'visibility'>('content');
-	let customJsonDraft = $state('');
-	let customJsonBlockId = $state('');
+	let customJsonDraft = $derived(block.type === 'custom' ? JSON.stringify(block.nodes, null, 2) : '');
 	let customJsonError = $state('');
 	let customJsonWarnings = $state<string[]>([]);
-
-	$effect(() => {
-		if (block.type === 'custom' && block.id !== customJsonBlockId) {
-			customJsonBlockId = block.id;
-			customJsonDraft = JSON.stringify(block.nodes, null, 2);
-			customJsonError = '';
-			customJsonWarnings = [];
-		}
-	});
 
 	function applyCustomJson() {
 		if (block.type !== 'custom') return;
@@ -80,6 +72,7 @@
 
 	const spacingOptions = [
 		{ value: 'none', label: '0' },
+		{ value: 'compact', label: 'Compact' },
 		{ value: 'sm', label: 'S' },
 		{ value: 'md', label: 'M' },
 		{ value: 'lg', label: 'L' }
@@ -1215,7 +1208,7 @@
 	<Tabs.Content value="style" class="space-y-4 p-4 outline-none">
 		{#if block.type !== 'spacer'}
 			<div class="space-y-1.5">
-				<span class={labelClass}>Vertical spacing</span>
+				<span class={labelClass}>Top and bottom padding</span>
 				<ToggleGroup
 					value={block.spacing}
 					options={spacingOptions}
@@ -1223,6 +1216,7 @@
 					onValueChange={(v) => patch({ spacing: v as BlockSpacing })}
 					class="w-full"
 				/>
+				<p class="text-xs leading-relaxed text-muted">{spacingLabels[block.spacing]} per side. Adjacent sections add their padding together.</p>
 			</div>
 		{/if}
 

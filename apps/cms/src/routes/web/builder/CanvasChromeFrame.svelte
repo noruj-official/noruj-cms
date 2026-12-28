@@ -16,10 +16,10 @@
 	let { siteName, pages, activeSlug, announcement = '', siteData = {}, children }: Props = $props();
 
 	const customHeader = $derived(
-		pages.find((p) => p.slug === '_header' && p.status === 'published' && p.blocks.length > 0) ?? null
+		pages.find((p) => p.slug === '_header' && (p.status === 'published' || p.liveSlug) && p.blocks.length > 0) ?? null
 	);
 	const customFooter = $derived(
-		pages.find((p) => p.slug === '_footer' && p.status === 'published' && p.blocks.length > 0) ?? null
+		pages.find((p) => p.slug === '_footer' && (p.status === 'published' || p.liveSlug) && p.blocks.length > 0) ?? null
 	);
 
 	const navPages = $derived(

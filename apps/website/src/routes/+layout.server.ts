@@ -1,13 +1,32 @@
-import { fetchFlowSite, fetchFlowSitePage } from "#lib/server/flow-api";
+import { error } from "@sveltejs/kit";
+import { matchesPreview } from "#ui/preview-path.js";
+import { getFlowBaseUrl } from "#lib/server/cms-url";
+import { fetchFlowSite, fetchFlowSitePage, sanitizeSitePageRecord } from "#lib/server/flow-api";
 import { youtubeIdentity } from "#lib/server/site-display";
 import { CUSTOM_CHROME_SLUGS } from "#ui/custom-blocks.js";
 import type { LayoutServerLoad } from "./$types";
 
-export const load: LayoutServerLoad = async ({ locals }) => {
+async function loadPreview(url: URL, videoSlug: string) {
+	const token = url.searchParams.get("preview");
+	// Collection entry previews have their own two-segment loaders.
+	if (!token || url.pathname.split("/").filter(Boolean).length > 1) return null;
+	const res = await fetch(getFlowBaseUrl() + "/api/public/preview?token=" + encodeURIComponent(token), {
+		signal: AbortSignal.timeout(4000), cache: "no-store",
+	}).catch(() => null);
+	if (!res || res.status >= 500) error(502, "Preview service unavailable");
+	if (!res.ok) error(403, "Invalid or expired preview");
+	const payload = await res.json() as { kind?: string; page?: unknown };
+	const page = sanitizeSitePageRecord(payload.page);
+	if (!page || !matchesPreview(payload.kind, page.slug, url.pathname, videoSlug)) error(404, "Preview does not match this page");
+	return page;
+}
+
+export const load: LayoutServerLoad = async ({ locals, url }) => {
 	const site = locals.site ?? (await fetchFlowSite());
-	const [customHeader, customFooter] = await Promise.all([
+	const [customHeader, customFooter, previewPage] = await Promise.all([
 		fetchFlowSitePage("_header").catch(() => null),
 		fetchFlowSitePage("_footer").catch(() => null),
+		loadPreview(url, site.youtube.routeSlug),
 	]);
 	const { youtubeHandle, youtubeUrl } = youtubeIdentity(site.youtube.channelHandle, site.content.social.youtube);
 	const social = { ...site.content.social, youtube: youtubeUrl };
@@ -50,7 +69,8 @@ export const load: LayoutServerLoad = async ({ locals }) => {
 		social,
 		header: site.content.header,
 		footer: site.content.footer,
-		customHeader,
-		customFooter,
+		previewPage,
+		customHeader: previewPage?.slug === "_header" ? previewPage : customHeader,
+		customFooter: previewPage?.slug === "_footer" ? previewPage : customFooter,
 	};
 };

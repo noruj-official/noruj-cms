@@ -264,6 +264,13 @@ const writableSql = (pageExpr: string, userExpr: string): string =>
 // ------------------------------------------------------------------------------------------------------- create
 export type CreatedRow = { row: RowFull; created: boolean };
 
+async function assertProjectSprint(userId: string, pageId: string, sprintId?: string | null) {
+	if (sprintId == null) return;
+	const sprint = await db().prepare('SELECT id FROM sprints WHERE id = ? AND page_id = ? AND user_id = ?')
+		.bind(sprintId, pageId, userId).first<{ id: string }>();
+	if (!sprint) error(400, 'sprint not found in this project');
+}
+
 /**
  * Creates a row. With `id` the call is idempotent: the same id in the same database returns the existing row (`created:
  * false`), the id of a row anywhere else is a 409. `before_id` / `after_id` place the row; the default is the end. The
@@ -282,6 +289,7 @@ export async function createRow(userId: string, pageId: string, input: CreateRow
 		}
 	}
 
+	await assertProjectSprint(userId, pageId, input.sprint_id);
 	const checked = checkProps(properties, input.props ?? {});
 	if (!checked.ok) error(400, checked.message);
 	const props = withoutNulls(checked.value.props);
@@ -301,14 +309,14 @@ export async function createRow(userId: string, pageId: string, input: CreateRow
 		...(placement ? renumberStatements(userId, pageId, placement.renumber) : []),
 		db()
 			.prepare(
-				`INSERT INTO db_rows (id, user_id, page_id, props, content, search_text, icon, cover, issue_key, position, created_at, updated_at)
+				`INSERT INTO db_rows (id, user_id, page_id, props, content, search_text, icon, cover, issue_key, position, created_at, updated_at, sprint_id)
 				 SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9,
-				        COALESCE(?10, (SELECT COALESCE(MAX(position), 0) + 1 FROM db_rows WHERE page_id = ?3 AND user_id = ?2)), ?11, ?11
+				        COALESCE(?10, (SELECT COALESCE(MAX(position), 0) + 1 FROM db_rows WHERE page_id = ?3 AND user_id = ?2)), ?11, ?11, ?13
 				  WHERE (SELECT COUNT(*) FROM db_rows WHERE page_id = ?3 AND user_id = ?2) < ?12
 				    AND NOT EXISTS (SELECT 1 FROM db_rows WHERE id = ?1)
 				    AND ${writableSql('?3', '?2')}`
 			)
-			.bind(id, userId, pageId, propsJson, body.json, rowIndexText(properties, props, body.text), look.icon ?? null, look.cover ?? null, issueKey, placement?.position ?? null, t, LIMITS.rows)
+			.bind(id, userId, pageId, propsJson, body.json, rowIndexText(properties, props, body.text), look.icon ?? null, look.cover ?? null, issueKey, placement?.position ?? null, t, LIMITS.rows, input.sprint_id ?? null)
 	]);
 	if ((results[results.length - 1]?.meta.changes ?? 0) !== 1) return explainRefusedInsert(userId, pageId, input.id);
 	return { row: await getRow(userId, id), created: true };
@@ -380,13 +388,7 @@ export async function updateRow(userId: string, id: string, patch: UpdateRowInpu
 		vals.push(patch.position);
 	}
 	if (patch.sprint_id !== undefined) {
-		if (patch.sprint_id !== null) {
-			const sp = await db()
-				.prepare('SELECT id FROM sprints WHERE id = ? AND page_id = ? AND user_id = ?')
-				.bind(patch.sprint_id, head.page_id, userId)
-				.first<{ id: string }>();
-			if (!sp) error(400, 'sprint not found in this project');
-		}
+		await assertProjectSprint(userId, head.page_id, patch.sprint_id);
 		sets.push('sprint_id = ?');
 		vals.push(patch.sprint_id);
 		touches = true;

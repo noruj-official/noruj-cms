@@ -33,7 +33,7 @@ async function ok<T = any>(r: { status(): number; text(): Promise<string>; json(
 }
 /** A new database owned by the test user (default schema unless `schema` is given). */
 async function newDb(schema?: SchemaJson, title = uniq('Shell')) {
-	const db = await ok<{ id: string; schema: SchemaJson }>(await me.post('/api/pages', { data: { kind: 'database', title } }));
+	const db = await ok<{ id: string; schema: SchemaJson }>(await me.post('/api/pages', { data: { kind: 'project', title } }));
 	made.push(db.id);
 	if (schema) await ok(await me.patch(`/api/pages/${db.id}`, { data: { schema } }));
 	return { id: db.id, title };

@@ -149,6 +149,11 @@ export const handle: Handle = async ({ event, resolve }) => {
 		},
 	});
 	const headers = buildSecurityHeaders(activeIntegrations);
+	if (!building && event.url.searchParams.has("preview")) {
+		response.headers.set("cache-control", "private, no-store");
+		response.headers.set("x-robots-tag", "noindex, nofollow");
+		response.headers.set("referrer-policy", "no-referrer");
+	}
 	if (response.status >= 500) response.headers.set("cache-control", "no-store");
 	if (event.url.protocol === "https:") {
 		headers["strict-transport-security"] = "max-age=31536000; includeSubDomains";

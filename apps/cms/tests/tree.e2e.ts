@@ -97,7 +97,7 @@ test.describe('move & re-order API', () => {
 		const b = await doc(uniq('cb'), a.id);
 		const c = await doc(uniq('cc'), b.id);
 		const other1 = await doc(uniq('co'));
-		const db = await create(me, { kind: 'database', title: uniq('cdb') });
+		const db = await create(me, { kind: 'project', title: uniq('cdb') });
 		const trashed = await doc(uniq('ctr'));
 		await me.delete(`/api/pages/${trashed.id}`);
 		const before = JSON.stringify((await list()).filter((p) => [a, b, c, other1].some((q) => q.id === p.id)));
@@ -280,7 +280,7 @@ test.describe('duplicate API', () => {
 
 	test('copies a database with its schema and ALL rows (fresh ids, props, content, positions, search text)', async () => {
 		const w = word();
-		const dbp = await create(me, { kind: 'database', title: uniq('db') });
+		const dbp = await create(me, { kind: 'project', title: uniq('db') });
 		const full = await getFull(dbp.id);
 		const schema = full.schema as { properties: object[]; views: object[] };
 		schema.properties.push({ id: 'note', name: 'Note', type: 'text' });
@@ -297,7 +297,7 @@ test.describe('duplicate API', () => {
 		const r = await dup(dbp.id);
 		expect(r.status(), await r.text()).toBe(201);
 		const copy = (await r.json()) as Awaited<ReturnType<typeof getFull>>;
-		expect(copy.kind).toBe('database');
+		expect(copy.kind).toBe('project');
 		expect(copy.title).toBe(`${dbp.title} (copy)`);
 		expect(copy.schema).toEqual(schema); // property ids, options and views are kept as they are
 		const copyRows = (await (await me.get(`/api/pages/${copy.id}/rows`)).json()) as typeof origRows;
@@ -389,7 +389,7 @@ test.describe('duplicate API', () => {
 	test('another user cannot duplicate my pages, and cannot see the copies', async () => {
 		const mineP = await doc(uniq('dm'));
 		const child = await doc(uniq('dmc'), mineP.id);
-		const db = await create(me, { kind: 'database', title: uniq('dmdb') });
+		const db = await create(me, { kind: 'project', title: uniq('dmdb') });
 		expect((await dup(mineP.id, {}, other)).status()).toBe(404);
 		expect((await dup(child.id, {}, other)).status()).toBe(404);
 		expect((await dup(db.id, {}, other)).status()).toBe(404);
@@ -489,7 +489,7 @@ test.describe('sidebar drag and drop', () => {
 		const a1 = await mk(app, `${tag}-A1`, a.id);
 		const a11 = await mk(app, `${tag}-A11`, a1.id);
 		const x = await mk(app, `${tag}-X`);
-		const d = await mk(app, `${tag}-D`, null, 'database');
+		const d = await mk(app, `${tag}-D`, null, 'project');
 		await go(app, '/');
 		await rowFor(app, a.id).getByTestId('tree-toggle').click();
 		await rowFor(app, a1.id).getByTestId('tree-toggle').click();
@@ -564,7 +564,7 @@ test.describe('"Move to…" picker', () => {
 		const a = await mk(app, `${tag}-Alpha`);
 		const a1 = await mk(app, `${tag}-Alpha-child`, a.id);
 		const b = await mk(app, `${tag}-Beta`);
-		const d = await mk(app, `${tag}-Data`, null, 'database');
+		const d = await mk(app, `${tag}-Data`, null, 'project');
 		await go(app, '/');
 		await expect(rowFor(app, b.id)).toBeVisible();
 
@@ -661,7 +661,7 @@ test.describe('sidebar drag and drop (details)', () => {
 		const a = await mk(app, `${tag}-A`);
 		const b = await mk(app, `${tag}-B`);
 		const c = await mk(app, `${tag}-C`);
-		const d = await mk(app, `${tag}-D`, null, 'database');
+		const d = await mk(app, `${tag}-D`, null, 'project');
 		await go(app, '/');
 		await expect(rowFor(app, d.id)).toBeVisible();
 		await rowFor(app, d.id).evaluate((el) => el.scrollIntoView({ block: 'center' }));
@@ -729,7 +729,7 @@ test.describe('page actions menu', () => {
 	test('is a role=menu with the actions, opened by the "…" button, closed by Escape / outside click / the button again', async ({ app }) => {
 		const tag = uniq('menu');
 		const d = await mk(app, `${tag}-Doc`);
-		const db = await mk(app, `${tag}-Db`, null, 'database');
+		const db = await mk(app, `${tag}-Db`, null, 'project');
 		await go(app, '/');
 		await expect(rowFor(app, db.id)).toBeVisible();
 

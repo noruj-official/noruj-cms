@@ -5,13 +5,13 @@ import { treeUsesLiveData } from "#ui/custom-blocks.js";
 import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ setHeaders, parent }) => {
-	const { siteContent, youtube } = await parent();
+	const { siteContent, youtube, previewPage } = await parent();
 	const [{ entries: latest, categories, categoryLabels }, publishedHome] = await Promise.all([
 		fetchFlowLabFeed({ limit: 12 }),
 		fetchFlowSitePage("home"),
 	]);
 
-	const homePage = publishedHome && !isSeededHome(publishedHome) ? publishedHome : null;
+	const homePage = previewPage?.slug === "home" ? previewPage : publishedHome && !isSeededHome(publishedHome) ? publishedHome : null;
 	const homeUsesVideos = Boolean(
 		homePage?.blocks.some((b) => !b.hidden && b.type === "custom" && treeUsesLiveData(b.nodes).videos),
 	);

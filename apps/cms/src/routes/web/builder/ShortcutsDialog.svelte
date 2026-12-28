@@ -10,7 +10,7 @@
 
 	const shortcuts = [
 		{ keys: '⌘K', label: 'Open command palette & quick insert' },
-		{ keys: '⌘S', label: 'Save draft' },
+		{ keys: '⌘S', label: 'Save draft without publishing' },
 		{ keys: '⌘Z', label: 'Undo last change' },
 		{ keys: '⇧⌘Z', label: 'Redo change' },
 		{ keys: '⌘D', label: 'Duplicate selected block' },

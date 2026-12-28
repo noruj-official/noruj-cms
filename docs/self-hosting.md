@@ -2,12 +2,12 @@
 
 Noruj CMS pairs two Cloudflare-native SvelteKit apps under `apps/` backed by shared packages (`packages/ui/`, `packages/mcp/`) and a single root `.env`:
 
-- **CMS & Workspace (`apps/cms/`)** — Owner-only Notion-style docs, Jira-lite boards/tables/calendar/sprints, media storage (R2), AI/RAG, and headless publishing backed by Cloudflare D1 + Better Auth.
-- **Public Website (`apps/website/`)** — Zero-database public site reading published content from the CMS via HTTP (`CMS_API_URL`).
-- **Shared Design System (`packages/ui/`)** — Canonical Tailwind v4 tokens, 6 visual templates, 6 accent themes, motion helpers, and Bits UI v2 primitives.
-- **MCP Server (`packages/mcp/`)** — Unified OAuth 2.1 + JSON-RPC 2.0 MCP server (`#mcp`).
+- **CMS & Workspace (`apps/cms/`)** - Owner-only Notion-style docs, Jira-lite boards/tables/calendar/sprints, media storage (R2), AI/RAG, and headless publishing backed by Cloudflare D1 + Better Auth.
+- **Public Website (`apps/website/`)** - Zero-database public site reading published content from the CMS via HTTP (`CMS_API_URL`).
+- **Shared Design System (`packages/ui/`)** - Canonical Tailwind v4 tokens, 6 visual templates, 6 accent themes, motion helpers, and Bits UI v2 primitives.
+- **MCP Server (`packages/mcp/`)** - Unified OAuth 2.1 + JSON-RPC 2.0 MCP server (`#mcp`).
 
-## Option A — Domain-Free (`*.workers.dev`) Setup
+## Option A - Domain-Free (`*.workers.dev`) Setup
 
 No custom domain required! Run:
 
@@ -22,7 +22,7 @@ npm run setup -- \
   --owner-email you@example.com
 ```
 
-## Option B — Separate Custom Domains
+## Option B - Separate Custom Domains
 
 ```bash
 npm run setup -- \

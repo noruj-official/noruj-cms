@@ -56,7 +56,7 @@ test.describe('pages', () => {
 		expect((await me.patch(`/api/pages/${parent.id}`, { data: { parent_id: parent.id } })).status()).toBe(400);
 
 		// databases cannot be parents
-		const dbPage = await create(me, { kind: 'database', title: uniq('db') });
+		const dbPage = await create(me, { kind: 'project', title: uniq('db') });
 		expect((await me.post('/api/pages', { data: { kind: 'doc', parent_id: dbPage.id } })).status()).toBe(400);
 
 		// valid move to root
@@ -110,7 +110,7 @@ test.describe('pages', () => {
 
 test.describe('databases', () => {
 	test('default schema, rows CRUD, property merge, validation', async () => {
-		const db = await create(me, { kind: 'database', title: uniq('tasks') });
+		const db = await create(me, { kind: 'project', title: uniq('tasks') });
 		expect(db.schema.properties.map((p: { id: string }) => p.id)).toEqual(['title', 'status', 'due']);
 		expect(db.schema.views.map((v: { type: string }) => v.type)).toEqual(['table', 'board']);
 
@@ -133,7 +133,7 @@ test.describe('databases', () => {
 	});
 
 	test('concurrent edits to different cells of one row never overwrite each other', async () => {
-		const db = await create(me, { kind: 'database', title: uniq('race') });
+		const db = await create(me, { kind: 'project', title: uniq('race') });
 		const schema = structuredClone(db.schema);
 		const ids = Array.from({ length: 20 }, (_, i) => `c${i}`);
 		for (const id of ids) schema.properties.push({ id, name: id, type: 'text' });
@@ -148,7 +148,7 @@ test.describe('databases', () => {
 	});
 
 	test('multi-value cells are replaced whole, and null clears them', async () => {
-		const db = await create(me, { kind: 'database' });
+		const db = await create(me, { kind: 'project' });
 		const schema = structuredClone(db.schema);
 		schema.properties.push({ id: 'tags', name: 'Tags', type: 'multi_select', options: [{ id: 'a', name: 'A', color: 'gray' }, { id: 'b', name: 'B', color: 'red' }] });
 		await me.patch(`/api/pages/${db.id}`, { data: { schema } });
@@ -162,7 +162,7 @@ test.describe('databases', () => {
 	});
 
 	test('schema edits: add a property; invalid schemas are rejected', async () => {
-		const db = await create(me, { kind: 'database', title: uniq('schema') });
+		const db = await create(me, { kind: 'project', title: uniq('schema') });
 		const schema = structuredClone(db.schema);
 		schema.properties.push({ id: 'prio', name: 'Priority', type: 'select', options: [{ id: 'hi', name: 'High', color: 'red' }] });
 		const ok = await me.patch(`/api/pages/${db.id}`, { data: { schema } });
@@ -178,7 +178,7 @@ test.describe('databases', () => {
 	});
 
 	test('trashing a database blocks row writes; deleting it removes its rows', async () => {
-		const db = await create(me, { kind: 'database', title: uniq('gone') });
+		const db = await create(me, { kind: 'project', title: uniq('gone') });
 		const row = await (await me.post(`/api/pages/${db.id}/rows`, { data: { props: { title: 'x' } } })).json();
 		await me.delete(`/api/pages/${db.id}`);
 		expect((await me.post(`/api/pages/${db.id}/rows`, { data: { props: { title: 'y' } } })).status()).toBe(409);
@@ -191,7 +191,7 @@ test.describe('databases', () => {
 test.describe('tenant isolation (another signed-in user can touch nothing)', () => {
 	test('cannot read, edit, delete, nest under, or list another user’s data', async () => {
 		const secret = await create(me, { kind: 'doc', title: uniq('secret') });
-		const db = await create(me, { kind: 'database', title: uniq('secretdb') });
+		const db = await create(me, { kind: 'project', title: uniq('secretdb') });
 		const row = await (await me.post(`/api/pages/${db.id}/rows`, { data: { props: { title: 'private' } } })).json();
 
 		expect((await other.get(`/api/pages/${secret.id}`)).status()).toBe(404);

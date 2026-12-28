@@ -33,7 +33,7 @@ function localTodayIso(): string {
 async function createViewsDb() {
 	const title = uniq('Views');
 	const today = localTodayIso();
-	const db = await ok<{ id: string }>(await me.post('/api/pages', { data: { kind: 'database', title } }));
+	const db = await ok<{ id: string }>(await me.post('/api/pages', { data: { kind: 'project', title } }));
 	made.push(db.id);
 	await ok(
 		await me.patch(`/api/pages/${db.id}`, {

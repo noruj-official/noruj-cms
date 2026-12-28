@@ -38,6 +38,7 @@ const INCLUDE_ROOT = [
 	'docs',
 	'package.json',
 	'site.config.example.json',
+	'.env.example',
 	'AGENTS.md',
 	'CLAUDE.md',
 	'GEMINI.md',

@@ -63,7 +63,7 @@ const SCHEMA = {
 
 /** A database with `rows` rows named "<title> row N", the two-view schema above, owned by `ctx`. */
 async function newDb(rows = 3, title = uniq('embed-db'), ctx = me) {
-	const db = await ok<P>(await ctx.post('/api/pages', { data: { kind: 'database', title } }));
+	const db = await ok<P>(await ctx.post('/api/pages', { data: { kind: 'project', title } }));
 	track(db.id, ctx);
 	await ok(await ctx.patch(`/api/pages/${db.id}`, { data: { schema: SCHEMA } }));
 	for (let i = 1; i <= rows; i++) await ok(await ctx.post(`/api/pages/${db.id}/rows`, { data: { props: { title: `${title} row ${i}` } } }));
@@ -128,7 +128,7 @@ test.describe('inserting a database', () => {
 
 		// server: a database page that is a child of this page, saved in the document
 		const db = await getPage(dbId);
-		expect(db).toMatchObject({ kind: 'database', parent_id: doc.id, trashed_at: null });
+		expect(db).toMatchObject({ kind: 'project', parent_id: doc.id, trashed_at: null });
 		const saved = await savedDoc(doc.id, (d) => walk(d, 'databaseView').length === 1);
 		expect(walk(saved, 'databaseView')[0]!.attrs).toMatchObject({ id: dbId });
 		// the embed shows the real database: its own views, an empty table, "New" works and is saved to THAT database

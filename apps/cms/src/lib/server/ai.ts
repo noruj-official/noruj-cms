@@ -395,7 +395,10 @@ export async function runAiChat(
 	});
 
 	if (settings.provider === 'openrouter') {
-		const apiKey = settings._apiKey.trim() || envBindings().OPENROUTER_API_KEY?.trim() || '';
+		const { getIntegrationSecret } = await import('./integrations/registry.js');
+		const apiKey = settings._apiKey.trim() ||
+			(await getIntegrationSecret(userId, 'ai-rag', 'OPENROUTER_API_KEY'))?.trim() ||
+			envBindings().OPENROUTER_API_KEY?.trim() || '';
 		if (!apiKey) error(503, 'Add an OpenRouter API key in Settings → AI or set OPENROUTER_API_KEY.');
 		const model = settings.model || 'openai/gpt-4o-mini';
 		const reply = await callOpenRouter(

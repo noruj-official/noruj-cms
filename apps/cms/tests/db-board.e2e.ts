@@ -84,7 +84,7 @@ const SCHEMA = {
 
 /** A database with a board per grouping type and rows A..E (A, B, C in Todo; D in Doing; E without a status). */
 async function createBoardDb(patchViews: Record<string, Record<string, unknown>> = {}, extraRows = true) {
-	const db = await ok<{ id: string }>(await me.post('/api/pages', { data: { kind: 'database', title: uniq('Board') } }));
+	const db = await ok<{ id: string }>(await me.post('/api/pages', { data: { kind: 'project', title: uniq('Board') } }));
 	made.push(db.id);
 	const views = SCHEMA.views.map((v) => ({ ...v, ...(patchViews[v.id] ?? {}) }));
 	await ok(await me.patch(`/api/pages/${db.id}`, { data: { schema: { ...SCHEMA, views } } }));

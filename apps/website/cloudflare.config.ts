@@ -48,8 +48,6 @@ export default defineConfig((ctx) => ({
 			PUBLIC_BASE_URL: bindings.secret(),
 			...(!secretKeys || secretKeys.includes("PUBLIC_TURNSTILE_SITE_KEY")
 				? { PUBLIC_TURNSTILE_SITE_KEY: bindings.secret() } : {}),
-			...(!secretKeys || secretKeys.includes("TURNSTILE_SECRET_KEY")
-				? { TURNSTILE_SECRET_KEY: bindings.secret() } : {}),
 		},
 	},
 }));

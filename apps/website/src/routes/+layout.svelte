@@ -349,6 +349,11 @@
 	{/if}
 
 	<main id="main-content" class="container">
+		{#if data.previewPage}
+			<p role="status" class="my-3 border-y border-[var(--border)] py-2 text-sm">
+				Preview · {data.previewPage.title} · Temporary link
+			</p>
+		{/if}
 		{@render children()}
 	</main>
 

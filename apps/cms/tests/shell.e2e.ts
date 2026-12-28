@@ -131,11 +131,11 @@ test.describe('favorites order API', () => {
 
 	test('database pages can be favorites too', async () => {
 		const t = uniq('favdb');
-		const db = await me.post('/api/pages', { data: { kind: 'database', title: `${t}-db` } });
+		const db = await me.post('/api/pages', { data: { kind: 'project', title: `${t}-db` } });
 		const page = (await db.json()) as P;
 		made.push({ ctx: me, id: page.id });
 		await star(page.id);
-		expect((await favorites()).find((p) => p.id === page.id)).toMatchObject({ kind: 'database', title: `${t}-db` });
+		expect((await favorites()).find((p) => p.id === page.id)).toMatchObject({ kind: 'project', title: `${t}-db` });
 	});
 });
 
@@ -1042,7 +1042,7 @@ test.describe('keyboard shortcuts', () => {
 		await app.keyboard.press('Alt+Shift+N');
 		await expect(app).not.toHaveURL(new RegExp(`/p/${doc.id}$`));
 		const db = await createdFromUrl(app);
-		expect(db.kind).toBe('database');
+		expect(db.kind).toBe('project');
 		await expect(app.getByTestId('table-view')).toBeVisible();
 		expect(posts.length).toBe(2);
 
@@ -1075,7 +1075,7 @@ test.describe('keyboard shortcuts', () => {
 		await app.keyboard.press('Alt+Shift+N');
 		await expect(app).not.toHaveURL(new RegExp(`/p/${p.id}$`));
 		const second = await createdFromUrl(app);
-		expect(second.kind).toBe('database');
+		expect(second.kind).toBe('project');
 		expect(second.id).not.toBe(first.id);
 		const saved = (await (await me.get(`/api/pages/${p.id}`)).json()) as P & { content: unknown };
 		expect(saved.title).toBe(`${p.title}typing`); // what was typed was saved (the navigation flushed it); nothing else touched the page
@@ -1262,7 +1262,7 @@ test.describe('home screen', () => {
 
 	test('databases get their own icon, and before anything was opened the card says "Recently edited"', async ({ app }) => {
 		const t = uniq('hd');
-		const dbRes = await me.post('/api/pages', { data: { kind: 'database', title: `${t}-db` } });
+		const dbRes = await me.post('/api/pages', { data: { kind: 'project', title: `${t}-db` } });
 		const db = (await dbRes.json()) as P;
 		made.push({ ctx: me, id: db.id });
 		await showRecents(app, []);
@@ -1300,7 +1300,7 @@ test.describe('home screen', () => {
 		await showEmptyWorkspace(app);
 		await reload(app);
 		await app.getByTestId('home-new-database').click();
-		expect((await createdFromUrl(app)).kind).toBe('database');
+		expect((await createdFromUrl(app)).kind).toBe('project');
 	});
 
 	test('"Create a Getting started page" makes an ordinary page with headings, a checklist, a callout and a table', async ({ app }) => {

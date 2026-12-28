@@ -2,7 +2,7 @@
 	"name": "noruj-cms-workspace",
 	"version": "0.1.0",
 	"private": true,
-	"description": "Noruj CMS by noruj.com — open-source personal workspace, project manager, headless CMS, and edge-native public site on Cloudflare Workers.",
+	"description": "Noruj CMS by noruj.com - open-source personal workspace, project manager, headless CMS, and edge-native public site on Cloudflare Workers.",
 	"license": "MIT",
 	"homepage": "https://github.com/noruj-official/noruj-cms#readme",
 	"repository": {

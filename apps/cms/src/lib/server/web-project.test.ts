@@ -131,7 +131,7 @@ function createFakeWebD1() {
 							: null
 					) as T | null;
 				}
-				if (q.includes('FROM site_pages WHERE id = ?1 AND user_id = ?2')) {
+				if (q.includes('FROM site_page_edits WHERE id = ?1 AND user_id = ?2')) {
 					const found = sitePages.find((p) => p.id === params[0] && p.user_id === params[1]);
 					return (found ? { ...found } : null) as T | null;
 				}
@@ -142,7 +142,7 @@ function createFakeWebD1() {
 				return null;
 			},
 			async all<T>() {
-				if (q.includes('FROM site_pages WHERE user_id = ?1')) {
+				if (q.includes('FROM site_pages WHERE user_id = ?1') || q.includes('FROM site_page_edits WHERE user_id = ?1')) {
 					const rows = sitePages
 						.filter((p) => p.user_id === params[0])
 						.sort((a, b) => a.sort_order - b.sort_order || b.updated_at - a.updated_at);

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * create-noruj-cms — Official CLI scaffolder for Noruj CMS (by noruj.com).
+ * create-noruj-cms - Official CLI scaffolder for Noruj CMS (by noruj.com).
  *
  * Usage:
  *   npx create-noruj-cms@latest my-project
@@ -61,7 +61,7 @@ async function main() {
 	const nonInteractive = Boolean(flags.yes);
 
 	console.log('\n╔══════════════════════════════════════════════╗');
-	console.log('║   Noruj CMS — Open-Source Workspace & Site     ║');
+	console.log('║   Noruj CMS - Open-Source Workspace & Site     ║');
 	console.log('║         created by noruj.com (MIT)           ║');
 	console.log('╚══════════════════════════════════════════════╝\n');
 

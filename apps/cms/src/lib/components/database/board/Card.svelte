@@ -2,7 +2,7 @@
 	// One board card. Quiet by default: the title (editable), the properties the view shows (read-only), an optional cover,
 	// "Open", a visible "..." menu and a "Move card" list (the keyboard / touch way to change column). A mouse or pen drags the
 	// card from any quiet part of it, a finger from the grip. All keyboard shortcuts are handled once, by the board.
-	import { Layers } from '@lucide/svelte';
+	import { Layers, OctagonAlert } from '@lucide/svelte';
 	import Select from '#lib/components/ui/Select.svelte';
 	import type { Property, RowSummary } from '#lib/db/types.js';
 	import type { DatabaseStore } from '../store.svelte.js';
@@ -47,6 +47,7 @@
 	const title = $derived(typeof row.props[store.titleProperty.id] === 'string' ? (row.props[store.titleProperty.id] as string) : '');
 	const cover = $derived(cardCover(row, { cover: coverProp }));
 	const sprint = $derived(row.sprint_id ? store.sprints.find((s) => s.id === row.sprint_id) ?? null : null);
+	const blockedStatus = $derived(store.blockedStatusById.get(row.id));
 </script>
 
 <!-- A card is a keyboard stop of the board (arrows, ",", ".", Enter, Delete, "n" are handled on the board), and the pointer drags it from here. -->
@@ -111,13 +112,27 @@
 			{/if}
 		</div>
 
-		{#if props.length > 0 || sprint}
+		{#if props.length > 0 || sprint || blockedStatus?.isBlocked}
 			<div class="mt-1 space-y-1 px-2 pb-1">
-				{#if sprint}
-					<span class="inline-flex items-center gap-1 rounded-full border border-accent/25 bg-accent-soft px-2 py-0.5 text-[10px] font-medium text-accent">
-						<Layers size={10} aria-hidden="true" />
-						<span class="truncate">{sprint.name}</span>
-					</span>
+				{#if sprint || blockedStatus?.isBlocked}
+					<div class="flex flex-wrap items-center gap-1">
+						{#if sprint}
+							<span class="inline-flex items-center gap-1 rounded-full border border-accent/25 bg-accent-soft px-2 py-0.5 text-[10px] font-medium text-accent">
+								<Layers size={10} aria-hidden="true" />
+								<span class="truncate">{sprint.name}</span>
+							</span>
+						{/if}
+						{#if blockedStatus?.isBlocked}
+							<span
+								class="inline-flex items-center gap-1 rounded-full border border-red-300/70 bg-red-50 px-2 py-0.5 text-[10px] font-medium text-red-700 dark:border-red-900 dark:bg-red-950/60 dark:text-red-300"
+								title="Blocked by {blockedStatus.blockedBy.length} {blockedStatus.blockedBy.length === 1 ? 'issue' : 'issues'}"
+								data-testid="card-blocked-badge"
+							>
+								<OctagonAlert size={10} aria-hidden="true" />
+								<span>Blocked</span>
+							</span>
+						{/if}
+					</div>
 				{/if}
 				{#each props as p (p.id)}
 					<CardValue property={p} {row} />

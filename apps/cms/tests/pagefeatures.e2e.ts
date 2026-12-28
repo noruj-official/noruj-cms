@@ -150,7 +150,7 @@ test.describe('page lock API', () => {
 	});
 
 	test('a locked database refuses row create/update/delete and schema changes, but its rows can still be read and exported', async () => {
-		const db = await newPage(me, { kind: 'database', title: uniq('LockedDb') });
+		const db = await newPage(me, { kind: 'project', title: uniq('LockedDb') });
 		const row = (await (await me.post(`/api/pages/${db.id}/rows`, { data: { props: { title: 'first', status: 'todo' } } })).json()) as { id: string };
 		await lock(me, db.id);
 
@@ -458,7 +458,7 @@ test.describe('page lock (browser)', () => {
 	});
 
 	test('a locked database: cells, rows and the board are read-only; unlocking makes them editable again', async ({ app }) => {
-		const db = await newPage(me, { kind: 'database', title: uniq('LockDb') });
+		const db = await newPage(me, { kind: 'project', title: uniq('LockDb') });
 		await me.post(`/api/pages/${db.id}/rows`, { data: { props: { title: 'row one', status: 'todo' } } });
 		await me.post(`/api/pages/${db.id}/rows`, { data: { props: { title: 'row two', status: 'doing' } } });
 		await go(app, `/p/${db.id}`);
@@ -806,7 +806,7 @@ test.describe('page menu (browser)', () => {
 
 	test('export links: documents get Markdown, HTML and plain text; databases CSV; all are downloads', async ({ app }) => {
 		const docPage = await newPage(me, { kind: 'doc', title: uniq('Exports') });
-		const dbPage = await newPage(me, { kind: 'database', title: uniq('ExportsDb') });
+		const dbPage = await newPage(me, { kind: 'project', title: uniq('ExportsDb') });
 		await go(app, `/p/${docPage.id}`);
 		const menu = await openMenu(app);
 		for (const [id, format] of [['export-md', 'md'], ['export-html', 'html'], ['export-txt', 'txt']] as const) {

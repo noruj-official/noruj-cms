@@ -330,6 +330,8 @@
 
 	function spacingClass(spacing: PageBlock['spacing']): string {
 		switch (spacing) {
+			case 'compact':
+				return previewMode ? 'py-3 @min-[40rem]/studio:py-5' : 'py-3 sm:py-5';
 			case 'none':
 				return 'py-0';
 			case 'sm':

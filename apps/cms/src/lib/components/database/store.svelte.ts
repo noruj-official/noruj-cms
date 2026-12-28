@@ -15,6 +15,12 @@
 import { goto } from '$app/navigation';
 import { page as route } from '$app/state';
 import { ApiError, api, dbApi } from '#lib/api.js';
+import {
+	wouldCreateCycle,
+	type BlockedStatus,
+	type IssueRelation,
+	type IssueRelationKind
+} from '#lib/db/relations.js';
 import { LIMITS, type CellValue, type DatabaseSchema, type Property, type PropertyConfig, type PropertyType, type RowSummary, type SelectOption, type View, type ViewType } from '#lib/db/types.js';
 import type { SprintView } from '#lib/projects.js';
 import type { Page } from '#lib/schemas.js';
@@ -91,6 +97,8 @@ export class DatabaseStore {
 	projectKey = $state<string | null>(null);
 	/** Sprints configured on this database. */
 	sprints = $state.raw<SprintView[]>([]);
+	/** Typed issue relations (`blocks` / `blocked_by`), fetched once per project view. */
+	relations = $state.raw<IssueRelation[]>([]);
 	/** Active sprint filter: 'all' | 'backlog' | <sprintId>. */
 	activeSprintFilter = $state('all');
 	/** Writes that have been accepted on screen but not confirmed by the server yet. */
@@ -134,6 +142,36 @@ export class DatabaseStore {
 	canRedo = $derived(this.redoStack.length > 0 && !this.readOnly);
 	/** Something is still being saved. */
 	busy = $derived(this.pending > 0);
+	/** Blocked/blocking status indexed by issue row id (computed once from `relations`). */
+	blockedStatusById = $derived.by(() => {
+		const map = new Map<string, BlockedStatus>();
+		for (const rel of this.relations) {
+			if (rel.sourceId === rel.targetId) continue;
+			const blocker = rel.kind === 'blocks' ? rel.sourceId : rel.targetId;
+			const blocked = rel.kind === 'blocks' ? rel.targetId : rel.sourceId;
+			if (blocker === blocked) continue;
+
+			let blockedEntry = map.get(blocked);
+			if (!blockedEntry) {
+				blockedEntry = { blockedBy: [], blocking: [], isBlocked: false };
+				map.set(blocked, blockedEntry);
+			}
+			if (!blockedEntry.blockedBy.includes(blocker)) {
+				blockedEntry.blockedBy.push(blocker);
+				blockedEntry.isBlocked = true;
+			}
+
+			let blockerEntry = map.get(blocker);
+			if (!blockerEntry) {
+				blockerEntry = { blockedBy: [], blocking: [], isBlocked: false };
+				map.set(blocker, blockerEntry);
+			}
+			if (!blockerEntry.blocking.includes(blocked)) {
+				blockerEntry.blocking.push(blocked);
+			}
+		}
+		return map;
+	});
 	/** The row open in the peek / detail (`?row=<id>` in the address), or null. */
 	openRowId = $derived.by(() => {
 		const id = route.url.searchParams.get('row');
@@ -422,18 +460,80 @@ export class DatabaseStore {
 		if (saved.id === id) this.rows = [...this.rows].sort((a, b) => a.position - b.position || a.created_at - b.created_at);
 	}
 
-	/** Loads project key and sprints for this database (silently ignored when offline or trashed). */
+	/** Loads project key, sprints, and issue relations for this database (one fetch per project view). */
 	async loadProjectMeta(): Promise<void> {
 		if (this.trashed) return;
+		const [keyRes, sprintsRes, relationsRes] = await Promise.all([
+			api<{ projectKey: string | null }>(`/api/projects/key?pageId=${encodeURIComponent(this.pageId)}`).catch(
+				() => null
+			),
+			api<{ sprints: SprintView[] }>(`/api/projects/sprints?pageId=${encodeURIComponent(this.pageId)}`).catch(
+				() => null
+			),
+			api<{ relations: IssueRelation[] }>('/api/projects/relations').catch(() => null)
+		]);
+		if (keyRes) this.projectKey = keyRes.projectKey;
+		if (sprintsRes) this.sprints = sprintsRes.sprints ?? [];
+		if (relationsRes) this.relations = relationsRes.relations ?? [];
+	}
+
+	/** Return normalized relation views touching `rowId`, preserving the exact stored edge for deletion. */
+	relationsForRow(rowId: string): { relation: IssueRelation; direction: IssueRelationKind; otherId: string }[] {
+		const out: { relation: IssueRelation; direction: IssueRelationKind; otherId: string }[] = [];
+		for (const rel of this.relations) {
+			if (rel.sourceId === rel.targetId) continue;
+			if (rel.sourceId === rowId) {
+				out.push({ relation: rel, direction: rel.kind, otherId: rel.targetId });
+			} else if (rel.targetId === rowId) {
+				out.push({
+					relation: rel,
+					direction: rel.kind === 'blocks' ? 'blocked_by' : 'blocks',
+					otherId: rel.sourceId
+				});
+			}
+		}
+		return out;
+	}
+
+	/** Add a typed `blocks` / `blocked_by` relation. Returns an error message or null on success. */
+	async addRelation(sourceId: string, targetId: string, kind: IssueRelationKind): Promise<string | null> {
+		if (this.readOnly) return 'Project is read-only.';
+		if (sourceId === targetId) return 'An issue cannot relate to itself.';
+		if (wouldCreateCycle(this.relations, sourceId, targetId, kind)) {
+			return 'Relation would create a blocking cycle.';
+		}
 		try {
-			const [keyRes, sprintsRes] = await Promise.all([
-				api<{ projectKey: string | null }>(`/api/projects/key?pageId=${encodeURIComponent(this.pageId)}`),
-				api<{ sprints: SprintView[] }>(`/api/projects/sprints?pageId=${encodeURIComponent(this.pageId)}`)
-			]);
-			this.projectKey = keyRes.projectKey;
-			this.sprints = sprintsRes.sprints ?? [];
-		} catch {
-			/* ignore when unavailable */
+			const res = await api<{ relation: IssueRelation }>('/api/projects/relations', {
+				method: 'POST',
+				json: { sourceId, targetId, kind }
+			});
+			const created = res.relation ?? { sourceId, targetId, kind };
+			const exists = this.relations.some(
+				(r) => r.sourceId === created.sourceId && r.targetId === created.targetId && r.kind === created.kind
+			);
+			if (!exists) {
+				this.relations = [...this.relations, created];
+			}
+			return null;
+		} catch (err) {
+			return err instanceof ApiError ? err.message : 'Could not add relation.';
+		}
+	}
+
+	/** Remove a typed relation by its exact stored tuple. Returns an error message or null on success. */
+	async removeRelation(sourceId: string, targetId: string, kind: IssueRelationKind): Promise<string | null> {
+		if (this.readOnly) return 'Project is read-only.';
+		try {
+			const params = new URLSearchParams({ sourceId, targetId, kind });
+			await api<{ removed: boolean }>(`/api/projects/relations?${params.toString()}`, {
+				method: 'DELETE'
+			});
+			this.relations = this.relations.filter(
+				(r) => !(r.sourceId === sourceId && r.targetId === targetId && r.kind === kind)
+			);
+			return null;
+		} catch (err) {
+			return err instanceof ApiError ? err.message : 'Could not remove relation.';
 		}
 	}
 
@@ -883,12 +983,16 @@ export class DatabaseStore {
 		return ok ? option : undefined;
 	}
 	/** Renames / recolours an option. Returns false (and sets `error`) when the name is empty or already used: the caller should put the old name back. */
-	updateOption(propId: string, optionId: string, patch: Partial<Pick<SelectOption, 'name' | 'color'>>): boolean {
+	updateOption(propId: string, optionId: string, patch: Partial<Pick<SelectOption, 'name' | 'color' | 'isComplete'>>): boolean {
 		return this.#edit((s) => {
 			const o = s.properties.find((x) => x.id === propId)?.options?.find((x) => x.id === optionId);
 			if (!o) return;
 			if (patch.name !== undefined) o.name = patch.name.trim();
 			if (patch.color !== undefined) o.color = patch.color;
+			if (patch.isComplete !== undefined) {
+				if (patch.isComplete) o.isComplete = true;
+				else delete o.isComplete;
+			}
 		});
 	}
 	/** Removes an option and clears it from the rows that had it (so no card or chip is left pointing at nothing). */

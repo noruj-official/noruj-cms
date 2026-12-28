@@ -153,7 +153,7 @@ function sanitizeSitePageSummary(raw: unknown): SitePageSummary | null {
 	};
 }
 
-function sanitizeSitePageRecord(raw: unknown): SitePageRecord | null {
+export function sanitizeSitePageRecord(raw: unknown): SitePageRecord | null {
 	const summary = sanitizeSitePageSummary(raw);
 	if (!summary || !raw || typeof raw !== "object") return null;
 	const obj = raw as Record<string, unknown>;
@@ -291,19 +291,25 @@ export async function fetchFlowSitePages(): Promise<SitePageSummary[]> {
 export async function fetchFlowSitePage(slug: string): Promise<SitePageRecord | null> {
 	const cleanSlug = slug.trim();
 	if (!cleanSlug) return null;
+	let res: Response;
 	try {
-		const res = await fetch(
+		res = await fetch(
 			`${getFlowBaseUrl()}/api/public/pages/${encodeURIComponent(cleanSlug)}`,
 			{ cache: "no-store", signal: AbortSignal.timeout(4000) },
 		);
-		if (res.status === 404 || !res.ok) return null;
-		const data = (await res.json()) as { page?: unknown } | Record<string, unknown>;
-		const rawPage =
-			data && typeof data === "object" && "page" in data ? (data as { page?: unknown }).page : data;
-		return sanitizeSitePageRecord(rawPage);
-	} catch {
-		return null;
+	} catch (cause) {
+		console.error("[website] CMS page fetch failed", cause instanceof Error ? cause.name : "unknown");
+		error(503, "Content service is temporarily unavailable.");
 	}
+	if (res.status === 404) return null;
+	if (!res.ok) {
+		console.error(`[website] CMS page fetch returned ${res.status} for slug "${cleanSlug}"`);
+		error(503, "Content service is temporarily unavailable.");
+	}
+	const data = (await res.json()) as { page?: unknown } | Record<string, unknown>;
+	const rawPage =
+		data && typeof data === "object" && "page" in data ? (data as { page?: unknown }).page : data;
+	return sanitizeSitePageRecord(rawPage);
 }
 
 export async function fetchFlowLabFeed(opts: {
@@ -348,23 +354,29 @@ export async function fetchFlowLabFeed(opts: {
 export async function fetchFlowLabEntryBySlug(
 	slug: string,
 ): Promise<{ entry: LabEntryView; categoryLabel?: string } | null> {
+	let res: Response;
 	try {
-		const res = await fetch(
+		res = await fetch(
 			`${getFlowBaseUrl()}/api/public/lab/${encodeURIComponent(slug)}`,
 			{ signal: AbortSignal.timeout(4000) },
 		);
-		if (res.status === 404 || !res.ok) return null;
-		const data = (await res.json()) as {
-			entry: Omit<LabEntryView, "publishedAt" | "createdAt" | "updatedAt"> & RawDates;
-			categoryLabel?: string;
-		};
-		return {
-			entry: hydrateDates(data.entry),
-			categoryLabel: data.categoryLabel,
-		};
-	} catch {
-		return null;
+	} catch (cause) {
+		console.error("[website] CMS lab entry fetch failed", cause instanceof Error ? cause.name : "unknown");
+		error(503, "Content service is temporarily unavailable.");
 	}
+	if (res.status === 404) return null;
+	if (!res.ok) {
+		console.error(`[website] CMS lab entry fetch returned ${res.status} for slug "${slug}"`);
+		error(503, "Content service is temporarily unavailable.");
+	}
+	const data = (await res.json()) as {
+		entry: Omit<LabEntryView, "publishedAt" | "createdAt" | "updatedAt"> & RawDates;
+		categoryLabel?: string;
+	};
+	return {
+		entry: hydrateDates(data.entry),
+		categoryLabel: data.categoryLabel,
+	};
 }
 
 export async function fetchFlowSitemap(): Promise<{

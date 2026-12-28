@@ -3,7 +3,6 @@ import { z } from "zod";
 const serverEnvSchema = z.object({
 	PUBLIC_BASE_URL: z.string().url().default("https://example.com"),
 	PUBLIC_TURNSTILE_SITE_KEY: z.string().optional(),
-	TURNSTILE_SECRET_KEY: z.string().optional(),
 	YOUTUBE_API_KEY: z.string().optional(),
 	IMAGEKIT_PUBLIC_KEY: z.string().optional(),
 	IMAGEKIT_PRIVATE_KEY: z.string().optional(),

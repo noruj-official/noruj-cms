@@ -164,11 +164,16 @@
 				navLinks: data.navLinks,
 				youtubeUrl: ytUrl || undefined,
 				currentPath: "/about",
+				entries: data.entries,
+				videos: data.videoCatalog?.videos ?? [],
+				shorts: data.videoCatalog?.shorts ?? [],
+				playlists: data.videoCatalog?.playlists ?? [],
+				videoStats: data.videoCatalog?.stats ?? null,
 			}}
 		/>
 	{:else}
 		<section style="max-width: 42rem; margin: 0 auto; padding: 6rem 1.5rem; text-align: center;">
-			<p style="color: var(--text-muted); font-size: 0.9rem;">This page has no sections yet. Add blocks in Studio to build your about page.</p>
+			<p style="color: var(--text-muted); font-size: 0.9rem;">{data.previewPage ? "No visible sections. Add a block or check device visibility." : "This page is being prepared."}</p>
 		</section>
 	{/if}
 {:else}

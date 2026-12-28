@@ -28,7 +28,7 @@ async function ok<T = unknown>(r: { status(): number; text(): Promise<string>; j
 
 async function createSampleDb() {
 	const title = uniq('Query');
-	const db = await ok<{ id: string }>(await me.post('/api/pages', { data: { kind: 'database', title } }));
+	const db = await ok<{ id: string }>(await me.post('/api/pages', { data: { kind: 'project', title } }));
 	made.push(db.id);
 	const schema: SchemaJson = {
 		properties: [

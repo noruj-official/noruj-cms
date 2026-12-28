@@ -6,6 +6,7 @@ import type { RequestHandler } from "./$types";
 
 const proxySchema = contactInputSchema.extend({
 	website: z.string().max(200).optional().default(""),
+	turnstileToken: z.string().trim().max(4096).optional().default(""),
 });
 
 export const POST: RequestHandler = async ({ request }) => {

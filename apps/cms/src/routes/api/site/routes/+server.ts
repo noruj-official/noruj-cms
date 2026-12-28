@@ -34,6 +34,6 @@ export const DELETE: RequestHandler = async (event) => {
 	if (user.email.toLowerCase() !== publicSiteOwnerEmail()) error(403, 'Only the site owner can manage routes');
 	const id = event.url.searchParams.get('id');
 	if (!id) throw error(400, 'Missing route id');
-	await deleteSiteRoute(env.DB, id);
+	await deleteSiteRoute(env.DB, id, user.id);
 	return json({ ok: true });
 };

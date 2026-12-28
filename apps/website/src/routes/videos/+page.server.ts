@@ -4,7 +4,7 @@ import { loadVideoPageCatalog } from "#lib/server/youtube";
 import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ setHeaders, parent }) => {
-	const { siteContent, youtube } = await parent();
+	const { siteContent, youtube, previewPage } = await parent();
 	if (youtube?.enabled === false) {
 		throw error(404, "Videos page is disabled.");
 	}
@@ -18,7 +18,7 @@ export const load: PageServerLoad = async ({ setHeaders, parent }) => {
 
 	const [catalog, customVideosPage] = await Promise.all([
 		loadVideoPageCatalog(),
-		fetchFlowSitePage("_videos").catch(() => null),
+		previewPage?.slug === "_videos" ? previewPage : fetchFlowSitePage("_videos").catch(() => null),
 	]);
 
 	return {

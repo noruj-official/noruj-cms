@@ -7,8 +7,7 @@ import { requireIntegration } from '#lib/server/integrations/registry.js';
 import { publicSiteOwnerEmail } from '#lib/server/public-owner.js';
 import {
 	deleteLabEntry,
-	getLabEntryBySourcePage,
-	getLabEntryBySourceRow,
+	getEditorialLabEntry,
 	listLabEntries,
 	publishLabEntry,
 	setLabEntryStatus
@@ -17,6 +16,7 @@ import type { RequestHandler } from './$types';
 
 const statusPatchSchema = z.object({
 	id: z.string().trim().min(1),
+	expectedUpdatedAt: z.number().int().nonnegative().optional(),
 	status: labStatusSchema
 });
 
@@ -33,15 +33,15 @@ export const GET: RequestHandler = async (event) => {
 	await requireIntegration(user.id, 'lab-publisher', 'Lab Publisher');
 	const sourceRowId = event.url.searchParams.get('sourceRowId');
 	if (sourceRowId) {
-		const entry = await getLabEntryBySourceRow(env.DB, sourceRowId);
+		const entry = await getEditorialLabEntry(env.DB, user.id, 'source_row_id', sourceRowId);
 		return json({ entry });
 	}
 	const sourcePageId = event.url.searchParams.get('sourcePageId');
 	if (sourcePageId) {
-		const entry = await getLabEntryBySourcePage(env.DB, sourcePageId);
+		const entry = await getEditorialLabEntry(env.DB, user.id, 'source_page_id', sourcePageId);
 		return json({ entry });
 	}
-	const entries = await listLabEntries(env.DB);
+	const entries = await listLabEntries(env.DB, user.id);
 	return json({ entries });
 };
 
@@ -57,8 +57,8 @@ export const PATCH: RequestHandler = async (event) => {
 	const user = requireOwner(event);
 	await requireIntegration(user.id, 'lab-publisher', 'Lab Publisher');
 	const input = await parseBody(event, statusPatchSchema);
-	await setLabEntryStatus(env.DB, input.id, input.status);
-	return json({ ok: true });
+	const entry = await setLabEntryStatus(env.DB, input.id, input.status, user.id, input.expectedUpdatedAt);
+	return json({ ok: true, entry });
 };
 
 export const DELETE: RequestHandler = async (event) => {

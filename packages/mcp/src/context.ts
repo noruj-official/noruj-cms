@@ -1,4 +1,5 @@
-import { BLOCK_CATALOG, BLOCK_PRESETS } from '#ui/blocks.js';
+import { layoutGuide } from './layout.js';
+import { BLOCK_PRESETS } from '#ui/blocks.js';
 import { CUSTOM_BLOCK_SPEC } from '#ui/custom-blocks.js';
 import { SITE_TEMPLATES } from '#ui/templates.js';
 import { ACCENT_OPTIONS, THEME_MODES } from '#ui/theme.js';
@@ -33,6 +34,7 @@ export const SERVER_INSTRUCTIONS = `You are connected to the unified **Noruj CMS
    - Structured brand, SEO, social, header announcement/CTA, footer, home, about, videos, and lab copy.
 2. **Site Page Builder (\`site_pages_*\`)**:
    - Manage the live public pages including system pages (\`home\` → \`/\`, \`about\` → \`/about\`) and custom URL pages (\`/<slug>\`).
+   - Call site_layout_guide for native examples. Prefer native blocks over custom layouts. Choose compact spacing and avoid stacked padding. Run site_page_review before saving. Published pages require explicit live approval. Save private edits to existing live pages with status draft. Use site_pages_history to list releases and site_pages_restore_draft to stage a rollback. Only publish with approval.
    - 18 structured blocks (\`hero\`, \`split\`, \`features\`, \`cards\`, \`pricing\`, \`testimonials\`, \`logo_cloud\`, \`timeline\`, \`cta\`, \`stats\`, \`rich_text\`, \`quote\`, \`faq\`, \`gallery\`, \`media\`, \`embed\`, \`spacer\`, and **\`custom\`** recursive layout AST) + 6 one-click presets (\`hero-proof\`, \`features-stats\`, \`pricing-faq\`, \`social-proof\`, \`process-story\`, \`visual-showcase\`).
    - **Full Custom Layouts & Chrome (\`custom\` block + \`site_chrome_set\`)**: Build completely custom CSP-safe sections, **custom header (\`_header\`)**, **custom footer (\`_footer\`)**, **custom videos page (\`_videos\`)**, and **custom blog page (\`_blog\`)** using 29 declarative node primitives (including \`accordion\`, \`stat\`, \`code_block\`, \`table\`, \`timeline_tree\`, live feeds \`videos_feed\`/\`entries_feed\`, and chrome primitives \`brand\`, \`nav\`, \`theme_toggle\`, \`search_link\`, \`social_links\`). Always call \`site_block_validate\` to dry-run validate complex custom node trees - it reports warnings for any stripped URLs, unknown props/styles, or invalid colors/gradients.
    - **Granular Block Editing (\`site_block_add\`, \`site_block_update\`, \`site_block_move\`, \`site_block_remove\`)**: Insert, patch, reorder, or remove individual blocks without re-sending the entire page.
@@ -43,6 +45,7 @@ export const SERVER_INSTRUCTIONS = `You are connected to the unified **Noruj CMS
 4. **Public Publishing / Lab (\`lab_entries_*\`, \`lab_categories_*\`, \`lab_inbox_*\`)**:
    - Publish articles, builds, experiments, or case studies from scratch or from a workspace doc/project row.
    - Manage taxonomy categories, featured items, drafts/published status, and contact form inbox messages.
+   - Use \`lab_entries_history\`, \`lab_entries_diff\`, \`lab_entries_restore_draft\`, and \`lab_entries_discard_draft\` to inspect revisions, compare staged changes against live, roll back as a draft, or discard a pending draft with \`expectedUpdatedAt\` version checks.
 5. **Workspace Docs & Projects (\`workspace_pages_*\`, \`projects_*\`)**:
    - Create, edit, organize, duplicate, trash/restore, version-snapshot, and share Notion-like docs and Jira-lite project databases.
    - Create/update/delete project rows (issues), allocate project keys (\`NRJ-1\`), manage sprints, and link docs to issues.
@@ -123,14 +126,14 @@ export async function readMcpResource(uri: string, user: McpUser): Promise<{ mim
 				mimeType: 'application/json',
 				text: JSON.stringify(
 					{
-						blocks: BLOCK_CATALOG,
+						...layoutGuide(),
 						presets: BLOCK_PRESETS,
 						customBlock: CUSTOM_BLOCK_SPEC,
 						baseBlockControls: {
 							id: 'string (optional unique id)',
 							type: 'block type from catalog',
 							hidden: 'boolean (hide without deleting)',
-							spacing: "'none' | 'sm' | 'md' | 'lg'",
+							spacing: "'none' | 'compact' | 'sm' | 'md' | 'lg'",
 							surface: "'default' | 'muted' | 'elevated' | 'accent' | 'transparent'",
 							anchorId: 'string (URL hash anchor)',
 							hideOnMobile: 'boolean',
@@ -185,7 +188,7 @@ export async function readMcpResource(uri: string, user: McpUser): Promise<{ mim
 					listLabCategories(env.DB),
 					getTaxonomyLabels(user.id),
 					getYouTubeSettings(user.id),
-					listLabEntries(env.DB),
+					listLabEntries(env.DB, user.id),
 					listPages(user.id)
 				]);
 			return {
@@ -271,9 +274,9 @@ export function getMcpPrompt(name: string, args: Record<string, string>): { desc
 							text: `Design a public page in Noruj CMS for goal: "${args.goal ?? 'showcase our work'}" (slug: "${args.slug ?? 'home'}").
 1. Call cms_get_overview and read noruj://guide/builder-blocks and noruj://guide/design-system.
 2. Check if the target slug already exists via site_pages_list / site_pages_get.
-3. Compose a high-craft sequence of builder blocks (hero, proof/stats, features/cards, testimonials or FAQ, and CTA) with clean surface alternation and spacing.
+3. Use site_layout_guide, prefer native blocks and run site_page_review. Compose a sequence of builder blocks (hero, proof/stats, features/cards, testimonials or FAQ, and CTA) with clean surface alternation and spacing.
 4. Fill in sharp SEO metadata (title, description, schemaType).
-5. Save as draft and generate a preview link with web_create_preview_link, or publish if explicitly requested.`
+5. For a new draft use web_create_preview_link with kind page. Never overwrite an existing live page without explicit approval.`
 						}
 					}
 				]

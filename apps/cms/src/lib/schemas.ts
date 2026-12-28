@@ -44,7 +44,7 @@ const id = z.string().regex(/^[a-zA-Z0-9_-]{1,40}$/, 'must be 1-40 letters, digi
 /** A name shown to the user: trimmed, never blank. */
 const label = (max: number) => z.string().trim().min(1, 'must not be empty').max(max);
 
-export const optionSchema = z.object({ id, name: label(60), color: z.enum(COLORS).default('gray') }).strict();
+export const optionSchema = z.object({ id, name: label(60), color: z.enum(COLORS).default('gray'), isComplete: z.boolean().optional() }).strict();
 
 export const propertyConfigSchema = z
 	.object({
@@ -634,6 +634,7 @@ const atMostOne = (o: { before_id?: string; after_id?: string }) => o.before_id 
 export const createRowSchema = z
 	.object({
 		id: uuid,
+		sprint_id: z.string().min(1).max(100).nullable(),
 		props: rowPropsSchema,
 		content: docContentSchema.nullable(),
 		icon: iconSchema.nullable(),

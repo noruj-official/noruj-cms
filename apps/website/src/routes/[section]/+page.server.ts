@@ -6,7 +6,7 @@ import { CUSTOM_CHROME_SLUGS, treeUsesLiveData } from "#ui/custom-blocks.js";
 import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ params, url, setHeaders, parent, locals }) => {
-	const { routes, youtube, siteContent } = await parent();
+	const { routes, youtube, siteContent, previewPage } = await parent();
 
 	if (CUSTOM_CHROME_SLUGS.has(params.section)) {
 		throw error(404, "Page not found");
@@ -18,7 +18,7 @@ export const load: PageServerLoad = async ({ params, url, setHeaders, parent, lo
 		});
 		const [catalog, customVideosPage] = await Promise.all([
 			loadVideoPageCatalog(),
-			fetchFlowSitePage("_videos").catch(() => null),
+			previewPage?.slug === "_videos" ? previewPage : fetchFlowSitePage("_videos").catch(() => null),
 		]);
 		return {
 			isCustomPage: false as const,
@@ -38,7 +38,7 @@ export const load: PageServerLoad = async ({ params, url, setHeaders, parent, lo
 
 	const route = routes.find((r) => r.slug === params.section);
 	if (!route) {
-		const customPage = await fetchFlowSitePage(params.section);
+		const customPage = previewPage?.slug === params.section ? previewPage : await fetchFlowSitePage(params.section);
 		if (customPage) {
 			const needsVideos = customPage.blocks.some(
 				(b) => !b.hidden && b.type === "custom" && treeUsesLiveData(b.nodes).videos,
