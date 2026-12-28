@@ -5,7 +5,9 @@ import { cloneDefaultSiteContent, getSiteContent } from '#lib/server/site-conten
 import { getYouTubeSettings } from '#lib/server/site-settings.js';
 import { getSiteTheme } from '#lib/server/site-theme.js';
 import { ensureWebProject } from '#lib/server/web-project.js';
+import { listForms } from '#lib/server/forms.js';
 import type { SitePageRecord } from '#ui/blocks.js';
+import type { FormRecord } from '#ui/forms.js';
 import type { PageServerLoad } from './$types';
 
 async function ensureWebProjectSafe(userId: string): Promise<string | null> {
@@ -40,17 +42,19 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			webProjectId: null as string | null,
 			siteContent: cloneDefaultSiteContent(),
 			youtube: { enabled: true, channelHandle: '', routeSlug: 'videos', hasApiKey: false },
+			forms: [] as FormRecord[],
 			initialPageParam
 		};
 	}
 
 	const ensuredProjectId = await ensureWebProjectSafe(locals.user.id);
 
-	const [sitePages, siteTheme, siteContent, youtube] = await Promise.all([
+	const [sitePages, siteTheme, siteContent, youtube, forms] = await Promise.all([
 		listEditablePages(locals.user.id).catch(() => error(503, 'Could not load website pages. Check the database connection and migrations.')),
 		getSiteTheme(locals.user.id),
 		getSiteContent(locals.user.id),
-		getYouTubeSettings(locals.user.id)
+		getYouTubeSettings(locals.user.id),
+		listForms(locals.user.id).catch(() => [] as FormRecord[])
 	]);
 
 	const webProjectId =
@@ -63,6 +67,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		webProjectId,
 		siteContent,
 		youtube,
+		forms,
 		initialPageParam
 	};
 };

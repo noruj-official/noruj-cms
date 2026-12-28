@@ -23,7 +23,17 @@ export type BlockType =
 	| 'media'
 	| 'embed'
 	| 'spacer'
+	| 'form'
 	| 'custom';
+
+export interface FormBlock extends BaseBlock {
+	type: 'form';
+	formSlug: string;
+	heading: string;
+	subheading: string;
+	layout: 'card' | 'stacked' | 'split';
+	submitLabel: string;
+}
 
 export interface CustomBlock extends BaseBlock {
 	type: 'custom';
@@ -290,6 +300,7 @@ export type PageBlock =
 	| MediaBlock
 	| EmbedBlock
 	| SpacerBlock
+	| FormBlock
 	| CustomBlock;
 
 export interface SitePageSeo {
@@ -357,6 +368,7 @@ export const BLOCK_CATALOG: BlockCatalogEntry[] = [
 	{ type: 'gallery', label: 'Image Gallery', description: 'Responsive multi-column photo grid with captions.', category: 'Media' },
 	{ type: 'media', label: 'Image / Media', description: 'Responsive image with aspect ratio and caption.', category: 'Media' },
 	{ type: 'embed', label: 'YouTube Video', description: 'Privacy-enhanced youtube-nocookie.com embed.', category: 'Media' },
+	{ type: 'form', label: 'Form', description: 'Embed any custom form created in Forms (contact, waitlist, quote, survey).', category: 'Sections' },
 	{ type: 'spacer', label: 'Spacer / Divider', description: 'Vertical rhythm or subtle hairline divider.', category: 'Layout' },
 	{ type: 'custom', label: 'Custom Layout', description: 'CSP-safe recursive layout tree with live feeds and chrome.', category: 'Layout' }
 ];
@@ -852,6 +864,20 @@ export function sanitizePageBlock(raw: unknown): PageBlock | null {
 				size: oneOf(obj.size, ['sm', 'md', 'lg'] as const, 'md'),
 				showDivider: Boolean(obj.showDivider)
 			};
+		case 'form':
+			return {
+				...base,
+				type: 'form',
+				formSlug: str(obj.formSlug, 64)
+					.toLowerCase()
+					.trim()
+					.replace(/[^a-z0-9-]+/g, '-')
+					.replace(/^-+|-+$/g, ''),
+				heading: str(obj.heading, 160),
+				subheading: str(obj.subheading, 400),
+				layout: oneOf(obj.layout, ['card', 'stacked', 'split'] as const, 'card'),
+				submitLabel: str(obj.submitLabel, 60)
+			};
 		case 'custom':
 			return {
 				...base,
@@ -1169,6 +1195,18 @@ export function createDefaultBlock(type: BlockType): PageBlock {
 				spacing: 'none',
 				size: 'md',
 				showDivider: true
+			};
+		case 'form':
+			return {
+				id,
+				type: 'form',
+				hidden: false,
+				spacing: 'compact',
+				formSlug: 'contact',
+				heading: '',
+				subheading: '',
+				layout: 'card',
+				submitLabel: ''
 			};
 		case 'custom':
 			return {

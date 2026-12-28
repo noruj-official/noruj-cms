@@ -22,7 +22,7 @@ const custom = { type: 'custom', nodes: [{ type: 'heading', props: { text: 'Test
 describe('MCP layouts and publishing', () => {
 	it('keeps all examples usable after JSON transport', () => {
 		const { blocks } = JSON.parse(JSON.stringify(layoutGuide()));
-		expect(blocks).toHaveLength(18);
+		expect(blocks).toHaveLength(19);
 		for (const { type, example } of blocks) expect(prepareLayout([example])[0].type).toBe(type);
 	});
 	it('generates strict oneOf block schemas covering every advertised block type', () => {

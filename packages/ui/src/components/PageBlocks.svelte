@@ -41,6 +41,7 @@
 	} from '../blocks.js';
 	import InlineText from './InlineText.svelte';
 	import CustomBlockRenderer from './CustomBlockRenderer.svelte';
+	import FormRenderer from './FormRenderer.svelte';
 	import type { CustomSiteDataContext } from '../custom-blocks.js';
 
 	interface Props {
@@ -1494,6 +1495,19 @@
 					{#if block.showDivider}
 						<hr class="w-full border-t border-[var(--border)]" />
 					{/if}
+				</div>
+
+			{:else if block.type === 'form'}
+				<div class="mx-auto w-full max-w-[var(--max-w,1200px)] px-5 sm:px-8">
+					<FormRenderer
+						form={siteData.forms?.[block.formSlug] ?? null}
+						formSlug={block.formSlug}
+						heading={block.heading}
+						subheading={block.subheading}
+						layout={block.layout}
+						submitLabelOverride={block.submitLabel}
+						{previewMode}
+					/>
 				</div>
 
 			{:else if block.type === 'custom'}

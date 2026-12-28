@@ -53,6 +53,23 @@
 	// Recent webhook delivery logs per integration
 	let webhookLogs = $state<Record<string, IntegrationWebhookEventView[]>>({});
 	let loadingLogsId = $state<string | null>(null);
+	let testingR2 = $state(false);
+	let r2TestResult = $state<{ ok: boolean; message: string } | null>(null);
+
+	async function testR2Connection() {
+		testingR2 = true;
+		r2TestResult = null;
+		try {
+			const res = await api<{ ok: boolean; message: string }>('/api/integrations/storage-r2/test', {
+				method: 'POST'
+			});
+			r2TestResult = { ok: res.ok, message: res.message };
+		} catch (e) {
+			r2TestResult = { ok: false, message: e instanceof Error ? e.message : 'Connection test failed.' };
+		} finally {
+			testingR2 = false;
+		}
+	}
 
 	// Confirmation dialog state
 	let confirmState = $state<{
@@ -802,6 +819,42 @@
 										</form>
 									{/each}
 								</div>
+							</div>
+						{/if}
+
+						<!-- R2 connection test & .env fallback status -->
+						{#if item.manifest.id === 'storage-r2'}
+							<div class="rounded-xl border border-border bg-surface p-4 text-xs">
+								<div class="flex flex-wrap items-center justify-between gap-2">
+									<div>
+										<h3 class="font-semibold text-text">Connection Test</h3>
+										<p class="mt-0.5 text-[11px] text-muted">
+											Tests UI vault API credentials first, then falls back to <code class="font-mono">.env</code> / Worker <code class="font-mono">FILES</code> binding.
+										</p>
+									</div>
+									<button
+										type="button"
+										disabled={testingR2}
+										onclick={() => void testR2Connection()}
+										class="cursor-pointer rounded-lg border border-border bg-bg px-3 py-1.5 text-xs font-medium text-text hover:border-accent disabled:opacity-50"
+										data-testid="r2-test-connection"
+									>
+										{testingR2 ? 'Testing…' : 'Test R2 connection'}
+									</button>
+								</div>
+								{#if r2TestResult}
+									<p
+										role="status"
+										class={[
+											'mt-2.5 rounded-lg px-3 py-2 text-[11.5px]',
+											r2TestResult.ok
+												? 'bg-emerald-600/12 text-emerald-700 dark:text-emerald-400'
+												: 'bg-red-600/10 text-red-700 dark:text-red-400'
+										]}
+									>
+										{r2TestResult.message}
+									</p>
+								{/if}
 							</div>
 						{/if}
 

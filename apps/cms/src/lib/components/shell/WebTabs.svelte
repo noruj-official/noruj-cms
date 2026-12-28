@@ -1,9 +1,9 @@
 <script lang="ts">
 	import {
+		ClipboardList,
 		FileStack,
 		Globe,
 		Image as ImageIcon,
-		Inbox,
 		LayoutTemplate,
 		Plug,
 		Settings
@@ -26,7 +26,7 @@
 			: []),
 		{ href: '/web/content', label: 'Posts', icon: Globe, testId: 'web-tab-content' },
 		{ href: '/web/media', label: 'Media', icon: ImageIcon, testId: 'web-tab-media' },
-		{ href: '/web/inbox', label: 'Inbox', icon: Inbox, testId: 'web-tab-inbox' },
+		{ href: '/web/forms', label: 'Forms', icon: ClipboardList, testId: 'web-tab-forms' },
 		{ href: '/web/integrations', label: 'Integrations', icon: Plug, testId: 'web-tab-integrations' },
 		{ href: '/web/settings', label: 'Settings', icon: Settings, testId: 'web-tab-settings' }
 	]);

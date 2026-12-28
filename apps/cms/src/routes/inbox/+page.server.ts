@@ -2,5 +2,5 @@ import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = ({ url }) => {
-	redirect(302, `/web/inbox${url.search}`);
+	redirect(302, `/web/forms${url.search}`);
 };

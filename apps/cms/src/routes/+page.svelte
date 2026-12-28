@@ -141,13 +141,13 @@
 					<p class="truncate text-xs text-muted">Media files</p>
 				</div>
 			</a>
-			<a href="/web/inbox" class={statCard}>
+			<a href="/web/forms" class={statCard}>
 				<span class="grid size-8 shrink-0 place-items-center rounded-lg bg-surface-alt text-text">
 					<Inbox size={16} aria-hidden="true" />
 				</span>
 				<div class="min-w-0">
 					<p class="text-lg font-bold leading-tight tabular-nums">{labStats.inbox}</p>
-					<p class="truncate text-xs text-muted">Inbox</p>
+					<p class="truncate text-xs text-muted">Forms</p>
 				</div>
 			</a>
 		</div>

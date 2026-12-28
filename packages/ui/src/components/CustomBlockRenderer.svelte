@@ -22,6 +22,7 @@
 		Zap
 	} from '@lucide/svelte';
 	import BrandMark from './BrandMark.svelte';
+	import FormRenderer from './FormRenderer.svelte';
 	import type {
 		CustomNode,
 		CustomNodeStyle,
@@ -716,6 +717,24 @@
 			{:else}
 				<div class="cb-feed-empty">{p.emptyText || 'No videos available right now.'}</div>
 			{/if}
+		</div>
+	{:else if node.type === 'form'}
+		{const rawProps = $derived(p as Record<string, unknown>)}
+		{const slug = $derived(typeof rawProps.formSlug === 'string' ? rawProps.formSlug : '')}
+		{const fHeading = $derived(typeof rawProps.heading === 'string' ? rawProps.heading : '')}
+		{const fSubheading = $derived(typeof rawProps.subheading === 'string' ? rawProps.subheading : '')}
+		{const fSubmit = $derived(typeof rawProps.submitLabel === 'string' ? rawProps.submitLabel : '')}
+		{const fLayout = $derived(rawProps.layout === 'stacked' || rawProps.layout === 'split' ? rawProps.layout : 'card')}
+		<div class={['cb-form-wrap', ...cls]} style={st}>
+			<FormRenderer
+				form={siteData.forms?.[slug] ?? null}
+				formSlug={slug}
+				heading={fHeading}
+				subheading={fSubheading}
+				layout={fLayout}
+				submitLabelOverride={fSubmit}
+				{previewMode}
+			/>
 		</div>
 	{:else if node.type === 'entries_feed'}
 		{const items = $derived(resolveFeedEntries(node))}

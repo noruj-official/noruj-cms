@@ -237,7 +237,24 @@
 			},
 			navLinks: navLinks.length > 0 ? navLinks : [{ label: 'Home', href: '/' }, { label: 'About', href: '/about' }],
 			socialItems,
-			currentPath: activePage ? (activePage.slug === 'home' ? '/' : `/${activePage.slug}`) : '/'
+			currentPath: activePage ? (activePage.slug === 'home' ? '/' : `/${activePage.slug}`) : '/',
+			forms: Object.fromEntries(
+				(data.forms ?? []).map((f) => [
+					f.slug,
+					{
+						slug: f.slug,
+						title: f.title,
+						description: f.description,
+						fields: f.fields,
+						submitLabel: f.settings.submitLabel,
+						successMessage: f.settings.successMessage,
+						redirectUrl: f.settings.redirectUrl,
+						closedMessage: f.settings.closedMessage,
+						honeypotEnabled: f.settings.honeypotEnabled,
+						accepting: true
+					}
+				])
+			)
 		};
 	});
 
@@ -1449,7 +1466,7 @@
 							{#each findings.filter(item => item.blockId === selectedBlock?.id) as finding, i (i)}
 								<p class="border-b border-border bg-surface-alt px-4 py-2 text-xs leading-relaxed text-text">{finding.message}</p>
 							{/each}
-							<BlockInspector block={selectedBlock} onUpdate={updateBlock} />
+							<BlockInspector block={selectedBlock} availableForms={data.forms ?? []} onUpdate={updateBlock} />
 						{/key}
 					</div>
 				{:else}

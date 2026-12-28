@@ -29,13 +29,15 @@
 	import { inputClass, labelClass, monoInputClass } from '../content-editor/styles.js';
 
 	import { spacingLabels } from '#ui/page-review.js';
+	import type { FormRecord } from '#ui/forms.js';
 
 	interface Props {
 		block: PageBlock;
+		availableForms?: FormRecord[];
 		onUpdate: (next: PageBlock) => void;
 	}
 
-	let { block, onUpdate }: Props = $props();
+	let { block, availableForms = [], onUpdate }: Props = $props();
 	let inspectorTab = $state<'content' | 'style' | 'visibility'>('content');
 	let customJsonDraft = $derived(block.type === 'custom' ? JSON.stringify(block.nodes, null, 2) : '');
 	let customJsonError = $state('');
@@ -1114,6 +1116,90 @@
 					bind:checked={() => block.showDivider, (v) => patch({ showDivider: v })}
 					ariaLabel="Show hairline divider line"
 					id="blk-spacer-divider"
+				/>
+			</label>
+		</div>
+
+	{:else if block.type === 'form'}
+		{const selectedForm = $derived(availableForms.find((f) => f.slug === block.formSlug) ?? null)}
+		{const formOptions = $derived(
+			availableForms.map((f) => ({
+				value: f.slug,
+				label: `${f.title} (${f.slug} · ${f.status})`
+			}))
+		)}
+		<div class="space-y-3">
+			{#if formOptions.length > 0}
+				<div class="block">
+					<span class={labelClass}>Choose form</span>
+					<Select
+						value={block.formSlug}
+						options={formOptions}
+						onValueChange={(v) => patch({ formSlug: v })}
+					/>
+					<div class="mt-1.5 flex items-center justify-between text-[11px] text-muted">
+						{#if selectedForm}
+							<a href="/web/forms/{selectedForm.id}" class="font-medium text-accent hover:underline">
+								Edit “{selectedForm.title}” fields
+							</a>
+						{:else}
+							<span>Pick a form created in Forms.</span>
+						{/if}
+						<a href="/web/forms" class="text-muted hover:text-text hover:underline">All forms</a>
+					</div>
+					{#if selectedForm && selectedForm.status !== 'published'}
+						<p class="mt-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-2 text-[11px] text-amber-800 dark:text-amber-300">
+							This form is still <strong>{selectedForm.status}</strong> — it will show as unavailable on the live website until you
+							<a href="/web/forms/{selectedForm.id}" class="font-semibold underline">publish it in Forms</a>.
+						</p>
+					{/if}
+				</div>
+			{:else}
+				<div class="rounded-lg border border-dashed border-border bg-bg p-3 text-xs text-muted">
+					No forms found yet. <a href="/web/forms" class="font-medium text-accent hover:underline">Create a form</a> first, then pick it here.
+				</div>
+			{/if}
+			<label class="block">
+				<span class={labelClass}>Heading override</span>
+				<input
+					type="text"
+					value={block.heading}
+					oninput={(e) => patch({ heading: (e.currentTarget as HTMLInputElement).value })}
+					placeholder={selectedForm?.title || 'Uses form title'}
+					class={inputClass}
+				/>
+			</label>
+			<label class="block">
+				<span class={labelClass}>Subheading override</span>
+				<textarea
+					rows="2"
+					value={block.subheading}
+					oninput={(e) => patch({ subheading: (e.currentTarget as HTMLTextAreaElement).value })}
+					placeholder={selectedForm?.description || 'Uses form description'}
+					class={inputClass}
+				></textarea>
+			</label>
+			<label class="block">
+				<span class={labelClass}>Layout</span>
+				<Select
+					value={block.layout}
+					options={[
+						{ value: 'card', label: 'Card' },
+						{ value: 'stacked', label: 'Stacked (minimal)' },
+						{ value: 'split', label: 'Split (side heading)' }
+					]}
+					onValueChange={(v) =>
+						patch({ layout: (v === 'stacked' || v === 'split' ? v : 'card') })}
+				/>
+			</label>
+			<label class="block">
+				<span class={labelClass}>Submit button override</span>
+				<input
+					type="text"
+					value={block.submitLabel}
+					oninput={(e) => patch({ submitLabel: (e.currentTarget as HTMLInputElement).value })}
+					placeholder={selectedForm?.settings.submitLabel || 'Uses form default'}
+					class={inputClass}
 				/>
 			</label>
 		</div>

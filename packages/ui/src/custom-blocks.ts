@@ -29,7 +29,8 @@ export type CustomNodeType =
 	| 'search_link'
 	| 'social_links'
 	| 'videos_feed'
-	| 'entries_feed';
+	| 'entries_feed'
+	| 'form';
 
 export type CustomSpace = 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl';
 export type CustomSurface = 'none' | 'default' | 'muted' | 'elevated' | 'accent' | 'outline';
@@ -228,6 +229,7 @@ export interface CustomSiteDataContext {
 	playlists?: YouTubePlaylist[];
 	videoStats?: YouTubeChannelStats | null;
 	entries?: CustomSiteEntry[];
+	forms?: Record<string, import('./forms.js').PublicFormDefinition>;
 	onToggleTheme?: () => void;
 	logoComponent?: unknown;
 }
@@ -261,7 +263,8 @@ export const CUSTOM_NODE_TYPES: readonly CustomNodeType[] = [
 	'search_link',
 	'social_links',
 	'videos_feed',
-	'entries_feed'
+	'entries_feed',
+	'form'
 ] as const;
 
 export const CUSTOM_CHROME_SLUGS = new Set(['_header', '_footer', '_videos', '_blog']);
@@ -308,6 +311,7 @@ const KNOWN_PROP_KEYS = new Set([
 	'orientation', 'useSiteNav', 'showLabels', 'source', 'sort', 'limit',
 	'columns', 'layout', 'route', 'category', 'featuredOnly', 'showStats',
 	'showSearch', 'showSummary', 'showDate', 'showCategory', 'emptyText',
+	'formSlug', 'heading', 'subheading', 'submitLabel',
 	'id', 'ariaLabel', 'tag'
 ]);
 
@@ -514,6 +518,17 @@ function sanitizeProps(
 		}
 	}
 	if (typeof p.text === 'string') out.text = safeStr(p.text, 4000);
+	if (typeof p.formSlug === 'string') {
+		(out as Record<string, unknown>).formSlug = p.formSlug
+			.toLowerCase()
+			.trim()
+			.replace(/[^a-z0-9-]+/g, '-')
+			.replace(/^-+|-+$/g, '')
+			.slice(0, 64);
+	}
+	if (typeof p.heading === 'string') (out as Record<string, unknown>).heading = safeStr(p.heading, 160);
+	if (typeof p.subheading === 'string') (out as Record<string, unknown>).subheading = safeStr(p.subheading, 400);
+	if (typeof p.submitLabel === 'string') (out as Record<string, unknown>).submitLabel = safeStr(p.submitLabel, 60);
 	if (p.level === 1 || p.level === 2 || p.level === 3 || p.level === 4) out.level = p.level;
 	if (typeof p.eyebrow === 'string') out.eyebrow = safeStr(p.eyebrow, 120);
 	if (typeof p.attribution === 'string') out.attribution = safeStr(p.attribution, 160);

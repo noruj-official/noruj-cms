@@ -30,6 +30,29 @@ import {
 	upsertSiteRoute
 } from '#lib/server/lab.js';
 import {
+	FORM_STATUS_VALUES,
+	FORM_SUBMISSION_STATUSES,
+	type FormField,
+	type FormPresetId,
+	type FormStatus,
+	type FormSubmissionStatus
+} from '#ui/forms.js';
+import {
+	createForm,
+	createFormSubmission,
+	deleteForm,
+	deleteFormSubmissions,
+	exportFormSubmissionsCsv,
+	getFormById,
+	getFormBySlug,
+	getFormSubmission,
+	listFormSubmissions,
+	listForms,
+	updateForm,
+	updateFormSubmission,
+	validateSubmissionData
+} from '#lib/server/forms.js';
+import {
 	listIntegrations,
 	listWebhookEvents,
 	setIntegrationEnabled,
@@ -1920,6 +1943,271 @@ export const MCP_TOOLS: McpToolDef[] = [
 					url: `/api/files/${f.id}`
 				}))
 			};
+		}
+	},
+	// ── Forms & Data Collection ────────────────────────────────────────────────
+	{
+		name: 'forms_list',
+		description: 'List all custom forms owned by the user with status, field count, submission count, and unread count.',
+		inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+		annotations: { readOnlyHint: true },
+		handler: async (_args, user) => {
+			const forms = await listForms(user.id);
+			return { forms };
+		}
+	},
+	{
+		name: 'forms_get',
+		description: 'Get a single form by id or slug, including full fields schema, settings, and actions/Project sync config.',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				id: { type: 'string', description: 'Form ID' },
+				slug: { type: 'string', description: 'Form slug' }
+			},
+			additionalProperties: false
+		},
+		annotations: { readOnlyHint: true },
+		handler: async (args, user) => {
+			const id = asString(args.id).trim();
+			const slug = asString(args.slug).trim();
+			const form = id ? await getFormById(user.id, id) : slug ? await getFormBySlug(user.id, slug) : null;
+			if (!form) throw new Error('Form not found.');
+			return { form };
+		}
+	},
+	{
+		name: 'forms_create',
+		description: 'Create a new custom form (from a preset like contact/newsletter/waitlist/feedback/quote/event_rsvp/blank or custom fields).',
+		write: true,
+		inputSchema: {
+			type: 'object',
+			properties: {
+				title: { type: 'string' },
+				slug: { type: 'string' },
+				description: { type: 'string' },
+				status: { type: 'string', enum: [...FORM_STATUS_VALUES] },
+				preset: { type: 'string', enum: ['contact', 'newsletter', 'waitlist', 'feedback', 'quote', 'event_rsvp', 'blank'] },
+				fields: { type: 'array', items: { type: 'object' } },
+				settings: { type: 'object' },
+				actions: { type: 'object', description: 'Optional notifyInApp, notifyEmail, webhookUrl, syncDatabasePageId.' }
+			},
+			additionalProperties: false
+		},
+		handler: async (args, user) => {
+			const form = await createForm(user.id, {
+				title: asOptString(args.title),
+				slug: asOptString(args.slug),
+				description: asOptString(args.description),
+				status: asOptString(args.status) as FormStatus | undefined,
+				preset: asOptString(args.preset) as FormPresetId | undefined,
+				fields: Array.isArray(args.fields) ? (args.fields as FormField[]) : undefined,
+				settings: args.settings && typeof args.settings === 'object' ? (args.settings as Record<string, unknown>) : undefined,
+				actions: args.actions && typeof args.actions === 'object' ? (args.actions as Record<string, unknown>) : undefined
+			});
+			return { form };
+		}
+	},
+	{
+		name: 'forms_update',
+		description: 'Update a form title, slug, status, fields schema, settings, or actions/Project sync config.',
+		write: true,
+		inputSchema: {
+			type: 'object',
+			properties: {
+				id: { type: 'string' },
+				title: { type: 'string' },
+				slug: { type: 'string' },
+				description: { type: 'string' },
+				status: { type: 'string', enum: [...FORM_STATUS_VALUES] },
+				fields: { type: 'array', items: { type: 'object' } },
+				settings: { type: 'object' },
+				actions: { type: 'object' }
+			},
+			required: ['id'],
+			additionalProperties: false
+		},
+		handler: async (args, user) => {
+			const id = asString(args.id).trim();
+			const form = await updateForm(user.id, id, {
+				title: asOptString(args.title),
+				slug: asOptString(args.slug),
+				description: asOptString(args.description),
+				status: asOptString(args.status) as FormStatus | undefined,
+				fields: Array.isArray(args.fields) ? (args.fields as FormField[]) : undefined,
+				settings: args.settings && typeof args.settings === 'object' ? (args.settings as Record<string, unknown>) : undefined,
+				actions: args.actions && typeof args.actions === 'object' ? (args.actions as Record<string, unknown>) : undefined
+			});
+			if (!form) throw new Error('Form not found.');
+			return { form };
+		}
+	},
+	{
+		name: 'forms_delete',
+		description: 'Permanently delete a form and all its submissions. Requires confirm: true.',
+		write: true,
+		inputSchema: {
+			type: 'object',
+			properties: {
+				id: { type: 'string' },
+				confirm: { type: 'boolean' }
+			},
+			required: ['id', 'confirm'],
+			additionalProperties: false
+		},
+		annotations: { destructiveHint: true },
+		handler: async (args, user) => {
+			if (args.confirm !== true) throw new Error('Deletion requires confirm: true.');
+			const ok = await deleteForm(user.id, asString(args.id).trim());
+			if (!ok) throw new Error('Form not found.');
+			return { ok: true };
+		}
+	},
+	{
+		name: 'form_submissions_list',
+		description: 'List/filter/search submissions for a form.',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				formId: { type: 'string' },
+				status: { type: 'string', enum: [...FORM_SUBMISSION_STATUSES] },
+				q: { type: 'string' },
+				limit: { type: 'number' },
+				offset: { type: 'number' }
+			},
+			required: ['formId'],
+			additionalProperties: false
+		},
+		annotations: { readOnlyHint: true },
+		handler: async (args, user) => {
+			const formId = asString(args.formId).trim();
+			return listFormSubmissions(user.id, formId, {
+				status: asOptString(args.status) as FormSubmissionStatus | undefined,
+				q: asOptString(args.q),
+				limit: asNumber(args.limit),
+				offset: asNumber(args.offset)
+			});
+		}
+	},
+	{
+		name: 'form_submissions_get',
+		description: 'Get a single form submission by ID.',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				formId: { type: 'string' },
+				submissionId: { type: 'string' }
+			},
+			required: ['formId', 'submissionId'],
+			additionalProperties: false
+		},
+		annotations: { readOnlyHint: true },
+		handler: async (args, user) => {
+			const sub = await getFormSubmission(user.id, asString(args.formId).trim(), asString(args.submissionId).trim());
+			if (!sub) throw new Error('Submission not found.');
+			return { submission: sub };
+		}
+	},
+	{
+		name: 'form_submissions_create',
+		description: 'Manually create a validated submission record in a form.',
+		write: true,
+		inputSchema: {
+			type: 'object',
+			properties: {
+				formId: { type: 'string' },
+				data: { type: 'object' },
+				status: { type: 'string', enum: [...FORM_SUBMISSION_STATUSES] },
+				notes: { type: 'string' },
+				runActions: { type: 'boolean' }
+			},
+			required: ['formId', 'data'],
+			additionalProperties: false
+		},
+		handler: async (args, user) => {
+			const form = await getFormById(user.id, asString(args.formId).trim());
+			if (!form) throw new Error('Form not found.');
+			const validated = validateSubmissionData(form.fields, args.data);
+			if (!validated.ok) throw new Error(validated.message ?? 'Validation failed.');
+			const submission = await createFormSubmission(form, validated.data, {
+				status: (asOptString(args.status) as FormSubmissionStatus | undefined) ?? 'read',
+				notes: asOptString(args.notes),
+				runActions: args.runActions === true
+			});
+			return { submission };
+		}
+	},
+	{
+		name: 'form_submissions_update',
+		description: 'Update submission status, internal notes, or stored values.',
+		write: true,
+		inputSchema: {
+			type: 'object',
+			properties: {
+				formId: { type: 'string' },
+				submissionId: { type: 'string' },
+				status: { type: 'string', enum: [...FORM_SUBMISSION_STATUSES] },
+				notes: { type: 'string' },
+				data: { type: 'object' }
+			},
+			required: ['formId', 'submissionId'],
+			additionalProperties: false
+		},
+		handler: async (args, user) => {
+			const updated = await updateFormSubmission(
+				user.id,
+				asString(args.formId).trim(),
+				asString(args.submissionId).trim(),
+				{
+					status: asOptString(args.status) as FormSubmissionStatus | undefined,
+					notes: asOptString(args.notes),
+					data: args.data && typeof args.data === 'object' ? (args.data as Record<string, unknown>) : undefined
+				}
+			);
+			if (!updated) throw new Error('Submission not found.');
+			return { submission: updated };
+		}
+	},
+	{
+		name: 'form_submissions_delete',
+		description: 'Delete one or more submissions from a form. Requires confirm: true.',
+		write: true,
+		inputSchema: {
+			type: 'object',
+			properties: {
+				formId: { type: 'string' },
+				ids: { type: 'array', items: { type: 'string' } },
+				confirm: { type: 'boolean' }
+			},
+			required: ['formId', 'ids', 'confirm'],
+			additionalProperties: false
+		},
+		annotations: { destructiveHint: true },
+		handler: async (args, user) => {
+			if (args.confirm !== true) throw new Error('Deletion requires confirm: true.');
+			const ids = Array.isArray(args.ids) ? args.ids.map(String) : [];
+			const deleted = await deleteFormSubmissions(user.id, asString(args.formId).trim(), ids);
+			return { ok: true, deleted };
+		}
+	},
+	{
+		name: 'form_submissions_export',
+		description: 'Export form submissions as sanitized CSV (formula-injection protected).',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				formId: { type: 'string' },
+				status: { type: 'string', enum: [...FORM_SUBMISSION_STATUSES] }
+			},
+			required: ['formId'],
+			additionalProperties: false
+		},
+		annotations: { readOnlyHint: true },
+		handler: async (args, user) => {
+			const csv = await exportFormSubmissionsCsv(user.id, asString(args.formId).trim(), {
+				status: asOptString(args.status) as FormSubmissionStatus | undefined
+			});
+			return { csv };
 		}
 	}
 ];

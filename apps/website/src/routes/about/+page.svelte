@@ -5,7 +5,7 @@
 	import Mail from "@lucide/svelte/icons/mail";
 	import Server from "@lucide/svelte/icons/server";
 	import { motionStagger } from "#lib/client/motion";
-	import ContactForm from "#lib/components/ContactForm.svelte";
+	import FormRenderer from "#ui/components/FormRenderer.svelte";
 	import Seo from "#lib/components/Seo.svelte";
 	import { SITE, SOCIAL, YOUTUBE_CHANNEL_HANDLE } from "#lib/shared/site";
 	import { buildFaqJsonLd } from "#ui/blocks.js";
@@ -290,7 +290,7 @@
 			</div>
 		</div>
 
-		<ContactForm author={seoAuthor} />
+		<FormRenderer formSlug="contact" layout="card" />
 	</div>
 </section>
 {/if}

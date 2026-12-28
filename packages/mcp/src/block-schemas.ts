@@ -268,6 +268,16 @@ export const BLOCK_FIELD_SCHEMAS: Record<BlockType, BlockFieldSpec> = {
 			showDivider: bool()
 		}
 	},
+	form: {
+		properties: {
+			formSlug: str(64),
+			heading: str(160),
+			subheading: str(400),
+			layout: enumOf(['card', 'stacked', 'split']),
+			submitLabel: str(60)
+		},
+		required: ['formSlug']
+	},
 	custom: {
 		properties: {
 			label: str(120),

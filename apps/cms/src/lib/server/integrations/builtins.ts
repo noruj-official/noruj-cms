@@ -80,32 +80,18 @@ export const MCP_INTEGRATION_MANIFEST: IntegrationManifest = {
 
 export const LAB_PUBLISHER_INTEGRATION_MANIFEST: IntegrationManifest = {
 	id: 'lab-publisher',
-	name: 'Lab Publisher & Contact Inbox',
+	name: 'Lab Publisher',
 	version: '1.0.0',
-	description: 'Publish articles, builds, and case studies with custom routes, categories, and a Turnstile-protected contact inbox.',
+	description: 'Publish articles, builds, and case studies with custom routes and categories.',
 	author: 'Noruj CMS',
 	category: 'publishing',
 	kind: 'builtin',
 	icon: 'globe',
 	permissions: {
-		scopes: ['db:scoped', 'secrets', 'public:route', 'cms:settings'],
-		csp: {
-			scriptSrc: ['https://challenges.cloudflare.com'],
-			connectSrc: ['https://challenges.cloudflare.com'],
-			frameSrc: ['https://challenges.cloudflare.com']
-		}
+		scopes: ['db:scoped', 'public:route', 'cms:settings']
 	},
-	secrets: [
-		{
-			key: 'TURNSTILE_SECRET_KEY',
-			label: 'Turnstile Secret Key',
-			description: 'Server-side secret for contact form spam protection.',
-			envFallback: 'TURNSTILE_SECRET_KEY'
-		}
-	],
 	navLinks: [
-		{ label: 'Posts', href: '/web/content', area: 'web' },
-		{ label: 'Inbox', href: '/web/inbox', area: 'web' }
+		{ label: 'Posts', href: '/web/content', area: 'web' }
 	],
 	publicRoutes: ['/lab'],
 	defaultEnabled: true
@@ -145,15 +131,48 @@ export const REMINDERS_INTEGRATION_MANIFEST: IntegrationManifest = {
 export const STORAGE_R2_INTEGRATION_MANIFEST: IntegrationManifest = {
 	id: 'storage-r2',
 	name: 'Media Library (R2)',
-	version: '1.0.0',
-	description: 'Store and serve uploaded images, attachments, and brand assets on Cloudflare R2.',
+	version: '1.1.0',
+	description: 'Store and serve uploaded images, attachments, and brand assets on Cloudflare R2. Supports API credentials configured in UI with automatic fallback to .env / Worker FILES binding.',
 	author: 'Noruj CMS',
 	category: 'storage',
 	kind: 'builtin',
 	icon: 'hard-drive',
 	permissions: {
-		scopes: ['db:scoped', 'cms:settings', 'public:route']
+		scopes: ['db:scoped', 'secrets', 'network:outbound', 'cms:settings', 'public:route'],
+		outboundHosts: ['api.cloudflare.com']
 	},
+	fields: [
+		{
+			key: 'accountId',
+			label: 'Cloudflare Account ID',
+			type: 'text',
+			placeholder: '32-char account ID',
+			description: 'Optional override for R2 API testing. Falls back to CLOUDFLARE_ACCOUNT_ID in .env or Worker FILES binding.'
+		},
+		{
+			key: 'bucketName',
+			label: 'R2 Bucket Name',
+			type: 'text',
+			placeholder: 'my-media-bucket',
+			description: 'Optional R2 bucket name. Falls back to R2_BUCKET_NAME in .env or Worker FILES binding.'
+		},
+		{
+			key: 'publicBaseUrl',
+			label: 'Public Media Base URL',
+			type: 'url',
+			placeholder: 'https://media.yourdomain.com',
+			description: 'Optional custom domain for publicly served assets.'
+		}
+	],
+	secrets: [
+		{
+			key: 'R2_API_TOKEN',
+			label: 'R2 API Token',
+			placeholder: 'cf_…',
+			description: 'Cloudflare API Token with R2 Read/Write permission (stored encrypted in vault). Falls back to R2_API_TOKEN / CLOUDFLARE_API_TOKEN in .env.',
+			envFallback: 'R2_API_TOKEN'
+		}
+	],
 	navLinks: [{ label: 'Media', href: '/web/media', area: 'web' }],
 	defaultEnabled: true
 };
@@ -198,11 +217,69 @@ export const RESEND_INTEGRATION_MANIFEST: IntegrationManifest = {
 	defaultEnabled: false
 };
 
+export const FORMS_INTEGRATION_MANIFEST: IntegrationManifest = {
+	id: 'forms',
+	name: 'Forms & Data Collection',
+	version: '1.0.0',
+	description: 'Build custom forms (contact, waitlist, quote, newsletter, surveys), embed them in any page, manage submissions with full CRUD, and optionally sync rows to a Project.',
+	author: 'Noruj CMS',
+	category: 'publishing',
+	kind: 'builtin',
+	icon: 'inbox',
+	permissions: {
+		scopes: ['db:scoped', 'secrets', 'mcp:tools', 'web:blocks', 'cms:settings', 'public:route', 'network:outbound'],
+		csp: {
+			scriptSrc: ['https://challenges.cloudflare.com'],
+			connectSrc: ['https://challenges.cloudflare.com'],
+			frameSrc: ['https://challenges.cloudflare.com']
+		}
+	},
+	fields: [
+		{
+			key: 'turnstileSiteKey',
+			label: 'Turnstile Site Key',
+			type: 'text',
+			placeholder: '0x4AAA…',
+			description: 'Optional public Cloudflare Turnstile site key rendered on forms.'
+		},
+		{
+			key: 'defaultRateLimitPerHour',
+			label: 'Default rate limit / hour',
+			type: 'number',
+			defaultValue: 10,
+			description: 'Default max submissions per IP/email per hour for new forms.'
+		},
+		{
+			key: 'defaultRetentionDays',
+			label: 'Default retention (days)',
+			type: 'number',
+			defaultValue: 365,
+			description: 'Optional retention window before old submissions can be purged.'
+		}
+	],
+	secrets: [
+		{
+			key: 'TURNSTILE_SECRET_KEY',
+			label: 'Turnstile Secret Key',
+			description: 'Server-side secret for verifying Cloudflare Turnstile tokens on form submissions.',
+			envFallback: 'TURNSTILE_SECRET_KEY'
+		},
+		{
+			key: 'WEBHOOK_SIGNING_SECRET',
+			label: 'Webhook Signing Secret',
+			description: 'Optional HMAC-SHA256 secret used to sign outbound form submission webhooks.'
+		}
+	],
+	navLinks: [{ label: 'Forms', href: '/web/forms', area: 'web' }],
+	defaultEnabled: true
+};
+
 export const BUILTIN_INTEGRATIONS: readonly IntegrationManifest[] = [
 	YOUTUBE_INTEGRATION_MANIFEST,
 	AI_RAG_INTEGRATION_MANIFEST,
 	MCP_INTEGRATION_MANIFEST,
 	LAB_PUBLISHER_INTEGRATION_MANIFEST,
+	FORMS_INTEGRATION_MANIFEST,
 	PROJECTS_INTEGRATION_MANIFEST,
 	REMINDERS_INTEGRATION_MANIFEST,
 	RESEND_INTEGRATION_MANIFEST,
