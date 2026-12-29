@@ -299,7 +299,7 @@
 {/snippet}
 
 {#snippet linkColumn(col: FooterColumn, headingStyle: 'muted' | 'bold' | 'upper' | 'serif', showArrows = false)}
-	<div class="space-y-3">
+	<div class="flex flex-col gap-3.5">
 		<h3
 			class={[
 				'm-0',
@@ -349,7 +349,7 @@
 {#if variant === 'brand-3col'}
 	<div class={['w-full bg-[var(--bg)] text-[var(--text)]', showTopBorder && 'border-t border-[var(--border)]']}>
 		<div class="mx-auto grid w-full max-w-[var(--max-w,1220px)] gap-10 px-5 py-12 sm:py-16 md:grid-cols-12">
-			<div class="space-y-4 md:col-span-5">
+			<div class="flex flex-col items-start gap-4 md:col-span-5">
 				{@render brandBlock(28)}
 				{#if tagline}
 					<p class="m-0 max-w-xs text-[13.5px] text-[var(--text-muted)]">{tagline}</p>
@@ -415,7 +415,7 @@
 	<div class={['w-full bg-[var(--bg)] text-[var(--text)]', showTopBorder && 'border-t border-[var(--border)]']}>
 		<div class="mx-auto w-full max-w-[var(--max-w,1220px)] px-5 py-12 sm:py-14">
 			<div class="grid gap-10 lg:grid-cols-12">
-				<div class="space-y-4 lg:col-span-4">
+				<div class="flex flex-col items-start gap-4 lg:col-span-4">
 					{@render brandBlock(28)}
 					{#if tagline}
 						<p class="m-0 max-w-xs font-mono text-xs leading-relaxed text-[var(--text-muted)]">{tagline}</p>
@@ -442,7 +442,7 @@
 	<div class={['w-full bg-[var(--bg)] text-[var(--text)]', showTopBorder && 'border-t border-[var(--border)]']}>
 		<div class="mx-auto w-full max-w-[var(--max-w,1220px)] px-5 py-12 sm:py-14">
 			<div class="grid gap-10 lg:grid-cols-12">
-				<div class="space-y-4 lg:col-span-4">
+				<div class="flex flex-col items-start gap-4 lg:col-span-4">
 					{@render brandBlock(28)}
 					{#if tagline}
 						<p class="m-0 max-w-xs text-[13px] leading-relaxed text-[var(--text-muted)]">{tagline}</p>
@@ -469,7 +469,7 @@
 	<div class={['w-full bg-[var(--surface)] text-[var(--text)]', showTopBorder && 'border-t border-[var(--border)]']}>
 		<div class="mx-auto flex w-full max-w-[var(--max-w,1220px)] flex-col justify-between gap-14 px-5 py-12 sm:py-16">
 			<div class="grid gap-10 lg:grid-cols-12">
-				<div class="space-y-4 lg:col-span-5">
+				<div class="flex flex-col items-start gap-4 lg:col-span-5">
 					{@render brandBlock(30)}
 					{#if tagline}
 						<p class="m-0 max-w-sm text-[13px] text-[var(--text-muted)]">{tagline}</p>

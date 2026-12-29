@@ -87,7 +87,10 @@ function run(cwd, args, opts = {}) {
 		encoding: 'utf8'
 	});
 	if (result.status !== 0) {
-		throw new Error(`Command failed in ${cwd}: npx ${args.join(' ')}`);
+		const detail = (result.stderr || result.stdout || '').trim();
+		throw new Error(
+			`Command failed in ${cwd}: npx ${args.join(' ')}${detail ? `\n${detail}` : ''}`
+		);
 	}
 	return result.stdout ?? '';
 }
@@ -135,7 +138,19 @@ function ensureAuth() {
 			process.exit(1);
 		}
 		console.log(`   Logged in as ${info.email ?? 'Cloudflare user'}`);
-	} catch {}
+		const expectedAccountId = process.env.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID || siteConfig.accountId;
+		const accounts = Array.isArray(info.accounts) ? info.accounts : [];
+		if (expectedAccountId && accounts.length > 0 && !accounts.some((acc) => acc.id === expectedAccountId)) {
+			const available = accounts.map((acc) => `${acc.name} (${acc.id})`).join(', ');
+			throw new Error(
+				`Account mismatch: logged in as ${info.email ?? 'Cloudflare user'}, which has access to [${available}], ` +
+				`but configured accountId is ${expectedAccountId}. ` +
+				`Run \`npx cf auth login\` with the account that owns ${expectedAccountId} or update site.config.json.`
+			);
+		}
+	} catch (err) {
+		if (err instanceof Error && err.message.startsWith('Account mismatch:')) throw err;
+	}
 }
 
 function ensureD1(cmsVars) {
