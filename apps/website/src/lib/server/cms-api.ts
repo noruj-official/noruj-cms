@@ -204,11 +204,9 @@ export async function fetchCmsSite(): Promise<CmsSiteData> {
 			customFooter?: unknown;
 		};
 		const routes = data.routes ?? [];
-		const visible = data.navRoutes ?? routes.filter((r) => r.visibleInNav);
-		const navLinks: NavLinkItem[] = [
-			{ href: "/", label: "Home" },
-			...visible.map((r) => ({ href: `/${r.slug}`, label: r.label })),
-		];
+		// Navigation is strictly driven by CMS-managed Pages (status: published, showInNav: true)
+		// appended in +layout.server.ts, plus custom links configured on Global Header (_header).
+		const navLinks: NavLinkItem[] = [{ href: "/", label: "Home" }];
 		const pages = Array.isArray(data.pages)
 			? data.pages.map(sanitizeSitePageSummary).filter((p): p is SitePageSummary => p !== null)
 			: [];
@@ -235,12 +233,9 @@ export async function fetchCmsSite(): Promise<CmsSiteData> {
 			: [];
 		const ytEnabled = typeof data.youtube?.enabled === "boolean" ? data.youtube.enabled : true;
 		const ytRouteSlug = data.youtube?.routeSlug?.trim().toLowerCase().replace(/^\/+|\/+$/g, "") || "videos";
-		const fallbackNavLinks = NAV_LINKS.filter((item) => ytEnabled || item.href !== "/videos").map((item) =>
-			item.href === "/videos" && ytRouteSlug !== "videos" ? { ...item, href: `/${ytRouteSlug}` } : item,
-		);
 		return {
 			routes,
-			navLinks: navLinks.length > 1 ? navLinks : fallbackNavLinks,
+			navLinks,
 			pages,
 			categories: data.categories ?? [],
 			categoryLabels: sanitizeTaxonomyLabels(data.categoryLabels),

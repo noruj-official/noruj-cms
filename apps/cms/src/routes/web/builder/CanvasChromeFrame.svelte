@@ -3,17 +3,31 @@
 	import type { SitePageRecord } from '#ui/blocks.js';
 	import { CUSTOM_CHROME_SLUGS, type CustomSiteDataContext } from '#ui/custom-blocks.js';
 	import PageBlocks from '#ui/components/PageBlocks.svelte';
+	import SiteHeaderBar from '#ui/components/SiteHeaderBar.svelte';
+	import SiteFooterBar from '#ui/components/SiteFooterBar.svelte';
+	import type { FooterVariant, HeaderVariant } from '#ui/site-content.js';
 
 	interface Props {
 		siteName: string;
 		pages: SitePageRecord[];
 		activeSlug: string;
 		announcement?: string;
+		headerVariant?: HeaderVariant;
+		footerVariant?: FooterVariant;
 		siteData?: CustomSiteDataContext;
 		children: Snippet;
 	}
 
-	let { siteName, pages, activeSlug, announcement = '', siteData = {}, children }: Props = $props();
+	let {
+		siteName,
+		pages,
+		activeSlug,
+		announcement = '',
+		headerVariant = 'classic',
+		footerVariant = 'classic',
+		siteData = {},
+		children
+	}: Props = $props();
 
 	const customHeader = $derived(
 		pages.find((p) => p.slug === '_header' && (p.status === 'published' || p.liveSlug) && p.blocks.length > 0) ?? null
@@ -40,6 +54,26 @@
 	{#if customHeader && activeSlug !== '_header'}
 		<header class="shrink-0 px-4 pt-2">
 			<PageBlocks blocks={customHeader.blocks} {siteData} previewMode />
+		</header>
+	{:else if activeSlug !== '_header' && headerVariant !== 'classic'}
+		<header class="shrink-0">
+			<SiteHeaderBar
+				variant={headerVariant}
+				brandName={siteName || 'My Site'}
+				navItems={[
+					{ label: 'Home', href: '/' },
+					{ label: 'About', href: '/about' },
+					...navPages.map((np) => ({ label: np.title, href: `/${np.slug}` }))
+				]}
+				currentPath={activeSlug === 'home' ? '/' : `/${activeSlug}`}
+				secondaryLabel="Log in"
+				secondaryHref="/about"
+				primaryLabel="Get started"
+				primaryHref="/about"
+				showThemeToggle={true}
+				showBackdrop={true}
+				previewMode
+			/>
 		</header>
 	{:else if activeSlug !== '_header'}
 		<header class="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-[var(--border)] bg-[var(--surface)]/90 px-5 backdrop-blur-sm">
@@ -68,8 +102,23 @@
 	</div>
 
 	{#if customFooter && activeSlug !== '_footer'}
-		<footer class="px-4 pb-4">
+		<footer>
 			<PageBlocks blocks={customFooter.blocks} {siteData} previewMode />
+		</footer>
+	{:else if activeSlug !== '_footer' && footerVariant !== 'classic'}
+		<footer>
+			<SiteFooterBar
+				variant={footerVariant}
+				brandName={siteName || 'Your Brand'}
+				tagline={siteData.brand?.tagline ?? ''}
+				socialItems={siteData.socialItems ?? []}
+				flatLinks={[
+					{ label: 'Home', href: '/' },
+					{ label: 'About', href: '/about' },
+					...navPages.map((np) => ({ label: np.title, href: `/${np.slug}` }))
+				]}
+				previewMode
+			/>
 		</footer>
 	{:else if activeSlug !== '_footer'}
 		<footer class="border-t border-[var(--border)] bg-[var(--surface)]/60 px-5 py-6">

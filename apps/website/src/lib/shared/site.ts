@@ -82,7 +82,4 @@ export type LabCategory = string;
 
 export const NAV_LINKS = [
 	{ href: "/", label: "Home" },
-	{ href: "/studio", label: "Studio" },
-	{ href: "/videos", label: "Videos" },
-	{ href: "/about", label: "About" },
 ] as const;

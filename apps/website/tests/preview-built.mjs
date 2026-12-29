@@ -20,7 +20,7 @@ for (const [slug, path, folder, key] of [
 	['work', '/work', '_section_/', 'customPage'],
 	['_header', '/', '', 'customHeader'],
 	['_footer', '/', '', 'customFooter'],
-	['_blog', '/studio', 'studio/', 'customBlogPage'],
+	['_blog', '/studio', '_section_/', 'customPage'],
 	['_videos', '/watch', '_section_/', 'customVideosPage'],
 	['_videos', '/videos', 'videos/', 'customVideosPage']
 ]) {
@@ -37,7 +37,7 @@ for (const [slug, path, folder, key] of [
 	assert.equal(publicLayout.previewPage, null);
 	const publicResult = page.load({ url: new URL(url.pathname, url), parent: async () => publicLayout,
 		params: { section: path.slice(1) }, locals, setHeaders() {} });
-	if (slug === 'work') await assert.rejects(publicResult, { status: 404 });
+	if (slug === 'work' || slug === '_blog') await assert.rejects(publicResult, { status: 404 });
 	else assert.equal((await publicResult)[key] ?? publicLayout[key] ?? null, null);
 	await assert.rejects(load({ locals, url: new URL('/wrong?preview=sample', url) }), { status: 404 });
 }

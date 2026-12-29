@@ -5,9 +5,11 @@
 	import {
 		ACCENT_OPTIONS,
 		getAccentOption,
+		SITE_WIDTH_OPTIONS,
 		THEME_MODES,
 		type SiteDesignTokens,
 		type SiteTheme,
+		type SiteWidthPreset,
 		type ThemeAccent,
 		type ThemeMode
 	} from '#ui/theme.js';
@@ -61,6 +63,16 @@
 		{ value: 'serif', label: 'Serif' },
 		{ value: 'mono', label: 'Mono' }
 	];
+
+	const widthOptions = SITE_WIDTH_OPTIONS.map((o) => ({
+		value: o.value,
+		label: o.label
+	}));
+
+	const activeWidthMeta = $derived(
+		SITE_WIDTH_OPTIONS.find((o) => o.value === (theme.designTokens?.maxWidth ?? 'standard')) ??
+			SITE_WIDTH_OPTIONS[1]
+	);
 
 	async function persistTheme(next: SiteTheme) {
 		onChange(next);
@@ -328,6 +340,21 @@
 				onValueChange={(val) => updateTokens({ fontPreset: val as SiteDesignTokens['fontPreset'] })}
 				class="w-full"
 			/>
+		</div>
+
+		<div class="space-y-1.5">
+			<div class="flex items-center justify-between gap-2">
+				<span class="block text-[11px] font-medium text-muted">Site Width</span>
+				<span class="font-mono text-[10px] text-muted">{activeWidthMeta.width}</span>
+			</div>
+			<ToggleGroup
+				value={theme.designTokens?.maxWidth ?? 'standard'}
+				options={widthOptions}
+				ariaLabel="Website container width"
+				onValueChange={(val) => updateTokens({ maxWidth: val as SiteWidthPreset })}
+				class="w-full"
+			/>
+			<p class="text-[10.5px] text-muted">{activeWidthMeta.hint}. Applies globally to header, pages, blocks, and footer.</p>
 		</div>
 	</div>
 

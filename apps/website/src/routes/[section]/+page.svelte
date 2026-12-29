@@ -88,6 +88,7 @@
 			brand: data.brand,
 			navLinks: data.navLinks,
 			youtubeUrl: data.youtubeUrl,
+			currentPath: `/${data.customPage.slug === "_blog" ? "studio" : data.customPage.slug}`,
 			entries: data.entries,
 			videos: data.videoCatalog?.videos ?? [],
 			shorts: data.videoCatalog?.shorts ?? [],

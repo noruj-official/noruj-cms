@@ -49,6 +49,69 @@ export interface BlockFieldSpec {
 }
 
 export const BLOCK_FIELD_SCHEMAS: Record<BlockType, BlockFieldSpec> = {
+	header: {
+		spacing: ['none'],
+		properties: {
+			variant: enumOf(['classic', 'glass-pill', 'rounded-bar', 'overlay-fluted', 'floating-island', 'minimal-split']),
+			brandName: str(80),
+			logoUrl: str(),
+			useSiteNav: bool(),
+			navItems: itemList(
+				{
+					id: str(64),
+					label: str(48),
+					href: str()
+				},
+				10
+			),
+			secondaryLabel: str(48),
+			secondaryHref: str(),
+			primaryLabel: str(48),
+			primaryHref: str(),
+			showThemeToggle: bool(),
+			showSearch: bool(),
+			sticky: bool(),
+			showBackdrop: bool(),
+			showBorder: bool()
+		}
+	},
+	footer: {
+		spacing: ['none'],
+		properties: {
+			variant: enumOf([
+				'classic',
+				'brand-3col',
+				'editorial-watermark',
+				'sitemap-6col',
+				'brand-4col',
+				'brand-4col-boxed',
+				'minimal-split-grid'
+			]),
+			brandName: str(80),
+			tagline: str(200),
+			copyright: str(200),
+			rightNote: str(120),
+			showSocial: bool(),
+			showTopBorder: bool(),
+			showWatermark: bool(),
+			columns: itemList(
+				{
+					id: str(64),
+					heading: str(48),
+					links: itemList(
+						{
+							id: str(64),
+							label: str(48),
+							href: str(),
+							badge: str(24)
+						},
+						10
+					)
+				},
+				6
+			)
+		}
+	},
 	hero: {
 		properties: {
 			variant: enumOf(['centered', 'split', 'minimal']),

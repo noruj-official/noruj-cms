@@ -44,14 +44,17 @@
 		type BlockPreset,
 		type BlockType,
 		type BuilderDragPayload,
+		type FooterBlock,
+		type HeaderBlock,
 		type PageBlock,
 		type PageStatus,
 		type SitePageRecord,
 		type SitePageSeo
 	} from '#ui/blocks.js';
+	import { CUSTOM_BLOCK_SNIPPETS } from '#ui/custom-blocks.js';
 	import PageBlocks from '#ui/components/PageBlocks.svelte';
 	import { DEFAULT_SITE_TEMPLATE, getSiteTemplate } from '#ui/templates.js';
-	import { DEFAULT_SITE_THEME, getAccentOption, type SiteTheme } from '#ui/theme.js';
+	import { DEFAULT_SITE_THEME, designTokensToStyle, getAccentOption, type SiteTheme } from '#ui/theme.js';
 	import BlockCatalogPanel from './BlockCatalogPanel.svelte';
 	import { CUSTOM_CHROME_SLUGS } from '#ui/custom-blocks.js';
 	import { previewPath } from '#ui/preview-path.js';
@@ -207,8 +210,9 @@
 			`--accent-soft:${accentSoft}`,
 			`--accent-ink:${accentInk}`,
 			`--radius:${radius}`,
-			`--max-w:1200px`
-		].join(';');
+			`--max-w:1220px`,
+			designTokensToStyle(siteTheme.designTokens)
+		].filter(Boolean).join(';');
 	});
 
 	const previewSiteData = $derived.by(() => {
@@ -361,9 +365,141 @@
 		dirty = true;
 	}
 
+	let creatingGlobalSlot = $state<'_header' | '_footer' | null>(null);
+
+	function buildGlobalFooterBlock(): PageBlock {
+		return createDefaultBlock('footer');
+	}
+
+	async function openOrCreateGlobalChrome(slot: '_header' | '_footer', chromeBlock?: HeaderBlock | FooterBlock) {
+		const existing = pages.find((p) => p.slug === slot);
+		const targetType = slot === '_header' ? 'header' : 'footer';
+		const label = slot === '_header' ? 'Site Header' : 'Site Footer';
+		if (existing) {
+			if (activePageId !== existing.id) {
+				switchPage(existing.id);
+			}
+			if (chromeBlock) {
+				mutateActivePage(
+					(p) => {
+						const others = p.blocks.filter((b) => b.type !== targetType);
+						const next = [chromeBlock, ...others];
+						return { ...p, blocks: next, blockCount: next.length };
+					},
+					true
+				);
+				selectedBlockId = chromeBlock.id;
+				inspectorOpen = true;
+				flashStatus(`Applied to Global ${label} (${slot}). Publish to update every page.`);
+			} else {
+				const firstId = existing.blocks[0]?.id ?? null;
+				if (firstId) selectedBlockId = firstId;
+				flashStatus(`Editing global ${label} (${slot}).`);
+			}
+			return;
+		}
+
+		creatingGlobalSlot = slot;
+		try {
+			const initialBlock =
+				chromeBlock ??
+				(slot === '_header' ? (createDefaultBlock('header') as HeaderBlock) : buildGlobalFooterBlock());
+			const res = await fetch('/api/site/pages', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({
+					title: label,
+					slug: slot,
+					description: `Global ${slot === '_header' ? 'header' : 'footer'} rendered across every page of the website.`,
+					showInNav: false,
+					blocks: [initialBlock]
+				})
+			});
+			const payload = (await res.json().catch(() => ({}))) as { page?: SitePageRecord; error?: string };
+			if (!res.ok || !payload.page) {
+				flashStatus(payload.error || `Could not create global ${slot}.`);
+				return;
+			}
+			pages = [...pages, payload.page];
+			activePageId = payload.page.id;
+			selectedBlockId = payload.page.blocks[0]?.id ?? null;
+			dirty = false;
+			inspectorOpen = true;
+			flashStatus(`Created Global ${label} (${slot}). Publish to replace the default on every page.`);
+		} catch {
+			flashStatus(`Network error creating global ${slot}.`);
+		} finally {
+			creatingGlobalSlot = null;
+		}
+	}
+
+	function movePageHeaderToGlobal(blockId: string) {
+		if (!activePage || activePage.slug === '_header') return;
+		const hdr = activePage.blocks.find((b) => b.id === blockId && b.type === 'header') as HeaderBlock | undefined;
+		if (!hdr) return;
+		mutateActivePage(
+			(p) => {
+				const next = p.blocks.filter((b) => b.id !== blockId);
+				return { ...p, blocks: next, blockCount: next.length };
+			},
+			true
+		);
+		void openOrCreateGlobalChrome('_header', hdr);
+	}
+
+	function movePageFooterToGlobal(blockId: string) {
+		if (!activePage || activePage.slug === '_footer') return;
+		const ftr = activePage.blocks.find((b) => b.id === blockId && b.type === 'footer') as FooterBlock | undefined;
+		if (!ftr) return;
+		mutateActivePage(
+			(p) => {
+				const next = p.blocks.filter((b) => b.id !== blockId);
+				return { ...p, blocks: next, blockCount: next.length };
+			},
+			true
+		);
+		void openOrCreateGlobalChrome('_footer', ftr);
+	}
+
 	function addBlockAt(type: BlockType, index: number | null = null) {
 		if (!activePage) return;
 		const blk = createDefaultBlock(type);
+		if (type === 'header') {
+			if (activePage.slug !== '_header') {
+				void openOrCreateGlobalChrome('_header', blk as HeaderBlock);
+				return;
+			}
+			mutateActivePage(
+				(p) => {
+					const others = p.blocks.filter((b) => b.type !== 'header');
+					const next = [blk, ...others];
+					return { ...p, blocks: next, blockCount: next.length };
+				},
+				true
+			);
+			insertAtIndex = null;
+			selectedBlockId = blk.id;
+			flashStatus('Updated Global Site Header.');
+			return;
+		}
+		if (type === 'footer') {
+			if (activePage.slug !== '_footer') {
+				void openOrCreateGlobalChrome('_footer', blk as FooterBlock);
+				return;
+			}
+			mutateActivePage(
+				(p) => {
+					const others = p.blocks.filter((b) => b.type !== 'footer');
+					const next = [blk, ...others];
+					return { ...p, blocks: next, blockCount: next.length };
+				},
+				true
+			);
+			insertAtIndex = null;
+			selectedBlockId = blk.id;
+			flashStatus('Updated Global Site Footer.');
+			return;
+		}
 		const at = index ?? insertAtIndex;
 		mutateActivePage(
 			(p) => {
@@ -394,6 +530,14 @@
 		if (!activePage) return;
 		const newBlocks = preset.build();
 		if (newBlocks.length === 0) return;
+		if (newBlocks.every((b) => b.type === 'header')) {
+			void openOrCreateGlobalChrome('_header', newBlocks[0] as HeaderBlock);
+			return;
+		}
+		if (newBlocks.every((b) => b.type === 'footer')) {
+			void openOrCreateGlobalChrome('_footer', newBlocks[0] as FooterBlock);
+			return;
+		}
 		const at = index ?? insertAtIndex;
 		mutateActivePage(
 			(p) => {
@@ -1181,7 +1325,9 @@
 						{pages}
 						{activePageId}
 						webProjectId={data.webProjectId}
+						{creatingGlobalSlot}
 						onSelect={switchPage}
+						onCreateGlobalSlot={(slot) => void openOrCreateGlobalChrome(slot)}
 						onNewPage={() => {
 							createError = null;
 							newPageOpen = true;
@@ -1355,11 +1501,47 @@
 							siteName={content?.brand?.name || data.siteHost}
 							{pages}
 							activeSlug={activePage.slug}
+							headerVariant={content?.header?.variant ?? 'classic'}
+							footerVariant={content?.footer?.variant ?? 'classic'}
 							siteData={previewSiteData}
 							announcement={content?.header?.announcementEnabled
 								? content?.header?.announcementText || ''
 								: ''}
 						>
+							{#if activePage.slug !== '_header' && currentBlocks.some((b) => b.type === 'header')}
+								{const duplicateHeader = $derived(currentBlocks.find((b) => b.type === 'header'))}
+								<div class="mx-4 mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-900 dark:text-amber-200">
+									<span>
+										This page contains a local header block, which duplicates the global header.
+									</span>
+									{#if duplicateHeader}
+										<button
+											type="button"
+											onclick={() => movePageHeaderToGlobal(duplicateHeader.id)}
+											class="cursor-pointer rounded-lg border border-amber-600/35 bg-surface px-2.5 py-1 text-[11px] font-semibold text-text hover:bg-surface-alt"
+										>
+											Move to Global Header
+										</button>
+									{/if}
+								</div>
+							{/if}
+							{#if activePage.slug !== '_footer' && currentBlocks.some((b) => b.type === 'footer')}
+								{const duplicateFooter = $derived(currentBlocks.find((b) => b.type === 'footer'))}
+								<div class="mx-4 mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-900 dark:text-amber-200">
+									<span>
+										This page contains a local footer block, which duplicates the global footer.
+									</span>
+									{#if duplicateFooter}
+										<button
+											type="button"
+											onclick={() => movePageFooterToGlobal(duplicateFooter.id)}
+											class="cursor-pointer rounded-lg border border-amber-600/35 bg-surface px-2.5 py-1 text-[11px] font-semibold text-text hover:bg-surface-alt"
+										>
+											Move to Global Footer
+										</button>
+									{/if}
+								</div>
+							{/if}
 							<div class={viewport === 'mobile' ? 'p-2' : 'p-4 sm:p-6'}>
 								<PageBlocks
 									blocks={currentBlocks}
@@ -1475,6 +1657,7 @@
 							<BlockInspector
 								block={selectedBlock}
 								availableForms={data.forms ?? []}
+								siteNavLinks={previewSiteData.navLinks ?? []}
 								{selectedCustomNodeId}
 								onSelectCustomNode={(nodeId) => (selectedCustomNodeId = nodeId)}
 								onUpdate={updateBlock}

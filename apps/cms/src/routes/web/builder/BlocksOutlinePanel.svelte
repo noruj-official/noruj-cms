@@ -172,6 +172,10 @@
 
 	function blockSummary(block: PageBlock): string {
 		switch (block.type) {
+			case 'header':
+				return `${block.variant.replaceAll('-', ' ')} header`;
+			case 'footer':
+				return `${block.variant.replaceAll('-', ' ')} footer`;
 			case 'hero':
 				return block.headline || block.eyebrow || 'Hero section';
 			case 'rich_text':

@@ -4,8 +4,27 @@ import {
 	sanitizeCustomNodes,
 	type CustomNode
 } from './custom-blocks.ts';
+import {
+	FOOTER_VARIANTS,
+	HEADER_VARIANTS,
+	VALID_FOOTER_VARIANTS,
+	VALID_HEADER_VARIANTS,
+	type FooterVariant,
+	type HeaderVariant
+} from './site-content.ts';
+
+export {
+	FOOTER_VARIANTS,
+	HEADER_VARIANTS,
+	VALID_FOOTER_VARIANTS,
+	VALID_HEADER_VARIANTS,
+	type FooterVariant,
+	type HeaderVariant
+};
 
 export type BlockType =
+	| 'header'
+	| 'footer'
 	| 'hero'
 	| 'rich_text'
 	| 'features'
@@ -25,6 +44,56 @@ export type BlockType =
 	| 'spacer'
 	| 'form'
 	| 'custom';
+
+export interface HeaderNavItem {
+	id: string;
+	label: string;
+	href: string;
+}
+
+export interface FooterLinkItem {
+	id: string;
+	label: string;
+	href: string;
+	badge?: string;
+}
+
+export interface FooterColumn {
+	id: string;
+	heading: string;
+	links: FooterLinkItem[];
+}
+
+export interface FooterBlock extends BaseBlock {
+	type: 'footer';
+	variant: FooterVariant;
+	brandName: string;
+	tagline: string;
+	copyright: string;
+	rightNote: string;
+	showSocial: boolean;
+	showTopBorder: boolean;
+	showWatermark: boolean;
+	columns: FooterColumn[];
+}
+
+export interface HeaderBlock extends BaseBlock {
+	type: 'header';
+	variant: HeaderVariant;
+	brandName: string;
+	logoUrl: string;
+	useSiteNav: boolean;
+	navItems: HeaderNavItem[];
+	secondaryLabel: string;
+	secondaryHref: string;
+	primaryLabel: string;
+	primaryHref: string;
+	showThemeToggle: boolean;
+	showSearch: boolean;
+	sticky: boolean;
+	showBackdrop: boolean;
+	showBorder: boolean;
+}
 
 export interface FormBlock extends BaseBlock {
 	type: 'form';
@@ -283,6 +352,8 @@ export interface SpacerBlock extends BaseBlock {
 }
 
 export type PageBlock =
+	| HeaderBlock
+	| FooterBlock
 	| HeroBlock
 	| RichTextBlock
 	| FeaturesBlock
@@ -352,6 +423,8 @@ export interface BlockCatalogEntry {
 export const BLOCK_CATEGORIES: BlockCategory[] = ['Sections', 'Content', 'Media', 'Layout'];
 
 export const BLOCK_CATALOG: BlockCatalogEntry[] = [
+	{ type: 'header', label: 'Header', description: 'Pre-built website & page header with 6 switchable designs.', category: 'Sections' },
+	{ type: 'footer', label: 'Footer', description: 'Pre-built global site footer with 7 switchable designs.', category: 'Sections' },
 	{ type: 'hero', label: 'Hero', description: 'Headline, subtitle, CTAs, and optional image.', category: 'Sections' },
 	{ type: 'split', label: 'Split Feature', description: 'Side-by-side media and editorial copy.', category: 'Sections' },
 	{ type: 'features', label: 'Feature Grid', description: 'Highlight pillars, services, or principles.', category: 'Sections' },
@@ -600,6 +673,74 @@ export function sanitizePageBlock(raw: unknown): PageBlock | null {
 	};
 
 	switch (type as BlockType) {
+		case 'header': {
+			const rawNav = Array.isArray(obj.navItems) ? obj.navItems.slice(0, 10) : [];
+			const variant =
+				typeof obj.variant === 'string' && VALID_HEADER_VARIANTS.has(obj.variant as HeaderVariant)
+					? (obj.variant as HeaderVariant)
+					: 'glass-pill';
+			return {
+				...base,
+				type: 'header',
+				spacing: 'none',
+				variant,
+				brandName: str(obj.brandName, 80),
+				logoUrl: sanitizeBlockUrl(obj.logoUrl),
+				useSiteNav: obj.useSiteNav !== false,
+				navItems: rawNav
+					.filter((it): it is Record<string, unknown> => Boolean(it && typeof it === 'object'))
+					.map((it) => ({
+						id: str(it.id, 64).trim() || makeBlockId('nav'),
+						label: str(it.label, 48),
+						href: sanitizeBlockUrl(it.href, { allowMailto: true })
+					}))
+					.filter((it) => Boolean(it.label)),
+				secondaryLabel: str(obj.secondaryLabel, 48),
+				secondaryHref: sanitizeBlockUrl(obj.secondaryHref, { allowMailto: true }),
+				primaryLabel: str(obj.primaryLabel, 48),
+				primaryHref: sanitizeBlockUrl(obj.primaryHref, { allowMailto: true }),
+				showThemeToggle: obj.showThemeToggle !== false,
+				showSearch: Boolean(obj.showSearch),
+				sticky: Boolean(obj.sticky),
+				showBackdrop: obj.showBackdrop !== false,
+				showBorder: obj.showBorder !== false
+			};
+		}
+		case 'footer': {
+			const rawCols = Array.isArray(obj.columns) ? obj.columns.slice(0, 6) : [];
+			const variant =
+				typeof obj.variant === 'string' && VALID_FOOTER_VARIANTS.has(obj.variant as FooterVariant)
+					? (obj.variant as FooterVariant)
+					: 'brand-4col';
+			return {
+				...base,
+				type: 'footer',
+				spacing: 'none',
+				variant,
+				brandName: str(obj.brandName, 80),
+				tagline: str(obj.tagline, 200),
+				copyright: str(obj.copyright, 200),
+				rightNote: str(obj.rightNote, 120),
+				showSocial: obj.showSocial !== false,
+				showTopBorder: obj.showTopBorder !== false,
+				showWatermark: obj.showWatermark !== false,
+				columns: rawCols
+					.filter((c): c is Record<string, unknown> => Boolean(c && typeof c === 'object'))
+					.map((c) => ({
+						id: str(c.id, 64).trim() || makeBlockId('col'),
+						heading: str(c.heading, 48),
+						links: (Array.isArray(c.links) ? c.links.slice(0, 10) : [])
+							.filter((l): l is Record<string, unknown> => Boolean(l && typeof l === 'object'))
+							.map((l) => ({
+								id: str(l.id, 64).trim() || makeBlockId('lnk'),
+								label: str(l.label, 48),
+								href: sanitizeBlockUrl(l.href, { allowMailto: true }),
+								...(typeof l.badge === 'string' && l.badge.trim() ? { badge: str(l.badge, 24).trim() } : {})
+							}))
+							.filter((l) => Boolean(l.label))
+					}))
+			};
+		}
 		case 'hero':
 			return {
 				...base,
@@ -902,6 +1043,84 @@ export function sanitizePageBlocks(raw: unknown): PageBlock[] {
 export function createDefaultBlock(type: BlockType): PageBlock {
 	const id = makeBlockId(type.slice(0, 4));
 	switch (type) {
+		case 'header':
+			return {
+				id,
+				type: 'header',
+				hidden: false,
+				spacing: 'none',
+				variant: 'glass-pill',
+				brandName: '',
+				logoUrl: '',
+				useSiteNav: true,
+				navItems: [
+					{ id: makeBlockId('nav'), label: 'Products', href: '/lab' },
+					{ id: makeBlockId('nav'), label: 'For work', href: '/about' },
+					{ id: makeBlockId('nav'), label: 'Resources', href: '/videos' },
+					{ id: makeBlockId('nav'), label: 'Pricing', href: '/#pricing' }
+				],
+				secondaryLabel: 'Log in',
+				secondaryHref: '/about',
+				primaryLabel: 'Sign up',
+				primaryHref: '/about',
+				showThemeToggle: true,
+				showSearch: false,
+				sticky: false,
+				showBackdrop: true,
+				showBorder: true
+			};
+		case 'footer':
+			return {
+				id,
+				type: 'footer',
+				hidden: false,
+				spacing: 'none',
+				variant: 'brand-4col',
+				brandName: '',
+				tagline: 'Short description about your brand or workspace.',
+				copyright: '',
+				rightNote: '',
+				showSocial: true,
+				showTopBorder: true,
+				showWatermark: true,
+				columns: [
+					{
+						id: makeBlockId('col'),
+						heading: 'Product',
+						links: [
+							{ id: makeBlockId('lnk'), label: 'Home', href: '/' },
+							{ id: makeBlockId('lnk'), label: 'Features', href: '/lab' },
+							{ id: makeBlockId('lnk'), label: 'Pricing', href: '/#pricing' }
+						]
+					},
+					{
+						id: makeBlockId('col'),
+						heading: 'Company',
+						links: [
+							{ id: makeBlockId('lnk'), label: 'About', href: '/about' },
+							{ id: makeBlockId('lnk'), label: 'Blog', href: '/lab' },
+							{ id: makeBlockId('lnk'), label: 'Contact', href: '/about' }
+						]
+					},
+					{
+						id: makeBlockId('col'),
+						heading: 'Resources',
+						links: [
+							{ id: makeBlockId('lnk'), label: 'Videos', href: '/videos' },
+							{ id: makeBlockId('lnk'), label: 'Docs', href: '/lab' },
+							{ id: makeBlockId('lnk'), label: 'RSS', href: '/rss.xml' }
+						]
+					},
+					{
+						id: makeBlockId('col'),
+						heading: 'Legal',
+						links: [
+							{ id: makeBlockId('lnk'), label: 'Privacy', href: '/about' },
+							{ id: makeBlockId('lnk'), label: 'Terms', href: '/about' }
+						]
+					}
+				]
+			};
 		case 'hero':
 			return {
 				id,
@@ -1222,6 +1441,189 @@ export function createDefaultBlock(type: BlockType): PageBlock {
 }
 
 export const BLOCK_PRESETS: BlockPreset[] = [
+	{
+		id: 'header-glass-pill',
+		label: 'Header · Glass Pill',
+		description: 'Frosted glass nav capsule with segmented light/dark toggle.',
+		badge: 'Header',
+		build: () => [
+			{
+				...(createDefaultBlock('header') as HeaderBlock),
+				variant: 'glass-pill',
+				showBackdrop: true,
+				showThemeToggle: true,
+				secondaryLabel: 'Log in',
+				primaryLabel: 'Sign up'
+			}
+		]
+	},
+	{
+		id: 'header-rounded-bar',
+		label: 'Header · Rounded Bar',
+		description: 'Elevated rounded bar with right-aligned links and solid pill CTA.',
+		badge: 'Header',
+		build: () => [
+			{
+				...(createDefaultBlock('header') as HeaderBlock),
+				variant: 'rounded-bar',
+				showBackdrop: true,
+				showThemeToggle: false,
+				secondaryLabel: '',
+				primaryLabel: 'Get started',
+				navItems: [
+					{ id: makeBlockId('nav'), label: 'Solutions', href: '/lab' },
+					{ id: makeBlockId('nav'), label: 'Features', href: '/about' },
+					{ id: makeBlockId('nav'), label: 'Resources', href: '/videos' },
+					{ id: makeBlockId('nav'), label: 'About', href: '/about' },
+					{ id: makeBlockId('nav'), label: 'Careers', href: '/about' }
+				]
+			}
+		]
+	},
+	{
+		id: 'header-overlay-fluted',
+		label: 'Header · Overlay Bar',
+		description: 'Minimalist transparent overlay header with right-aligned links and pill CTA.',
+		badge: 'Header',
+		build: () => [
+			{
+				...(createDefaultBlock('header') as HeaderBlock),
+				variant: 'overlay-fluted',
+				showBackdrop: true,
+				showThemeToggle: false,
+				secondaryLabel: '',
+				primaryLabel: 'Contact us',
+				navItems: [
+					{ id: makeBlockId('nav'), label: 'Company', href: '/about' },
+					{ id: makeBlockId('nav'), label: 'Work', href: '/lab' },
+					{ id: makeBlockId('nav'), label: 'About', href: '/about' },
+					{ id: makeBlockId('nav'), label: 'Blog', href: '/lab' }
+				]
+			}
+		]
+	},
+	{
+		id: 'header-floating-island',
+		label: 'Header · Floating Island',
+		description: 'Compact centered floating capsule with dual outlined and solid CTAs.',
+		badge: 'Header',
+		build: () => [
+			{
+				...(createDefaultBlock('header') as HeaderBlock),
+				variant: 'floating-island',
+				showBackdrop: true,
+				showThemeToggle: false,
+				secondaryLabel: 'Sign in',
+				primaryLabel: 'Get started',
+				navItems: [
+					{ id: makeBlockId('nav'), label: 'Product', href: '/lab' },
+					{ id: makeBlockId('nav'), label: 'Features', href: '/#features' },
+					{ id: makeBlockId('nav'), label: 'Pricing', href: '/#pricing' },
+					{ id: makeBlockId('nav'), label: 'Resources', href: '/videos' }
+				]
+			}
+		]
+	},
+	{
+		id: 'header-minimal-split',
+		label: 'Header · Minimal Split',
+		description: 'Spacious three-zone bar with centered links and solid CTA.',
+		badge: 'Header',
+		build: () => [
+			{
+				...(createDefaultBlock('header') as HeaderBlock),
+				variant: 'minimal-split',
+				showBackdrop: true,
+				showThemeToggle: false,
+				secondaryLabel: 'Log in',
+				primaryLabel: 'Get started',
+				navItems: [
+					{ id: makeBlockId('nav'), label: 'Product', href: '/lab' },
+					{ id: makeBlockId('nav'), label: 'Docs', href: '/videos' },
+					{ id: makeBlockId('nav'), label: 'About', href: '/about' },
+					{ id: makeBlockId('nav'), label: 'Contact', href: '/about' }
+				]
+			}
+		]
+	},
+	{
+		id: 'footer-brand-3col',
+		label: 'Footer · Brand + 3 Columns',
+		description: 'Left brand mark, tagline, and social icons with three link columns.',
+		badge: 'Footer',
+		build: () => [
+			{
+				...(createDefaultBlock('footer') as FooterBlock),
+				variant: 'brand-3col',
+				columns: (createDefaultBlock('footer') as FooterBlock).columns.slice(0, 3)
+			}
+		]
+	},
+	{
+		id: 'footer-editorial-watermark',
+		label: 'Footer · Editorial Watermark',
+		description: 'Four serif columns, monogram row, and oversized subtle brand wordmark.',
+		badge: 'Footer',
+		build: () => [
+			{
+				...(createDefaultBlock('footer') as FooterBlock),
+				variant: 'editorial-watermark',
+				showWatermark: true
+			}
+		]
+	},
+	{
+		id: 'footer-sitemap-6col',
+		label: 'Footer · Sitemap Grid',
+		description: 'Six organized link columns with brand bar and bottom social icon row.',
+		badge: 'Footer',
+		build: () => [
+			{
+				...(createDefaultBlock('footer') as FooterBlock),
+				variant: 'sitemap-6col',
+				columns: [
+					...(createDefaultBlock('footer') as FooterBlock).columns,
+					{
+						id: makeBlockId('col'),
+						heading: 'Use Cases',
+						links: [
+							{ id: makeBlockId('lnk'), label: 'Creators', href: '/lab' },
+							{ id: makeBlockId('lnk'), label: 'Teams', href: '/about' }
+						]
+					},
+					{
+						id: makeBlockId('col'),
+						heading: 'Community',
+						links: [
+							{ id: makeBlockId('lnk'), label: 'Updates', href: '/lab' },
+							{ id: makeBlockId('lnk'), label: 'Newsletter', href: '/about' }
+						]
+					}
+				]
+			}
+		]
+	},
+	{
+		id: 'footer-brand-4col',
+		label: 'Footer · Brand + 4 Columns',
+		description: 'Split brand column with inline icons, four columns, and bottom split bar.',
+		badge: 'Footer',
+		build: () => [{ ...(createDefaultBlock('footer') as FooterBlock), variant: 'brand-4col' }]
+	},
+	{
+		id: 'footer-brand-4col-boxed',
+		label: 'Footer · Boxed Social Grid',
+		description: 'Brand bio with bordered square social buttons and four link columns.',
+		badge: 'Footer',
+		build: () => [{ ...(createDefaultBlock('footer') as FooterBlock), variant: 'brand-4col-boxed' }]
+	},
+	{
+		id: 'footer-minimal-split-grid',
+		label: 'Footer · High-Contrast Split',
+		description: 'Bold brand column with solid social tiles and four uppercase columns.',
+		badge: 'Footer',
+		build: () => [{ ...(createDefaultBlock('footer') as FooterBlock), variant: 'minimal-split-grid' }]
+	},
 	{
 		id: 'hero-proof',
 		label: 'Hero + Logo Cloud',

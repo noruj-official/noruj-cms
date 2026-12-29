@@ -1,7 +1,10 @@
 <script lang="ts">
-	import { ArrowDown, ArrowUp, Plus, Trash2 } from '@lucide/svelte';
+	import { ArrowDown, ArrowUp, Check, Plus, Trash2 } from '@lucide/svelte';
 	import type { SiteContent, SiteContentLink } from '#lib/site-content.js';
+	import HeaderVariantPreview from '#ui/components/HeaderVariantPreview.svelte';
+	import FooterVariantPreview from '#ui/components/FooterVariantPreview.svelte';
 	import Switch from '#ui/components/Switch.svelte';
+	import { FOOTER_VARIANTS, HEADER_VARIANTS } from '#ui/site-content.js';
 	import { inputClass, labelClass, monoInputClass } from './styles.js';
 
 	let {
@@ -34,23 +37,94 @@
 
 <div class="space-y-4">
 	<h3 class="text-xs font-semibold uppercase tracking-[0.08em] text-muted">Header</h3>
-	<div class="grid gap-4 sm:grid-cols-2">
-		<div class="space-y-1">
-			<label for="header-cta-label" class={labelClass}>Header CTA Label</label>
-			<input id="header-cta-label" type="text" maxlength="60" bind:value={header.ctaLabel} placeholder="e.g. Subscribe" class={inputClass} />
-		</div>
-		<div class="space-y-1">
-			<label for="header-cta-href" class={labelClass}>Header CTA URL</label>
-			<input id="header-cta-href" type="text" maxlength="1000" bind:value={header.ctaHref} placeholder="/about or https://…" class={monoInputClass} />
+
+	<div class="space-y-2">
+		<span class={labelClass}>Header Style</span>
+		<div class="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3" role="radiogroup" aria-label="Website header style">
+			{#each HEADER_VARIANTS as preset (preset.id)}
+				{const selected = $derived((header.variant ?? 'classic') === preset.id)}
+				<button
+					type="button"
+					role="radio"
+					aria-checked={selected}
+					onclick={() => (header.variant = preset.id)}
+					class={[
+						'group flex cursor-pointer flex-col gap-2 rounded-xl border p-2.5 text-left transition-all',
+						selected
+							? 'border-accent bg-accent-soft/35 ring-1 ring-accent/30'
+							: 'border-border bg-surface hover:border-border-strong hover:bg-surface-alt/40'
+					]}
+				>
+					<HeaderVariantPreview variant={preset.id} />
+					<div class="flex items-start justify-between gap-2 px-0.5">
+						<div class="min-w-0">
+							<p class="flex items-center gap-1.5 text-xs font-semibold text-text">
+								<span>{preset.name}</span>
+								<span class="rounded bg-surface-alt px-1.5 py-0.5 font-mono text-[9.5px] font-medium text-muted">
+									{preset.reference}
+								</span>
+							</p>
+							<p class="mt-0.5 line-clamp-2 text-[10.5px] leading-snug text-muted">{preset.description}</p>
+						</div>
+						{#if selected}
+							<span class="grid size-4 shrink-0 place-items-center rounded-full bg-accent text-white">
+								<Check size={10} aria-hidden="true" />
+							</span>
+						{/if}
+					</div>
+				</button>
+			{/each}
 		</div>
 	</div>
 
-	<div class="flex items-center justify-between rounded-xl border border-border bg-surface-alt/35 px-3.5 py-2.5">
-		<div>
-			<label for="header-show-search" class="cursor-pointer text-sm font-medium text-text">Show header search</label>
-			<p class="text-[11px] text-muted">Display a quick search trigger in the public navbar.</p>
+	<div class="grid gap-4 sm:grid-cols-2">
+		<div class="space-y-1">
+			<label for="header-cta-label" class={labelClass}>Primary CTA Label</label>
+			<input id="header-cta-label" type="text" maxlength="60" bind:value={header.ctaLabel} placeholder="e.g. Sign up" class={inputClass} />
 		</div>
-		<Switch id="header-show-search" bind:checked={header.showSearch} ariaLabel="Show header search" />
+		<div class="space-y-1">
+			<label for="header-cta-href" class={labelClass}>Primary CTA URL</label>
+			<input id="header-cta-href" type="text" maxlength="1000" bind:value={header.ctaHref} placeholder="/about or https://…" class={monoInputClass} />
+		</div>
+		<div class="space-y-1">
+			<label for="header-secondary-label" class={labelClass}>Secondary Action Label</label>
+			<input id="header-secondary-label" type="text" maxlength="60" bind:value={header.secondaryLabel} placeholder="e.g. Log in" class={inputClass} />
+		</div>
+		<div class="space-y-1">
+			<label for="header-secondary-href" class={labelClass}>Secondary Action URL</label>
+			<input id="header-secondary-href" type="text" maxlength="1000" bind:value={header.secondaryHref} placeholder="/login or /about" class={monoInputClass} />
+		</div>
+	</div>
+
+	<div class="grid gap-2.5 sm:grid-cols-3">
+		<div class="flex items-center justify-between rounded-xl border border-border bg-surface-alt/35 px-3.5 py-2.5">
+			<div>
+				<label for="header-show-search" class="cursor-pointer text-sm font-medium text-text">Search</label>
+				<p class="text-[11px] text-muted">Show search trigger</p>
+			</div>
+			<Switch id="header-show-search" bind:checked={header.showSearch} ariaLabel="Show header search" />
+		</div>
+		<div class="flex items-center justify-between rounded-xl border border-border bg-surface-alt/35 px-3.5 py-2.5">
+			<div>
+				<label for="header-theme-toggle" class="cursor-pointer text-sm font-medium text-text">Theme toggle</label>
+				<p class="text-[11px] text-muted">Light / dark switch</p>
+			</div>
+			<Switch id="header-theme-toggle" bind:checked={header.showThemeToggle} ariaLabel="Show theme toggle" />
+		</div>
+		<div class="flex items-center justify-between rounded-xl border border-border bg-surface-alt/35 px-3.5 py-2.5">
+			<div>
+				<label for="header-sticky" class="cursor-pointer text-sm font-medium text-text">Sticky bar</label>
+				<p class="text-[11px] text-muted">Pin to top on scroll</p>
+			</div>
+			<Switch id="header-sticky" bind:checked={header.sticky} ariaLabel="Sticky header" />
+		</div>
+		<div class="flex items-center justify-between rounded-xl border border-border bg-surface-alt/35 px-3.5 py-2.5">
+			<div>
+				<label for="header-show-border" class="cursor-pointer text-sm font-medium text-text">Border line</label>
+				<p class="text-[11px] text-muted">Show header border</p>
+			</div>
+			<Switch id="header-show-border" bind:checked={header.showBorder} ariaLabel="Show header border line" />
+		</div>
 	</div>
 
 	<div class="space-y-3 rounded-xl border border-border bg-surface-alt/35 p-3.5">
@@ -80,6 +154,46 @@
 
 <div class="space-y-4">
 	<h3 class="text-xs font-semibold uppercase tracking-[0.08em] text-muted">Footer</h3>
+
+	<div class="space-y-2">
+		<span class={labelClass}>Footer Style</span>
+		<div class="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3" role="radiogroup" aria-label="Website footer style">
+			{#each FOOTER_VARIANTS as preset (preset.id)}
+				{const selected = $derived((footer.variant ?? 'classic') === preset.id)}
+				<button
+					type="button"
+					role="radio"
+					aria-checked={selected}
+					onclick={() => (footer.variant = preset.id)}
+					class={[
+						'group flex cursor-pointer flex-col gap-2 rounded-xl border p-2.5 text-left transition-all',
+						selected
+							? 'border-accent bg-accent-soft/35 ring-1 ring-accent/30'
+							: 'border-border bg-surface hover:border-border-strong hover:bg-surface-alt/40'
+					]}
+				>
+					<FooterVariantPreview variant={preset.id} />
+					<div class="flex items-start justify-between gap-2 px-0.5">
+						<div class="min-w-0">
+							<p class="flex items-center gap-1.5 text-xs font-semibold text-text">
+								<span>{preset.name}</span>
+								<span class="rounded bg-surface-alt px-1.5 py-0.5 font-mono text-[9.5px] font-medium text-muted">
+									{preset.reference}
+								</span>
+							</p>
+							<p class="mt-0.5 line-clamp-2 text-[10.5px] leading-snug text-muted">{preset.description}</p>
+						</div>
+						{#if selected}
+							<span class="grid size-4 shrink-0 place-items-center rounded-full bg-accent text-white">
+								<Check size={10} aria-hidden="true" />
+							</span>
+						{/if}
+					</div>
+				</button>
+			{/each}
+		</div>
+	</div>
+
 	<div class="grid gap-4 sm:grid-cols-2">
 		<div class="space-y-1">
 			<label for="footer-tagline" class={labelClass}>Footer Tagline</label>
@@ -89,6 +203,24 @@
 			<label for="footer-copyright" class={labelClass}>Copyright text</label>
 			<input id="footer-copyright" type="text" maxlength="200" bind:value={footer.copyright} placeholder={'© {year} Your Name'} class={inputClass} />
 			<p class="text-[10.5px] text-muted">Use <code class="rounded bg-surface-alt px-1 font-mono">{'{year}'}</code> to insert the current year automatically.</p>
+		</div>
+		<div class="space-y-1">
+			<label for="footer-right-note" class={labelClass}>Bottom-right note (optional)</label>
+			<input id="footer-right-note" type="text" maxlength="120" bind:value={footer.rightNote} placeholder="e.g. Built with care" class={inputClass} />
+		</div>
+		<div class="flex items-center justify-between self-end rounded-xl border border-border bg-surface-alt/35 px-3.5 py-2.5">
+			<div>
+				<label for="footer-show-social" class="cursor-pointer text-sm font-medium text-text">Show social icons</label>
+				<p class="text-[11px] text-muted">Display connected social links</p>
+			</div>
+			<Switch id="footer-show-social" bind:checked={footer.showSocial} ariaLabel="Show social links in footer" />
+		</div>
+		<div class="flex items-center justify-between rounded-xl border border-border bg-surface-alt/35 px-3.5 py-2.5">
+			<div>
+				<label for="footer-show-top-border" class="cursor-pointer text-sm font-medium text-text">Top border line</label>
+				<p class="text-[11px] text-muted">Show divider above footer</p>
+			</div>
+			<Switch id="footer-show-top-border" bind:checked={footer.showTopBorder} ariaLabel="Show top border above footer" />
 		</div>
 	</div>
 

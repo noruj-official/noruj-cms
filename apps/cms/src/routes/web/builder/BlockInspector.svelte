@@ -3,17 +3,22 @@
 	import {
 		ArrowDown,
 		ArrowUp,
+		Check,
 		CheckCircle2,
 		Hash,
 		Plus,
 		Trash2,
 		AlertCircle
 	} from '@lucide/svelte';
+	import HeaderVariantPreview from '#ui/components/HeaderVariantPreview.svelte';
+	import FooterVariantPreview from '#ui/components/FooterVariantPreview.svelte';
 	import Select from '#lib/components/ui/Select.svelte';
 	import Switch from '#lib/components/ui/Switch.svelte';
 	import ToggleGroup from '#lib/components/ui/ToggleGroup.svelte';
 	import {
 		FEATURE_ICON_NAMES,
+		FOOTER_VARIANTS,
+		HEADER_VARIANTS,
 		extractYouTubeId,
 		makeBlockId,
 		sanitizeAnchorId,
@@ -35,6 +40,7 @@
 	interface Props {
 		block: PageBlock;
 		availableForms?: FormRecord[];
+		siteNavLinks?: Array<{ label: string; href: string }>;
 		selectedCustomNodeId?: string | null;
 		onSelectCustomNode?: (nodeId: string | null) => void;
 		onUpdate: (next: PageBlock) => void;
@@ -43,6 +49,7 @@
 	let {
 		block,
 		availableForms = [],
+		siteNavLinks = [],
 		selectedCustomNodeId = null,
 		onSelectCustomNode,
 		onUpdate
@@ -141,7 +148,513 @@
 
 	<Tabs.Content value="content" class="flex flex-col gap-5 p-4 outline-none">
 	<!-- Block-specific editors -->
-	{#if block.type === 'hero'}
+	{#if block.type === 'header'}
+		<div class="space-y-4">
+			<div class="rounded-xl border border-accent/25 bg-accent-soft/35 px-3 py-2 text-[11px] leading-snug text-text">
+				<strong class="font-semibold">Global component.</strong> Headers belong in
+				<code class="rounded bg-surface px-1 font-mono text-[10px]">_header</code> and replace the default site header on every page once published.
+			</div>
+			<div class="space-y-2">
+				<span class={labelClass}>Header Variant</span>
+				<div class="grid gap-2" role="radiogroup" aria-label="Header variant">
+					{#each HEADER_VARIANTS as preset (preset.id)}
+						{const selected = $derived(block.variant === preset.id)}
+						<button
+							type="button"
+							role="radio"
+							aria-checked={selected}
+							onclick={() => patch({ variant: preset.id })}
+							class={[
+								'flex cursor-pointer flex-col gap-1.5 rounded-xl border p-2 text-left transition-all',
+								selected
+									? 'border-accent bg-accent-soft/35 ring-1 ring-accent/30'
+									: 'border-border bg-surface hover:border-border-strong'
+							]}
+						>
+							<HeaderVariantPreview variant={preset.id} />
+							<div class="flex items-center justify-between gap-2 px-0.5">
+								<span class="flex items-center gap-1.5 text-[11px] font-semibold text-text">
+									<span>{preset.name}</span>
+									<span class="rounded bg-surface-alt px-1.5 py-0.5 font-mono text-[9px] font-medium text-muted">
+										{preset.reference}
+									</span>
+								</span>
+								{#if selected}
+									<Check size={12} class="text-accent" aria-hidden="true" />
+								{/if}
+							</div>
+						</button>
+					{/each}
+				</div>
+			</div>
+
+			<div class="space-y-2.5">
+				<div class="space-y-1">
+					<label for="blk-header-brand" class={labelClass}>Brand Name Override</label>
+					<input
+						id="blk-header-brand"
+						type="text"
+						maxlength="80"
+						value={block.brandName}
+						oninput={(e) => patch({ brandName: e.currentTarget.value })}
+						placeholder="Uses site brand name if empty"
+						class={inputClass}
+					/>
+				</div>
+				<div class="space-y-1">
+					<label for="blk-header-logo" class={labelClass}>Logo Image URL Override</label>
+					<input
+						id="blk-header-logo"
+						type="text"
+						value={block.logoUrl}
+						oninput={(e) => patch({ logoUrl: e.currentTarget.value })}
+						placeholder="https://… or /api/public/brand-assets/…"
+						class={monoInputClass}
+					/>
+				</div>
+			</div>
+
+			<div class="grid gap-2 sm:grid-cols-2">
+				<div class="space-y-1">
+					<label for="blk-header-sec-label" class={labelClass}>Secondary Action</label>
+					<input
+						id="blk-header-sec-label"
+						type="text"
+						maxlength="48"
+						value={block.secondaryLabel}
+						oninput={(e) => patch({ secondaryLabel: e.currentTarget.value })}
+						placeholder="Log in"
+						class={inputClass}
+					/>
+				</div>
+				<div class="space-y-1">
+					<label for="blk-header-sec-href" class={labelClass}>Secondary URL</label>
+					<input
+						id="blk-header-sec-href"
+						type="text"
+						value={block.secondaryHref}
+						oninput={(e) => patch({ secondaryHref: e.currentTarget.value })}
+						placeholder="/about"
+						class={monoInputClass}
+					/>
+				</div>
+				<div class="space-y-1">
+					<label for="blk-header-pri-label" class={labelClass}>Primary CTA</label>
+					<input
+						id="blk-header-pri-label"
+						type="text"
+						maxlength="48"
+						value={block.primaryLabel}
+						oninput={(e) => patch({ primaryLabel: e.currentTarget.value })}
+						placeholder="Sign up"
+						class={inputClass}
+					/>
+				</div>
+				<div class="space-y-1">
+					<label for="blk-header-pri-href" class={labelClass}>Primary URL</label>
+					<input
+						id="blk-header-pri-href"
+						type="text"
+						value={block.primaryHref}
+						oninput={(e) => patch({ primaryHref: e.currentTarget.value })}
+						placeholder="/about"
+						class={monoInputClass}
+					/>
+				</div>
+			</div>
+
+			<div class="space-y-2 rounded-xl border border-border bg-surface-alt/30 p-3">
+				<div class="flex items-center justify-between">
+					<span class="text-xs font-medium text-text">Use site navigation</span>
+					<Switch
+						bind:checked={() => block.useSiteNav, (v) => patch({ useSiteNav: v })}
+						ariaLabel="Use site navigation links"
+					/>
+				</div>
+				<div class="flex items-center justify-between">
+					<span class="text-xs font-medium text-text">Theme toggle</span>
+					<Switch
+						bind:checked={() => block.showThemeToggle, (v) => patch({ showThemeToggle: v })}
+						ariaLabel="Show theme toggle"
+					/>
+				</div>
+				<div class="flex items-center justify-between">
+					<span class="text-xs font-medium text-text">Show search</span>
+					<Switch
+						bind:checked={() => block.showSearch, (v) => patch({ showSearch: v })}
+						ariaLabel="Show search icon"
+					/>
+				</div>
+				<div class="flex items-center justify-between">
+					<span class="text-xs font-medium text-text">Show backdrop</span>
+					<Switch
+						bind:checked={() => block.showBackdrop, (v) => patch({ showBackdrop: v })}
+						ariaLabel="Show styled backdrop"
+					/>
+				</div>
+				<div class="flex items-center justify-between">
+					<span class="text-xs font-medium text-text">Show border line</span>
+					<Switch
+						bind:checked={() => block.showBorder, (v) => patch({ showBorder: v })}
+						ariaLabel="Show header border line"
+					/>
+				</div>
+				<div class="flex items-center justify-between">
+					<span class="text-xs font-medium text-text">Sticky on scroll</span>
+					<Switch
+						bind:checked={() => block.sticky, (v) => patch({ sticky: v })}
+						ariaLabel="Sticky header on scroll"
+					/>
+				</div>
+			</div>
+
+			<div class="space-y-2">
+				<div class="flex items-center justify-between">
+					<span class={labelClass}>
+						{block.useSiteNav ? 'Active Site Links' : `Navigation Links (${block.navItems.length})`}
+					</span>
+					{#if block.useSiteNav}
+						<button
+							type="button"
+							onclick={() => {
+								const seed = siteNavLinks.length > 0 ? siteNavLinks : block.navItems;
+								patch({
+									useSiteNav: false,
+									navItems: seed.map((it) => ({
+										id: makeBlockId('nav'),
+										label: it.label,
+										href: it.href
+									}))
+								});
+							}}
+							class="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-accent/40 bg-accent-soft/50 px-2 py-1 text-[11px] font-medium text-accent hover:bg-accent-soft"
+						>
+							Customize links
+						</button>
+					{:else}
+						<button
+							type="button"
+							onclick={() =>
+								patch({
+									navItems: [
+										...block.navItems,
+										{ id: makeBlockId('nav'), label: 'New link', href: '/' }
+									]
+								})}
+							class="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-border bg-surface px-2 py-1 text-[11px] font-medium text-text hover:bg-surface-alt"
+						>
+							<Plus size={11} aria-hidden="true" />
+							Add
+						</button>
+					{/if}
+				</div>
+				{#if block.useSiteNav}
+					<div class="space-y-2 rounded-xl border border-border bg-surface-alt/35 p-2.5">
+						<p class="text-[10.5px] leading-snug text-muted">
+							Synced with your site routes. Click <strong>Customize links</strong> to rename, reorder, remove, or add links right here.
+						</p>
+						{#if siteNavLinks.length > 0}
+							<div class="flex flex-wrap gap-1.5">
+								{#each siteNavLinks as sl (`${sl.label}:${sl.href}`)}
+									<span class="rounded-md border border-border bg-surface px-2 py-0.5 text-[11px] font-medium text-text">
+										{sl.label}
+									</span>
+								{/each}
+							</div>
+						{/if}
+					</div>
+				{:else}
+				<div class="space-y-1.5">
+					{#each block.navItems as navItem, idx (navItem.id)}
+						<div class="flex items-center gap-1.5 rounded-lg border border-border bg-surface p-1.5">
+							<input
+								type="text"
+								maxlength="48"
+								value={navItem.label}
+								aria-label="Nav item label {idx + 1}"
+								oninput={(e) => {
+									const next = block.navItems.slice();
+									next[idx] = { ...navItem, label: e.currentTarget.value };
+									patch({ navItems: next });
+								}}
+								placeholder="Label"
+								class="min-w-0 flex-1 rounded border border-border bg-surface-alt/40 px-2 py-1 text-[11px] text-text focus:border-accent focus:outline-none"
+							/>
+							<input
+								type="text"
+								value={navItem.href}
+								aria-label="Nav item URL {idx + 1}"
+								oninput={(e) => {
+									const next = block.navItems.slice();
+									next[idx] = { ...navItem, href: e.currentTarget.value };
+									patch({ navItems: next });
+								}}
+								placeholder="/path"
+								class="min-w-0 flex-1 rounded border border-border bg-surface-alt/40 px-2 py-1 font-mono text-[11px] text-text focus:border-accent focus:outline-none"
+							/>
+							<button
+								type="button"
+								disabled={idx === 0}
+								aria-label="Move nav link up"
+								onclick={() => patch({ navItems: moveItem(block.navItems, idx, -1) })}
+								class="cursor-pointer rounded p-1 text-muted hover:text-text disabled:opacity-30"
+							>
+								<ArrowUp size={11} aria-hidden="true" />
+							</button>
+							<button
+								type="button"
+								disabled={idx === block.navItems.length - 1}
+								aria-label="Move nav link down"
+								onclick={() => patch({ navItems: moveItem(block.navItems, idx, 1) })}
+								class="cursor-pointer rounded p-1 text-muted hover:text-text disabled:opacity-30"
+							>
+								<ArrowDown size={11} aria-hidden="true" />
+							</button>
+							<button
+								type="button"
+								aria-label="Remove nav link"
+								onclick={() => patch({ navItems: block.navItems.filter((_, i) => i !== idx) })}
+								class="cursor-pointer rounded p-1 text-muted hover:text-red-600"
+							>
+								<Trash2 size={11} aria-hidden="true" />
+							</button>
+						</div>
+					{/each}
+				</div>
+				{/if}
+			</div>
+		</div>
+	{:else if block.type === 'footer'}
+		<div class="space-y-4">
+			<div class="rounded-xl border border-accent/25 bg-accent-soft/35 px-3 py-2 text-[11px] leading-snug text-text">
+				<strong class="font-semibold">Global component.</strong> Footers belong in
+				<code class="rounded bg-surface px-1 font-mono text-[10px]">_footer</code> and replace the default site footer on every page once published.
+			</div>
+			<div class="space-y-2">
+				<span class={labelClass}>Footer Variant</span>
+				<div class="grid gap-2" role="radiogroup" aria-label="Footer variant">
+					{#each FOOTER_VARIANTS as preset (preset.id)}
+						{const selected = $derived(block.variant === preset.id)}
+						<button
+							type="button"
+							role="radio"
+							aria-checked={selected}
+							onclick={() => patch({ variant: preset.id })}
+							class={[
+								'flex cursor-pointer flex-col gap-1.5 rounded-xl border p-2 text-left transition-all',
+								selected
+									? 'border-accent bg-accent-soft/35 ring-1 ring-accent/30'
+									: 'border-border bg-surface hover:border-border-strong'
+							]}
+						>
+							<FooterVariantPreview variant={preset.id} />
+							<div class="flex items-center justify-between gap-2 px-0.5">
+								<span class="flex items-center gap-1.5 text-[11px] font-semibold text-text">
+									<span>{preset.name}</span>
+									<span class="rounded bg-surface-alt px-1.5 py-0.5 font-mono text-[9px] font-medium text-muted">
+										{preset.reference}
+									</span>
+								</span>
+								{#if selected}
+									<Check size={12} class="text-accent" aria-hidden="true" />
+								{/if}
+							</div>
+						</button>
+					{/each}
+				</div>
+			</div>
+
+			<div class="space-y-2.5">
+				<div class="space-y-1">
+					<label for="blk-footer-brand" class={labelClass}>Brand Name Override</label>
+					<input
+						id="blk-footer-brand"
+						type="text"
+						maxlength="80"
+						value={block.brandName}
+						oninput={(e) => patch({ brandName: e.currentTarget.value })}
+						placeholder="Uses site brand name if empty"
+						class={inputClass}
+					/>
+				</div>
+				<div class="space-y-1">
+					<label for="blk-footer-tagline" class={labelClass}>Tagline / Description</label>
+					<textarea
+						id="blk-footer-tagline"
+						rows="2"
+						maxlength="200"
+						value={block.tagline}
+						oninput={(e) => patch({ tagline: e.currentTarget.value })}
+						placeholder="Short description about your brand…"
+						class={inputClass}
+					></textarea>
+				</div>
+				<div class="space-y-1">
+					<label for="blk-footer-copy" class={labelClass}>Copyright</label>
+					<input
+						id="blk-footer-copy"
+						type="text"
+						maxlength="200"
+						value={block.copyright}
+						oninput={(e) => patch({ copyright: e.currentTarget.value })}
+						placeholder={'© {year} Your Brand. All rights reserved.'}
+						class={inputClass}
+					/>
+				</div>
+				<div class="space-y-1">
+					<label for="blk-footer-note" class={labelClass}>Bottom-right Note (optional)</label>
+					<input
+						id="blk-footer-note"
+						type="text"
+						maxlength="120"
+						value={block.rightNote}
+						oninput={(e) => patch({ rightNote: e.currentTarget.value })}
+						placeholder="e.g. Built with care"
+						class={inputClass}
+					/>
+				</div>
+			</div>
+
+			<div class="space-y-2 rounded-xl border border-border bg-surface-alt/30 p-3">
+				<div class="flex items-center justify-between">
+					<span class="text-xs font-medium text-text">Show social icons</span>
+					<Switch
+						bind:checked={() => block.showSocial, (v) => patch({ showSocial: v })}
+						ariaLabel="Show social icons"
+					/>
+				</div>
+				<div class="flex items-center justify-between">
+					<span class="text-xs font-medium text-text">Top border line</span>
+					<Switch
+						bind:checked={() => block.showTopBorder, (v) => patch({ showTopBorder: v })}
+						ariaLabel="Show top border above footer"
+					/>
+				</div>
+				{#if block.variant === 'editorial-watermark'}
+					<div class="flex items-center justify-between">
+						<span class="text-xs font-medium text-text">Oversized watermark</span>
+						<Switch
+							bind:checked={() => block.showWatermark, (v) => patch({ showWatermark: v })}
+							ariaLabel="Show oversized brand watermark"
+						/>
+					</div>
+				{/if}
+			</div>
+
+			<div class="space-y-2.5">
+				<div class="flex items-center justify-between">
+					<span class={labelClass}>Link Columns ({block.columns.length}/6)</span>
+					<button
+						type="button"
+						disabled={block.columns.length >= 6}
+						onclick={() =>
+							patch({
+								columns: [
+									...block.columns,
+									{
+										id: makeBlockId('col'),
+										heading: 'Section',
+										links: [{ id: makeBlockId('lnk'), label: 'Link', href: '/' }]
+									}
+								]
+							})}
+						class="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-border bg-surface px-2 py-1 text-[11px] font-medium text-text hover:bg-surface-alt disabled:opacity-45"
+					>
+						<Plus size={11} aria-hidden="true" />
+						Column
+					</button>
+				</div>
+				<div class="space-y-2.5">
+					{#each block.columns as col, colIdx (col.id)}
+						<div class="space-y-2 rounded-xl border border-border bg-surface p-2.5">
+							<div class="flex items-center gap-1.5">
+								<input
+									type="text"
+									maxlength="48"
+									value={col.heading}
+									aria-label="Column heading {colIdx + 1}"
+									oninput={(e) => {
+										const next = block.columns.slice();
+										next[colIdx] = { ...col, heading: e.currentTarget.value };
+										patch({ columns: next });
+									}}
+									class="min-w-0 flex-1 rounded border border-border bg-surface-alt/40 px-2 py-1 text-xs font-semibold text-text focus:border-accent focus:outline-none"
+								/>
+								<button
+									type="button"
+									aria-label="Add link to {col.heading}"
+									onclick={() => {
+										const next = block.columns.slice();
+										next[colIdx] = {
+											...col,
+											links: [...col.links, { id: makeBlockId('lnk'), label: 'Link', href: '/' }]
+										};
+										patch({ columns: next });
+									}}
+									class="cursor-pointer rounded border border-border bg-surface px-1.5 py-1 text-[10px] font-medium text-text hover:bg-surface-alt"
+								>
+									+ Link
+								</button>
+								<button
+									type="button"
+									aria-label="Remove column {col.heading}"
+									onclick={() => patch({ columns: block.columns.filter((_, i) => i !== colIdx) })}
+									class="cursor-pointer rounded p-1 text-muted hover:text-red-600"
+								>
+									<Trash2 size={11} aria-hidden="true" />
+								</button>
+							</div>
+							<div class="space-y-1">
+								{#each col.links as lnk, lnkIdx (lnk.id)}
+									<div class="flex items-center gap-1">
+										<input
+											type="text"
+											maxlength="48"
+											value={lnk.label}
+											placeholder="Label"
+											oninput={(e) => {
+												const nextCols = block.columns.slice();
+												const nextLinks = col.links.slice();
+												nextLinks[lnkIdx] = { ...lnk, label: e.currentTarget.value };
+												nextCols[colIdx] = { ...col, links: nextLinks };
+												patch({ columns: nextCols });
+											}}
+											class="min-w-0 flex-1 rounded border border-border bg-surface-alt/30 px-1.5 py-1 text-[11px] text-text focus:border-accent focus:outline-none"
+										/>
+										<input
+											type="text"
+											value={lnk.href}
+											placeholder="/path"
+											oninput={(e) => {
+												const nextCols = block.columns.slice();
+												const nextLinks = col.links.slice();
+												nextLinks[lnkIdx] = { ...lnk, href: e.currentTarget.value };
+												nextCols[colIdx] = { ...col, links: nextLinks };
+												patch({ columns: nextCols });
+											}}
+											class="min-w-0 flex-1 rounded border border-border bg-surface-alt/30 px-1.5 py-1 font-mono text-[10.5px] text-text focus:border-accent focus:outline-none"
+										/>
+										<button
+											type="button"
+											aria-label="Remove link"
+											onclick={() => {
+												const nextCols = block.columns.slice();
+												nextCols[colIdx] = { ...col, links: col.links.filter((_, i) => i !== lnkIdx) };
+												patch({ columns: nextCols });
+											}}
+											class="cursor-pointer rounded p-1 text-muted hover:text-red-600"
+										>
+											<Trash2 size={10} aria-hidden="true" />
+										</button>
+									</div>
+								{/each}
+							</div>
+						</div>
+					{/each}
+				</div>
+			</div>
+		</div>
+	{:else if block.type === 'hero'}
 		<div class="space-y-3">
 			<div class="space-y-1">
 				<span class={labelClass}>Variant</span>

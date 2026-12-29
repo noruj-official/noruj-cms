@@ -85,6 +85,26 @@ export function getBlockOutlineParts(block: PageBlock): OutlinePart[] {
 	const parts: Array<OutlinePart | null> = [];
 
 	switch (block.type) {
+		case 'header':
+			parts.push(
+				fieldPart('brandName', 'field', 'Brand Name', block.brandName, { brandName: '' }, 'blk-header-brand'),
+				fieldPart('primary', 'button', 'Primary CTA', block.primaryLabel || block.primaryHref, {
+					primaryLabel: '',
+					primaryHref: ''
+				}, 'blk-header-pri-label'),
+				fieldPart('secondary', 'button', 'Secondary Action', block.secondaryLabel || block.secondaryHref, {
+					secondaryLabel: '',
+					secondaryHref: ''
+				}, 'blk-header-sec-label')
+			);
+			break;
+		case 'footer':
+			parts.push(
+				fieldPart('brandName', 'field', 'Brand Name', block.brandName, { brandName: '' }, 'blk-footer-brand'),
+				fieldPart('tagline', 'field', 'Tagline', block.tagline, { tagline: '' }, 'blk-footer-tagline'),
+				fieldPart('copyright', 'field', 'Copyright', block.copyright, { copyright: '' }, 'blk-footer-copy')
+			);
+			break;
 		case 'hero':
 			parts.push(
 				fieldPart('eyebrow', 'field', 'Badge / Eyebrow', block.eyebrow, { eyebrow: '' }, 'blk-hero-eyebrow'),

@@ -93,6 +93,7 @@ describe('sanitizeSiteContent', () => {
 				email: 'security@example.com'
 			},
 			header: {
+				variant: 'glass-pill',
 				ctaHref: 'data:text/html,hi',
 				announcementHref: 'https://example.com/news'
 			},

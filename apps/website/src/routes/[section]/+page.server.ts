@@ -37,7 +37,16 @@ export const load: PageServerLoad = async ({ params, url, setHeaders, parent, lo
 
 	const route = routes.find((r) => r.slug === params.section && r.kind === "collection");
 	if (!route) {
-		const customPage = previewPage?.slug === params.section ? previewPage : await fetchCmsSitePage(params.section);
+		const isStudioSlug = params.section === "studio";
+		const hasCustomBlog =
+			isStudioSlug && Boolean(locals.site?.pages?.some((p) => p.slug === "_blog"));
+		const customPage =
+			previewPage?.slug === params.section
+				? previewPage
+				: isStudioSlug && previewPage?.slug === "_blog"
+					? previewPage
+					: (await fetchCmsSitePage(params.section)) ??
+						(hasCustomBlog ? await fetchCmsSitePage("_blog").catch(() => null) : null);
 		if (customPage) {
 			const needsVideos = customPage.blocks.some(
 				(b) => !b.hidden && b.type === "custom" && treeUsesLiveData(b.nodes).videos,

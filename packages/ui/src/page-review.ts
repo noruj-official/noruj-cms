@@ -137,6 +137,16 @@ function collectBlockUrls(blocks: PageBlock[] | undefined): string[] {
 
 	for (const block of blocks) {
 		switch (block.type) {
+			case 'header':
+				push(block.primaryHref);
+				push(block.secondaryHref);
+				for (const item of block.navItems) push(item.href);
+				break;
+			case 'footer':
+				for (const col of block.columns) {
+					for (const link of col.links) push(link.href);
+				}
+				break;
 			case 'hero':
 			case 'cta':
 				push(block.primaryHref);

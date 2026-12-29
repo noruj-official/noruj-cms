@@ -5,7 +5,7 @@ export function previewPath(slug: string, videoSlug = 'videos'): string {
 		case '_footer':
 			return '/';
 		case '_blog':
-			return '/lab';
+			return '/studio';
 		case '_videos':
 			return '/' + encodeURIComponent(videoSlug || 'videos');
 		default:

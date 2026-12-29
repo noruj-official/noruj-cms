@@ -59,18 +59,147 @@ export interface SiteContentSocial {
 	rssEnabled: boolean;
 }
 
+export type HeaderVariant =
+	| 'classic'
+	| 'glass-pill'
+	| 'rounded-bar'
+	| 'overlay-fluted'
+	| 'floating-island'
+	| 'minimal-split';
+
+export interface HeaderVariantMeta {
+	id: HeaderVariant;
+	name: string;
+	reference: string;
+	description: string;
+}
+
+export const HEADER_VARIANTS: HeaderVariantMeta[] = [
+	{
+		id: 'classic',
+		name: 'Classic',
+		reference: 'Default',
+		description: 'Clean full-width sticky bar with brand left, centered links, CTA, and theme toggle.'
+	},
+	{
+		id: 'glass-pill',
+		name: 'Glass Pill',
+		reference: 'Frosted',
+		description: 'Translucent frosted glass nav capsule with actions and segmented light/dark toggle.'
+	},
+	{
+		id: 'rounded-bar',
+		name: 'Rounded Bar',
+		reference: 'Elevated',
+		description: 'Full-width elevated bar with rounded bottom corners, right-aligned links, and solid pill CTA.'
+	},
+	{
+		id: 'overlay-fluted',
+		name: 'Overlay Bar',
+		reference: 'Transparent',
+		description: 'Clean transparent overlay layout with right-aligned links and rounded pill CTA.'
+	},
+	{
+		id: 'floating-island',
+		name: 'Floating Island',
+		reference: 'Capsule',
+		description: 'Compact centered floating capsule with dual outlined and solid action buttons.'
+	},
+	{
+		id: 'minimal-split',
+		name: 'Minimal Split',
+		reference: '3-Zone',
+		description: 'Spacious three-zone minimal bar with centered muted links, quiet link, and solid CTA.'
+	}
+];
+
+export const VALID_HEADER_VARIANTS = new Set<HeaderVariant>(HEADER_VARIANTS.map((v) => v.id));
+
 export interface SiteContentHeader {
+	variant: HeaderVariant;
 	showSearch: boolean;
+	showThemeToggle: boolean;
+	showBorder: boolean;
+	sticky: boolean;
 	ctaLabel: string;
 	ctaHref: string;
+	secondaryLabel: string;
+	secondaryHref: string;
 	announcementEnabled: boolean;
 	announcementText: string;
 	announcementHref: string;
 }
 
+export type FooterVariant =
+	| 'classic'
+	| 'brand-3col'
+	| 'editorial-watermark'
+	| 'sitemap-6col'
+	| 'brand-4col'
+	| 'brand-4col-boxed'
+	| 'minimal-split-grid';
+
+export interface FooterVariantMeta {
+	id: FooterVariant;
+	name: string;
+	reference: string;
+	description: string;
+}
+
+export const FOOTER_VARIANTS: FooterVariantMeta[] = [
+	{
+		id: 'classic',
+		name: 'Classic',
+		reference: 'Default',
+		description: 'Compact single-row footer with copyright, tagline, social links, and custom links.'
+	},
+	{
+		id: 'brand-3col',
+		name: 'Brand + 3 Columns',
+		reference: '3-Col',
+		description: 'Left brand mark, tagline, and soft icon buttons paired with three clean link columns.'
+	},
+	{
+		id: 'editorial-watermark',
+		name: 'Editorial Watermark',
+		reference: 'Serif',
+		description: 'Four serif link columns with divider, monogram, copyright, and oversized subtle wordmark.'
+	},
+	{
+		id: 'sitemap-6col',
+		name: 'Sitemap Grid',
+		reference: '6-Col',
+		description: 'Full-width brand row, six-column organized sitemap, and bottom bar with social icons.'
+	},
+	{
+		id: 'brand-4col',
+		name: 'Brand + 4 Columns',
+		reference: '4-Col',
+		description: 'Split brand column with inline icons, four link columns, and bottom split bar.'
+	},
+	{
+		id: 'brand-4col-boxed',
+		name: 'Boxed Social Grid',
+		reference: 'Boxed',
+		description: 'Brand bio with bordered square social buttons, four link columns, and bottom bar.'
+	},
+	{
+		id: 'minimal-split-grid',
+		name: 'High-Contrast Split',
+		reference: 'Split',
+		description: 'Bold brand column with solid social tiles, four uppercase columns, and quiet copyright.'
+	}
+];
+
+export const VALID_FOOTER_VARIANTS = new Set<FooterVariant>(FOOTER_VARIANTS.map((v) => v.id));
+
 export interface SiteContentFooter {
+	variant: FooterVariant;
 	tagline: string;
 	copyright: string;
+	rightNote: string;
+	showSocial: boolean;
+	showTopBorder: boolean;
 	links: SiteContentLink[];
 }
 
@@ -171,16 +300,26 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
 		rssEnabled: true
 	},
 	header: {
+		variant: 'classic',
 		showSearch: false,
+		showThemeToggle: true,
+		showBorder: true,
+		sticky: true,
 		ctaLabel: '',
 		ctaHref: '',
+		secondaryLabel: '',
+		secondaryHref: '',
 		announcementEnabled: false,
 		announcementText: '',
 		announcementHref: ''
 	},
 	footer: {
+		variant: 'classic',
 		tagline: 'Build. Track. Publish.',
 		copyright: '',
+		rightNote: '',
+		showSocial: true,
+		showTopBorder: true,
 		links: []
 	},
 	home: {
@@ -394,16 +533,26 @@ export function sanitizeSiteContent(input: unknown): SiteContent {
 			rssEnabled: sanitizeBool(socialSrc.rssEnabled, d.social.rssEnabled)
 		},
 		header: {
+			variant: sanitizeEnum(headerSrc.variant, VALID_HEADER_VARIANTS, d.header.variant),
 			showSearch: sanitizeBool(headerSrc.showSearch, d.header.showSearch),
+			showThemeToggle: sanitizeBool(headerSrc.showThemeToggle, d.header.showThemeToggle),
+			showBorder: sanitizeBool(headerSrc.showBorder, d.header.showBorder),
+			sticky: sanitizeBool(headerSrc.sticky, d.header.sticky),
 			ctaLabel: sanitizeText(headerSrc.ctaLabel, d.header.ctaLabel, 60),
 			ctaHref: sanitizeSiteUrl(headerSrc.ctaHref, d.header.ctaHref),
+			secondaryLabel: sanitizeText(headerSrc.secondaryLabel, d.header.secondaryLabel, 60),
+			secondaryHref: sanitizeSiteUrl(headerSrc.secondaryHref, d.header.secondaryHref),
 			announcementEnabled: sanitizeBool(headerSrc.announcementEnabled, d.header.announcementEnabled),
 			announcementText: sanitizeText(headerSrc.announcementText, d.header.announcementText, 240),
 			announcementHref: sanitizeSiteUrl(headerSrc.announcementHref, d.header.announcementHref)
 		},
 		footer: {
+			variant: sanitizeEnum(footerSrc.variant, VALID_FOOTER_VARIANTS, d.footer.variant),
 			tagline: sanitizeText(footerSrc.tagline, d.footer.tagline, 200),
 			copyright: sanitizeText(footerSrc.copyright, d.footer.copyright, 200),
+			rightNote: sanitizeText(footerSrc.rightNote, d.footer.rightNote, 120),
+			showSocial: sanitizeBool(footerSrc.showSocial, d.footer.showSocial),
+			showTopBorder: sanitizeBool(footerSrc.showTopBorder, d.footer.showTopBorder),
 			links: sanitizeLinks(footerSrc.links, d.footer.links)
 		},
 		home: {

@@ -3,6 +3,8 @@ import type { SiteTemplateId } from './templates.js';
 export type ThemeMode = 'system' | 'light' | 'dark';
 export type ThemeAccent = 'terracotta' | 'blue' | 'emerald' | 'violet' | 'amber' | 'rose';
 
+export type SiteWidthPreset = 'narrow' | 'standard' | 'wide' | 'xl' | 'full';
+
 export interface SiteDesignTokens {
 	accentColor?: string;
 	bgColor?: string;
@@ -10,7 +12,24 @@ export interface SiteDesignTokens {
 	textColor?: string;
 	radius?: 'none' | 'sm' | 'md' | 'lg' | 'xl';
 	fontPreset?: 'default' | 'sans' | 'serif' | 'mono';
+	maxWidth?: SiteWidthPreset;
 }
+
+export const SITE_WIDTH_OPTIONS: readonly { value: SiteWidthPreset; label: string; width: string; hint: string }[] = [
+	{ value: 'narrow', label: 'Narrow', width: '960px', hint: 'Focused editorial width (960px)' },
+	{ value: 'standard', label: 'Standard', width: '1220px', hint: 'Balanced default width (1220px)' },
+	{ value: 'wide', label: 'Wide', width: '1440px', hint: 'Spacious layout width (1440px)' },
+	{ value: 'xl', label: 'XL', width: '1600px', hint: 'Extra-wide showcase (1600px)' },
+	{ value: 'full', label: 'Full', width: '100%', hint: 'Edge-to-edge fluid width' }
+] as const;
+
+export const SITE_WIDTH_VALUES: Record<SiteWidthPreset, string> = {
+	narrow: '960px',
+	standard: '1220px',
+	wide: '1440px',
+	xl: '1600px',
+	full: '100%'
+};
 
 export interface SiteTheme {
 	accent: ThemeAccent;
@@ -120,6 +139,7 @@ export function themeColorForMode(mode: ThemeMode | 'light' | 'dark'): string {
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{3,8}$/;
 const VALID_RADII = new Set(['none', 'sm', 'md', 'lg', 'xl']);
 const VALID_FONT_PRESETS = new Set(['default', 'sans', 'serif', 'mono']);
+const VALID_MAX_WIDTHS = new Set<string>(SITE_WIDTH_OPTIONS.map((o) => o.value));
 
 const RADIUS_VALUES: Record<NonNullable<SiteDesignTokens['radius']>, string> = {
 	none: '0px',
@@ -152,6 +172,9 @@ export function sanitizeDesignTokens(raw: unknown): SiteDesignTokens {
 	if (typeof input.fontPreset === 'string' && VALID_FONT_PRESETS.has(input.fontPreset)) {
 		out.fontPreset = input.fontPreset as SiteDesignTokens['fontPreset'];
 	}
+	if (typeof input.maxWidth === 'string' && VALID_MAX_WIDTHS.has(input.maxWidth)) {
+		out.maxWidth = input.maxWidth as SiteWidthPreset;
+	}
 	return out;
 }
 
@@ -176,6 +199,9 @@ export function designTokensToStyle(tokens: SiteDesignTokens | undefined): strin
 	}
 	if (tokens.fontPreset && tokens.fontPreset !== 'default' && tokens.fontPreset in FONT_PRESET_VALUES) {
 		decls.push(`--font-sans:${FONT_PRESET_VALUES[tokens.fontPreset]}`);
+	}
+	if (tokens.maxWidth && tokens.maxWidth in SITE_WIDTH_VALUES) {
+		decls.push(`--max-w:${SITE_WIDTH_VALUES[tokens.maxWidth]}`);
 	}
 	return decls.join(';');
 }

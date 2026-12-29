@@ -42,6 +42,8 @@
 	import InlineText from './InlineText.svelte';
 	import CustomBlockRenderer from './CustomBlockRenderer.svelte';
 	import FormRenderer from './FormRenderer.svelte';
+	import SiteHeaderBar from './SiteHeaderBar.svelte';
+	import SiteFooterBar from './SiteFooterBar.svelte';
 	import type { CustomSiteDataContext } from '../custom-blocks.js';
 
 	interface Props {
@@ -691,7 +693,52 @@
 					</div>
 				{/if}
 			{/if}
-			{#if block.type === 'hero'}
+			{#if block.type === 'header'}
+				<SiteHeaderBar
+					variant={block.variant}
+					brandName={block.brandName || siteData.brand?.name || 'Noruj CMS'}
+					logoUrl={block.logoUrl || siteData.brand?.logoUrl || ''}
+					logoDarkUrl={block.logoUrl ? '' : (siteData.brand?.logoDarkUrl ?? '')}
+					logoAlt={siteData.brand?.logoAlt || block.brandName || siteData.brand?.name || ''}
+					logoMode={block.logoUrl ? 'both' : (siteData.brand?.logoMode ?? 'monogram')}
+					logoVariant={siteData.brand?.logoVariant === 'f' ? 'f' : 'n'}
+					logoTone={siteData.brand?.logoTone === 'dark' ? 'dark' : 'accent'}
+					navItems={block.useSiteNav && siteData.navLinks && siteData.navLinks.length > 0 ? siteData.navLinks : block.navItems}
+					currentPath={siteData.currentPath ?? '/'}
+					secondaryLabel={block.secondaryLabel}
+					secondaryHref={block.secondaryHref}
+					primaryLabel={block.primaryLabel}
+					primaryHref={block.primaryHref}
+					showThemeToggle={block.showThemeToggle}
+					showSearch={block.showSearch}
+					sticky={block.sticky}
+					showBackdrop={block.showBackdrop}
+					showBorder={block.showBorder}
+					{previewMode}
+					onToggleTheme={siteData.onToggleTheme}
+				/>
+			{:else if block.type === 'footer'}
+				<SiteFooterBar
+					variant={block.variant}
+					brandName={block.brandName || siteData.brand?.name || 'Your Brand'}
+					logoUrl={siteData.brand?.logoUrl ?? ''}
+					logoDarkUrl={siteData.brand?.logoDarkUrl ?? ''}
+					logoAlt={siteData.brand?.logoAlt || block.brandName || siteData.brand?.name || ''}
+					logoMode={siteData.brand?.logoMode ?? 'monogram'}
+					logoVariant={siteData.brand?.logoVariant === 'f' ? 'f' : 'n'}
+					logoTone={siteData.brand?.logoTone === 'dark' ? 'dark' : 'accent'}
+					tagline={block.tagline || siteData.brand?.tagline || ''}
+					copyright={block.copyright}
+					rightNote={block.rightNote}
+					showSocial={block.showSocial}
+					showTopBorder={block.showTopBorder}
+					showWatermark={block.showWatermark}
+					socialItems={siteData.socialItems ?? []}
+					columns={block.columns}
+					flatLinks={siteData.navLinks ?? []}
+					{previewMode}
+				/>
+			{:else if block.type === 'hero'}
 				<div
 					class={[
 						'mx-auto w-full max-w-[var(--max-w,1200px)] px-5 sm:px-8',

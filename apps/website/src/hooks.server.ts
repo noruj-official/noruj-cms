@@ -1,4 +1,4 @@
-import { building } from "$app/env";
+import { building, dev } from "$app/env";
 import { redirect } from "@sveltejs/kit";
 import type { Handle, HandleServerError } from "@sveltejs/kit/hooks";
 import { getCmsBaseUrl } from "#lib/server/cms-url";
@@ -48,7 +48,7 @@ function normalizePath(pathname: string): string {
 async function getCmsRedirects(locals: App.Locals): Promise<{ rules: SiteRedirectRule[]; integrations: PublicIntegrationPolicy[] }> {
 	if (building) return { rules: [], integrations: [] };
 	const now = Date.now();
-	if (cachedSite && cachedSite.expiresAt > now) {
+	if (!dev && cachedSite && cachedSite.expiresAt > now) {
 		if (cachedSite.site) locals.site = cachedSite.site;
 		return { rules: cachedSite.rules, integrations: cachedSite.integrations };
 	}
@@ -127,8 +127,6 @@ export const handle: Handle = async ({ event, resolve }) => {
 			const target = match.toPath.startsWith("/") ? `${match.toPath}${event.url.search}` : match.toPath;
 			redirect(match.statusCode, target);
 		}
-		const old = /^\/(?:projects|experiments|journal)(\/[^/]+)?\/?$/.exec(event.url.pathname);
-		if (old) redirect(308, "/studio" + (old[1] ?? "") + event.url.search);
 	}
 
 	const ssrTheme = event.locals.site?.theme;

@@ -48,7 +48,6 @@ export const load: LayoutServerLoad = async ({ locals, url }) => {
 				p.showInNav &&
 				p.slug &&
 				p.slug !== "home" &&
-				p.slug !== "about" &&
 				!CUSTOM_CHROME_SLUGS.has(p.slug),
 		)
 		.sort((a, b) => a.sortOrder - b.sortOrder);

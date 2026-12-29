@@ -107,7 +107,7 @@
 			<input
 				type="search"
 				bind:value={searchQuery}
-				placeholder={view === 'blocks' ? 'Search 19 blocks…' : 'Search section presets…'}
+				placeholder={view === 'blocks' ? `Search ${BLOCK_CATALOG.length} blocks…` : 'Search section presets…'}
 				class="w-full rounded-lg border border-border bg-surface py-1.5 pr-3 pl-8 text-xs text-text placeholder:text-muted/60 focus:border-accent focus:outline-none"
 			/>
 		</div>
@@ -182,7 +182,14 @@
 								>
 									<GripVertical size={13} class="pointer-events-none mt-0.5 shrink-0 text-muted/40 transition-colors group-hover:text-accent" aria-hidden="true" />
 									<span class="pointer-events-none min-w-0 flex-1">
-										<span class="block text-xs font-semibold text-text">{entry.label}</span>
+										<span class="flex items-center gap-1.5 text-xs font-semibold text-text">
+											<span>{entry.label}</span>
+											{#if entry.type === 'header' || entry.type === 'footer'}
+												<span class="rounded bg-accent-soft px-1.5 py-0.5 font-mono text-[9px] font-medium text-accent">
+													Global
+												</span>
+											{/if}
+										</span>
 										<span class="mt-0.5 block text-[11px] leading-snug text-muted">{entry.description}</span>
 									</span>
 									<Plus size={13} class="pointer-events-none mt-0.5 shrink-0 text-muted/40 transition-colors group-hover:text-accent" aria-hidden="true" />

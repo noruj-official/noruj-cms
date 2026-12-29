@@ -24,7 +24,8 @@ const designTokensSchema = z
 		surfaceColor: z.string().regex(/^#[0-9a-fA-F]{3,8}$/).optional(),
 		textColor: z.string().regex(/^#[0-9a-fA-F]{3,8}$/).optional(),
 		radius: z.enum(['none', 'sm', 'md', 'lg', 'xl']).optional(),
-		fontPreset: z.enum(['default', 'sans', 'serif', 'mono']).optional()
+		fontPreset: z.enum(['default', 'sans', 'serif', 'mono']).optional(),
+		maxWidth: z.enum(['narrow', 'standard', 'wide', 'xl', 'full']).optional()
 	})
 	.strict();
 

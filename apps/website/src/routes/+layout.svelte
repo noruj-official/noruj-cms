@@ -9,8 +9,10 @@
 	import BrandMark from "#ui/components/BrandMark.svelte";
 	import PageBlocks from "#ui/components/PageBlocks.svelte";
 	import Sheet from "#ui/components/Sheet.svelte";
+	import SiteHeaderBar from "#ui/components/SiteHeaderBar.svelte";
+	import SiteFooterBar from "#ui/components/SiteFooterBar.svelte";
 	import type { CustomSiteDataContext } from "#ui/custom-blocks.js";
-	import { themeColorForMode } from "#ui/theme.js";
+	import { designTokensToStyle, themeColorForMode } from "#ui/theme.js";
 	import UiTooltip from "#lib/components/UiTooltip.svelte";
 	import { afterNavigate, onNavigate } from "$app/navigation";
 	import "@fontsource/instrument-serif/400.css";
@@ -104,6 +106,18 @@
 		const root = document.documentElement;
 		root.dataset.accent = siteTheme.accent;
 		root.dataset.template = siteTheme.template;
+		const tokenStyle = designTokensToStyle(siteTheme.designTokens);
+		for (const key of ["--accent", "--bg", "--surface", "--text", "--radius", "--font-sans", "--max-w"]) {
+			root.style.removeProperty(key);
+		}
+		if (tokenStyle) {
+			for (const decl of tokenStyle.split(";")) {
+				const idx = decl.indexOf(":");
+				if (idx > 0) {
+					root.style.setProperty(decl.slice(0, idx), decl.slice(idx + 1));
+				}
+			}
+		}
 		try {
 			localStorage.setItem("noruj-cms-accent", siteTheme.accent);
 			localStorage.setItem("noruj-cms-template", siteTheme.template);
@@ -204,6 +218,31 @@
 	{#if hasCustomHeader && data.customHeader}
 		<header class="site-header site-header-custom">
 			<PageBlocks blocks={data.customHeader.blocks} siteData={chromeSiteData} />
+		</header>
+	{:else if header.variant && header.variant !== "classic"}
+		<header class={["w-full", header.sticky && "sticky top-0 z-40"]}>
+			<SiteHeaderBar
+				variant={header.variant}
+				brandName={brand.name}
+				logoUrl={brand.logoUrl}
+				logoDarkUrl={brand.logoDarkUrl}
+				logoAlt={logoAltText}
+				logoMode={brand.logoMode}
+				logoVariant={brand.logoVariant}
+				logoTone={brand.logoTone}
+				navItems={navLinks}
+				currentPath={page.url.pathname}
+				secondaryLabel={header.secondaryLabel}
+				secondaryHref={header.secondaryHref}
+				primaryLabel={header.ctaLabel}
+				primaryHref={header.ctaHref}
+				showThemeToggle={header.showThemeToggle}
+				showSearch={header.showSearch}
+				sticky={false}
+				showBackdrop={true}
+				showBorder={header.showBorder}
+				onToggleTheme={toggleTheme}
+			/>
 		</header>
 	{:else}
 	<header class="site-header">
@@ -357,8 +396,28 @@
 	</main>
 
 	{#if hasCustomFooter && data.customFooter}
-		<footer class="site-footer">
+		<footer class="site-footer site-footer-custom">
 			<PageBlocks blocks={data.customFooter.blocks} siteData={chromeSiteData} />
+		</footer>
+	{:else if footer.variant && footer.variant !== "classic"}
+		<footer class="w-full">
+			<SiteFooterBar
+				variant={footer.variant}
+				brandName={brand.name}
+				logoUrl={brand.logoUrl}
+				logoDarkUrl={brand.logoDarkUrl}
+				logoAlt={logoAltText}
+				logoMode={brand.logoMode}
+				logoVariant={brand.logoVariant}
+				logoTone={brand.logoTone}
+				tagline={footerTagline}
+				copyright={footer.copyright}
+				rightNote={footer.rightNote}
+				showSocial={footer.showSocial}
+				showTopBorder={footer.showTopBorder}
+				socialItems={socialItems}
+				flatLinks={footerLinks.length > 0 ? footerLinks : navLinks}
+			/>
 		</footer>
 	{:else}
 	<footer class="site-footer">
