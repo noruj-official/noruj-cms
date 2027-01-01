@@ -1,4 +1,4 @@
-import { journalHref, publicRoute } from "#lib/shared/journal";
+import { resolveAliasHref } from "#lib/shared/collections";
 import { error } from "@sveltejs/kit";
 import { getCmsBaseUrl } from "#lib/server/cms-url";
 import type { LabEntrySummary, LabEntryView, SitemapEntry } from "#lib/server/studio";
@@ -20,6 +20,9 @@ export interface SiteRouteItem {
 	icon: string;
 	sortOrder: number;
 	visibleInNav: boolean;
+	layout?: "grid" | "list";
+	showCategoryFilters?: boolean;
+	previousSlugs?: string[];
 	postCount?: number;
 }
 
@@ -154,19 +157,25 @@ function sanitizeSitePageSummary(raw: unknown): SitePageSummary | null {
 	};
 }
 
-export function sanitizeSitePageRecord(raw: unknown): SitePageRecord | null {
+export function sanitizeSitePageRecord(raw: unknown, routes: SiteRouteItem[] = []): SitePageRecord | null {
 	const summary = sanitizeSitePageSummary(raw);
 	if (!summary || !raw || typeof raw !== "object") return null;
 	const obj = raw as Record<string, unknown>;
 	const blocks = sanitizePageBlocks(obj.blocks);
-	for (const block of blocks) {
-		if (block.type === "hero" || block.type === "header") {
-			block.primaryHref = journalHref(block.primaryHref);
-			block.secondaryHref = journalHref(block.secondaryHref);
-		}
-		if (block.type === "header" || block.type === "footer") {
-			const links = block.type === "header" ? block.navItems : block.columns.flatMap((column) => column.links);
-			for (const link of links) link.href = journalHref(link.href);
+	if (routes.length > 0) {
+		for (const block of blocks) {
+			if (block.type === "hero" || block.type === "header" || block.type === "cta") {
+				if ("primaryHref" in block && typeof block.primaryHref === "string") {
+					block.primaryHref = resolveAliasHref(block.primaryHref, routes);
+				}
+				if ("secondaryHref" in block && typeof block.secondaryHref === "string") {
+					block.secondaryHref = resolveAliasHref(block.secondaryHref, routes);
+				}
+			}
+			if (block.type === "header" || block.type === "footer") {
+				const links = block.type === "header" ? block.navItems : block.columns.flatMap((column) => column.links);
+				for (const link of links) link.href = resolveAliasHref(link.href, routes);
+			}
 		}
 	}
 	return {
@@ -214,7 +223,7 @@ export async function fetchCmsSite(): Promise<CmsSiteData> {
 			customHeader?: unknown;
 			customFooter?: unknown;
 		};
-		const routes = (data.routes ?? []).map(publicRoute);
+		const routes = data.routes ?? [];
 		// Navigation is strictly driven by CMS-managed Pages (status: published, showInNav: true)
 		// appended in +layout.server.ts, plus custom links configured on Global Header (_header).
 		const navLinks: NavLinkItem[] = [{ href: "/", label: "Home" }];
@@ -232,7 +241,32 @@ export async function fetchCmsSite(): Promise<CmsSiteData> {
 		const template: SiteTemplateId = isSiteTemplate(data.theme?.template)
 			? data.theme.template
 			: DEFAULT_SITE_TEMPLATE;
-		const content = resolveSiteContentAssets(sanitizeSiteContent(data.content), baseUrl);
+		const rawContent = resolveSiteContentAssets(sanitizeSiteContent(data.content), baseUrl);
+		const content: SiteContent =
+			routes.length > 0
+				? {
+						...rawContent,
+						header: {
+							...rawContent.header,
+							ctaHref: resolveAliasHref(rawContent.header.ctaHref, routes),
+							secondaryHref: resolveAliasHref(rawContent.header.secondaryHref, routes),
+							announcementHref: resolveAliasHref(rawContent.header.announcementHref, routes),
+						},
+						footer: {
+							...rawContent.footer,
+							links: rawContent.footer.links.map((link) => ({
+								...link,
+								href: resolveAliasHref(link.href, routes),
+							})),
+						},
+						home: {
+							...rawContent.home,
+							primaryCtaHref: resolveAliasHref(rawContent.home.primaryCtaHref, routes),
+							secondaryCtaHref: resolveAliasHref(rawContent.home.secondaryCtaHref, routes),
+							startHereHref: resolveAliasHref(rawContent.home.startHereHref, routes),
+						},
+					}
+				: rawContent;
 		const redirects = Array.isArray(data.redirects)
 			? data.redirects.filter(
 					(r): r is SiteRedirectRule =>
@@ -278,10 +312,10 @@ export async function fetchCmsSite(): Promise<CmsSiteData> {
 						.filter((item) => Boolean(item.id))
 				: [],
 			...(data.customHeader !== undefined
-				? { customHeader: data.customHeader === null ? null : sanitizeSitePageRecord(data.customHeader) }
+				? { customHeader: data.customHeader === null ? null : sanitizeSitePageRecord(data.customHeader, routes) }
 				: {}),
 			...(data.customFooter !== undefined
-				? { customFooter: data.customFooter === null ? null : sanitizeSitePageRecord(data.customFooter) }
+				? { customFooter: data.customFooter === null ? null : sanitizeSitePageRecord(data.customFooter, routes) }
 				: {}),
 		};
 	} catch (cause) {
@@ -304,7 +338,7 @@ export async function fetchCmsSitePages(): Promise<SitePageSummary[]> {
 	}
 }
 
-export async function fetchCmsSitePage(slug: string): Promise<SitePageRecord | null> {
+export async function fetchCmsSitePage(slug: string, routes: SiteRouteItem[] = []): Promise<SitePageRecord | null> {
 	const cleanSlug = slug.trim();
 	if (!cleanSlug) return null;
 	let res: Response;
@@ -325,7 +359,7 @@ export async function fetchCmsSitePage(slug: string): Promise<SitePageRecord | n
 	const data = (await res.json()) as { page?: unknown } | Record<string, unknown>;
 	const rawPage =
 		data && typeof data === "object" && "page" in data ? (data as { page?: unknown }).page : data;
-	return sanitizeSitePageRecord(rawPage);
+	return sanitizeSitePageRecord(rawPage, routes);
 }
 
 export async function fetchCmsStudioFeed(opts: {
@@ -428,7 +462,7 @@ export async function fetchCmsSitemap(): Promise<{
 					}))
 			: [];
 		return {
-			routes: (data.routes ?? []).map(publicRoute),
+			routes: data.routes ?? [],
 			entries: (data.entries ?? []).map((e) => {
 				const publishedAt = toSafeDate(e.publishedAt);
 				const updatedAt = toSafeDate(e.updatedAt, publishedAt);

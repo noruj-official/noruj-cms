@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { journal } from "#lib/shared/journal";
 	import ArrowUpRight from "@lucide/svelte/icons/arrow-up-right";
 	import Search from "@lucide/svelte/icons/search";
 	import X from "@lucide/svelte/icons/x";
@@ -7,6 +6,7 @@
 	import { page } from "$app/state";
 	import EntryCard from "#lib/components/EntryCard.svelte";
 	import type { LabEntrySummary } from "#lib/server/studio";
+	import { showsCategoryFilters as shouldShowCategoryFilters } from "#lib/shared/collections";
 	import { getEntryPath } from "#lib/shared/seo";
 	import { DEFAULT_TAXONOMY_LABELS, type CategoryItem, type LabCategory, type SiteContent, type TaxonomyLabels } from "#lib/shared/site";
 
@@ -15,12 +15,14 @@
 		categories,
 		category,
 		categoryLabels = DEFAULT_TAXONOMY_LABELS,
-		basePath = "/" + journal.slug,
+		basePath,
 		eyebrow = "",
-		heading = journal.label,
+		heading = "Posts",
 		headingAccent = "",
-		lead = journal.description,
+		lead = "",
 		emptyText = "",
+		layout = "grid",
+		showCategoryFilters = true,
 		youtubeEnabled = true,
 		youtubeHref = "/videos",
 	}: {
@@ -28,16 +30,20 @@
 		categories: CategoryItem[];
 		category?: LabCategory;
 		categoryLabels?: TaxonomyLabels;
-		basePath?: string;
+		basePath: string;
 		eyebrow?: string;
 		heading?: string;
 		headingAccent?: string;
 		lead?: string;
 		emptyText?: string;
+		layout?: "grid" | "list";
+		showCategoryFilters?: boolean;
 		youtubeEnabled?: boolean;
 		youtubeHref?: string;
 	} = $props();
-	let activeCategory = $derived<LabCategory | undefined>(category);
+	const showFilters = $derived(shouldShowCategoryFilters({ showCategoryFilters }));
+	// Old category bookmarks should never silently hide posts without a filter control.
+	let activeCategory = $derived<LabCategory | undefined>(showFilters ? category : undefined);
 	let search = $state("");
 
 	const categoryShortMap = $derived(
@@ -143,20 +149,22 @@
 	</a>
 {/if}
 
-<div class="videos-toolbar">
-	<nav class="pill-row" style="margin: 0;" aria-label="{heading} {categoryLabels.plural.toLowerCase()}">
-		<button type="button" class="pill" aria-current={!activeCategory ? "page" : undefined} onclick={() => selectCategory(undefined)}>
-			All <span class="pill-count tabular">{entries.length}</span>
-		</button>
-		{#each categories as cat (cat.id)}
-			{@const count = categoryCounts[cat.id] ?? 0}
-			<button type="button" class="pill" aria-current={activeCategory === cat.id ? "page" : undefined} onclick={() => selectCategory(cat.id)}>
-				{cat.short}
-				{#if count > 0}<span class="pill-count tabular">{count}</span>{/if}
+<div class={showFilters ? "videos-toolbar" : "mb-6 flex"}>
+	{#if showFilters}
+		<nav class="pill-row" style="margin: 0;" aria-label="{heading} {categoryLabels.plural.toLowerCase()}">
+			<button type="button" class="pill" aria-current={!activeCategory ? "page" : undefined} onclick={() => selectCategory(undefined)}>
+				All <span class="pill-count tabular">{entries.length}</span>
 			</button>
-		{/each}
-	</nav>
-	<label class="feed-search" style="flex: 0 1 260px;">
+			{#each categories as cat (cat.id)}
+				{@const count = categoryCounts[cat.id] ?? 0}
+				<button type="button" class="pill" aria-current={activeCategory === cat.id ? "page" : undefined} onclick={() => selectCategory(cat.id)}>
+					{cat.short}
+					{#if count > 0}<span class="pill-count tabular">{count}</span>{/if}
+				</button>
+			{/each}
+		</nav>
+	{/if}
+	<label class="feed-search" style:flex={showFilters ? "0 1 260px" : "1 1 auto"}>
 		<Search size={15} />
 		<input type="search" placeholder="Search posts…" bind:value={search} aria-label="Search posts" />
 		{#if search}
@@ -174,11 +182,34 @@
 		</p>
 	{/if}
 	{#if gridEntries.length}
-		<div class="grid">
-			{#each gridEntries as entry (entry.id)}
-				<EntryCard {entry} categoryLabel={categoryShortMap[entry.category]} />
-			{/each}
-		</div>
+		{#if layout === "list"}
+			<div class="divide-y divide-border rounded-2xl border border-border bg-surface">
+				{#each gridEntries as entry (entry.id)}
+					<a
+						href={getEntryPath(entry)}
+						class="group flex flex-wrap items-center justify-between gap-4 px-5 py-4 transition-colors hover:bg-surface-alt/50"
+					>
+						<div class="min-w-0 flex-1 space-y-1">
+							<div class="flex flex-wrap items-center gap-2">
+								<span class="badge">{categoryShortMap[entry.category] ?? entry.category}</span>
+								<span class="tabular text-xs text-muted">{formatDate(entry.publishedAt)}</span>
+							</div>
+							<h2 class="font-serif text-xl tracking-tight text-text group-hover:text-accent">{entry.title}</h2>
+							{#if entry.summary}
+								<p class="line-clamp-2 text-sm text-muted">{entry.summary}</p>
+							{/if}
+						</div>
+						<ArrowUpRight size={18} class="shrink-0 text-muted transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-accent" aria-hidden="true" />
+					</a>
+				{/each}
+			</div>
+		{:else}
+			<div class="grid">
+				{#each gridEntries as entry (entry.id)}
+					<EntryCard {entry} categoryLabel={categoryShortMap[entry.category]} />
+				{/each}
+			</div>
+		{/if}
 	{/if}
 {:else}
 	<div class="lab-panel" role="status" style="text-align: center; padding: 2.5rem 1.5rem;">

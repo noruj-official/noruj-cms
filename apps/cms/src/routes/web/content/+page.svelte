@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { ExternalLink, Eye, FilePlus2, FileText, Globe, Search, Tag, Trash2 } from '@lucide/svelte';
+	import { ExternalLink, Eye, FilePlus2, FileText, FolderKanban, Globe, Search, Tag, Trash2 } from '@lucide/svelte';
 	import { untrack } from 'svelte';
 	import { flip } from 'svelte/animate';
 	import { cubicOut } from 'svelte/easing';
 	import { api } from '#lib/api.js';
 	import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
-	import { DEFAULT_TAXONOMY_LABELS, type LabCategory, type LabEntryView } from '#lib/lab.js';
+	import { DEFAULT_TAXONOMY_LABELS, type LabCategory, type LabEntryView, type SiteRouteView } from '#lib/lab.js';
 	import type { Page } from '#lib/schemas.js';
 	import { workspace } from '#lib/workspace.svelte.js';
 	import type { PageProps } from './$types';
@@ -20,8 +20,12 @@
 
 	let entries = $state<LabEntryView[]>(untrack(() => data.entries));
 	const categories = $derived<LabCategory[]>(data.categories);
+	const routes = $derived<SiteRouteView[]>(data.routes ?? []);
+	const collectionRoutes = $derived(routes.filter((r) => r.kind === 'collection' || r.kind === 'page'));
+	const routeMap = $derived(Object.fromEntries(routes.map((r) => [r.id, r])));
 	let search = $state('');
 	let statusFilter = $state<'all' | 'published' | 'draft'>('all');
+	let routeFilter = $state<string>('all');
 	let errorMsg = $state('');
 	let pendingDelete = $state<LabEntryView | null>(null);
 	let busy = $state(false);
@@ -34,6 +38,7 @@
 		const q = search.trim().toLowerCase();
 		return entries.filter((e) => {
 			if (statusFilter !== 'all' && e.status !== statusFilter && !(statusFilter === 'published' && e.liveSlug)) return false;
+			if (routeFilter !== 'all' && e.routeId !== routeFilter) return false;
 			if (q && !e.title.toLowerCase().includes(q) && !e.slug.toLowerCase().includes(q)) return false;
 			return true;
 		});
@@ -118,6 +123,14 @@
 				{entries.filter((e) => e.status === 'draft').length} drafts
 			</span>
 			<a
+				href="/web/collections"
+				class="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 text-xs font-medium text-text shadow-xs transition-colors hover:border-border-strong hover:bg-surface-alt focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 focus-visible:outline-none"
+				data-testid="manage-collections-link"
+			>
+				<FolderKanban size={13} class="text-muted" aria-hidden="true" />
+				Manage Collections
+			</a>
+			<a
 				href="/web/categories"
 				class="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 text-xs font-medium text-text shadow-xs transition-colors hover:border-border-strong hover:bg-surface-alt focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 focus-visible:outline-none"
 				data-testid="manage-categories-link"
@@ -147,6 +160,18 @@
 				class="w-full rounded-xl border border-border bg-surface/80 py-2 pr-3 pl-9 text-sm text-text transition-colors focus:border-border-strong focus:ring-2 focus:ring-accent/20 focus:outline-none"
 			/>
 		</div>
+		{#if collectionRoutes.length > 1}
+			<select
+				aria-label="Filter by collection"
+				bind:value={routeFilter}
+				class="rounded-xl border border-border bg-surface px-3 py-2 text-xs font-medium text-text focus:border-border-strong focus:ring-2 focus:ring-accent/20 focus:outline-none"
+			>
+				<option value="all">All collections</option>
+				{#each collectionRoutes as r (r.id)}
+					<option value={r.id}>{r.label} (/{r.slug})</option>
+				{/each}
+			</select>
+		{/if}
 		<div class="inline-flex rounded-xl border border-border bg-surface-alt p-1">
 			{#each (['all', 'published', 'draft'] as const) as s (s)}
 				<button
@@ -218,7 +243,7 @@
 								</span>
 							{/if}
 						</div>
-						<p class="mt-0.5 truncate font-mono text-[11px] text-muted">/{entry.routeSlug ?? 'lab'}/{entry.slug}</p>
+						<p class="mt-0.5 truncate font-mono text-[11px] text-muted">/{entry.routeSlug ?? routeMap[entry.routeId]?.slug ?? entry.routeId ?? 'studio'}/{entry.slug}</p>
 					</div>
 					<div class="flex flex-wrap items-center gap-2">
 						{#if entry.sourcePageId}
@@ -247,7 +272,7 @@
 						</button>
 						{#if entry.status === 'published' || entry.liveSlug}
 							<a
-								href="{data.siteUrl}/{entry.liveRouteSlug ?? entry.routeSlug ?? 'lab'}/{entry.liveSlug ?? entry.slug}"
+								href="{data.siteUrl}/{entry.liveRouteSlug ?? entry.routeSlug ?? routeMap[entry.routeId]?.slug ?? entry.routeId ?? 'studio'}/{entry.liveSlug ?? entry.slug}"
 								target="_blank"
 								rel="noopener noreferrer"
 								class="inline-flex items-center gap-1 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium hover:bg-surface-alt"
@@ -274,7 +299,7 @@
 <ConfirmDialog
 	open={Boolean(pendingDelete)}
 	title="Delete Studio post?"
-	message={pendingDelete ? `“${pendingDelete.title}” will be removed from ${data.siteHost}/lab.` : ''}
+	message={pendingDelete ? `“${pendingDelete.title}” will be removed from ${data.siteHost}/${pendingDelete.routeSlug ?? routeMap[pendingDelete.routeId]?.slug ?? pendingDelete.routeId ?? 'studio'}.` : ''}
 	confirmLabel="Delete"
 	danger
 	{busy}

@@ -34,7 +34,13 @@
 	const path = $derived(page.url.pathname);
 
 	function isTabActive(href: string, currentPath: string): boolean {
-		if (href === '/web/content' && (currentPath === '/web/categories' || currentPath.startsWith('/web/categories/'))) {
+		if (
+			href === '/web/content' &&
+			(currentPath === '/web/categories' ||
+				currentPath.startsWith('/web/categories/') ||
+				currentPath === '/web/collections' ||
+				currentPath.startsWith('/web/collections/'))
+		) {
 			return true;
 		}
 		return currentPath === href || currentPath.startsWith(`${href}/`);

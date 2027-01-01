@@ -52,7 +52,9 @@ export const RESERVED_SITE_SLUGS = new Set([
 	'security',
 	'well-known',
 	'static',
-	'assets'
+	'assets',
+	'search',
+	'home'
 ]);
 
 export const siteRouteSlugSchema = z
@@ -65,6 +67,7 @@ export const siteRouteSlugSchema = z
 	.refine((v) => !RESERVED_SITE_SLUGS.has(v), 'That slug is reserved');
 
 export const siteRouteKindSchema = z.enum(['collection', 'page', 'builtin']);
+export const siteRouteLayoutSchema = z.enum(['grid', 'list']);
 
 export const siteRouteInputSchema = z.object({
 	id: z.string().trim().min(1).max(60).optional(),
@@ -74,11 +77,15 @@ export const siteRouteInputSchema = z.object({
 	kind: siteRouteKindSchema.default('collection'),
 	icon: z.string().trim().max(30).default('globe'),
 	sortOrder: z.number().int().min(0).default(0),
-	visibleInNav: z.boolean().default(true)
+	visibleInNav: z.boolean().default(true),
+	layout: siteRouteLayoutSchema.optional(),
+	showCategoryFilters: z.boolean().optional(),
+	previousSlugs: z.array(siteRouteSlugSchema).max(20).optional()
 });
 
 export type SiteRouteInput = z.infer<typeof siteRouteInputSchema>;
 export type SiteRouteKind = z.infer<typeof siteRouteKindSchema>;
+export type SiteRouteLayout = z.infer<typeof siteRouteLayoutSchema>;
 
 export interface SiteRouteView {
 	id: string;
@@ -89,6 +96,9 @@ export interface SiteRouteView {
 	icon: string;
 	sortOrder: number;
 	visibleInNav: boolean;
+	layout?: SiteRouteLayout;
+	showCategoryFilters?: boolean;
+	previousSlugs?: string[];
 	postCount?: number;
 }
 

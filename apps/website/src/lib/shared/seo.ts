@@ -1,4 +1,3 @@
-import { journal } from "./journal.ts";
 import { SITE } from "./site.ts";
 
 export function escapeXml(value: string): string {
@@ -27,12 +26,12 @@ export function formatCanonicalUrl(pathname: string, baseUrl: string = SITE.url)
 }
 
 export function getEntryRouteSlug(entry: { routeSlug?: string | null; routeId?: string | null }): string {
-	const candidate = (entry.routeSlug || entry.routeId || "studio").trim().replace(/^\/+|\/+$/g, "");
-	return !candidate || candidate === journal.id ? journal.slug : candidate;
+	return (entry.routeSlug || entry.routeId || "").trim().replace(/^\/+|\/+$/g, "");
 }
 
 export function getEntryPath(entry: { slug: string; routeSlug?: string | null; routeId?: string | null }): string {
-	return `/${getEntryRouteSlug(entry)}/${entry.slug}`;
+	const routeSlug = getEntryRouteSlug(entry);
+	return routeSlug ? `/${routeSlug}/${entry.slug}` : `/${entry.slug}`;
 }
 
 export function truncateDescription(text: string, maxLength = 160): string {

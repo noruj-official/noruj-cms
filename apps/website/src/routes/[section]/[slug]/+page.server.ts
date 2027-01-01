@@ -1,4 +1,4 @@
-import { resolveCollection } from "#lib/shared/journal";
+import { resolveCollection } from "#lib/shared/collections";
 import { getCmsBaseUrl } from "#lib/server/cms-url";
 import { error, redirect } from "@sveltejs/kit";
 import { fetchCmsStudioEntryBySlug, hydrateDates, type RawDates } from "#lib/server/cms-api";

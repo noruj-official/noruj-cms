@@ -36,9 +36,9 @@ test("seo helpers escape XML, normalize URLs, and resolve canonical entry paths"
 	assert.equal(formatCanonicalUrl("/studio/", "https://example.com"), "https://example.com/studio");
 	assert.equal(getEntryRouteSlug({ routeSlug: "blog", routeId: "custom-1" }), "blog");
 	assert.equal(getEntryRouteSlug({ routeSlug: null, routeId: "notes" }), "notes");
-	assert.equal(getEntryRouteSlug({}), "journal");
+	assert.equal(getEntryRouteSlug({}), "");
 	assert.equal(getEntryPath({ slug: "esp32-power", routeSlug: "builds" }), "/builds/esp32-power");
-	assert.equal(getEntryPath({ slug: "esp32-power" }), "/journal/esp32-power");
+	assert.equal(getEntryPath({ slug: "esp32-power" }), "/esp32-power");
 	assert.equal(truncateDescription("Short summary"), "Short summary");
 	const longText = "A very long description ".repeat(12);
 	const truncated = truncateDescription(longText, 80);

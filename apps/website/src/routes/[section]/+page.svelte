@@ -2,6 +2,7 @@
 	import { contentWidth } from "#ui/content-width.js";
 	import StudioFeed from "#lib/components/StudioFeed.svelte";
 	import Seo from "#lib/components/Seo.svelte";
+	import { showsCategoryFilters } from "#lib/shared/collections";
 	import { getEntryPath } from "#lib/shared/seo";
 	import { SITE } from "#lib/shared/site";
 	import { buildFaqJsonLd } from "#ui/blocks.js";
@@ -89,7 +90,7 @@
 			brand: data.brand,
 			navLinks: data.navLinks,
 			youtubeUrl: data.youtubeUrl,
-			currentPath: `/${data.customPage.slug === "_blog" ? "studio" : data.customPage.slug}`,
+			currentPath: `/${data.customPage.slug}`,
 			entries: data.entries,
 			videos: data.videoCatalog?.videos ?? [],
 			shorts: data.videoCatalog?.shorts ?? [],
@@ -150,6 +151,8 @@
 				headingAccent=""
 				lead={description}
 				emptyText={siteContent?.lab?.emptyText?.trim() || ""}
+				layout={data.route.layout ?? "grid"}
+				showCategoryFilters={showsCategoryFilters(data.route)}
 				youtubeEnabled={data.youtube?.enabled !== false}
 				youtubeHref={`/${data.youtube?.routeSlug || "videos"}`}
 			/>

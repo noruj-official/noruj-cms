@@ -1,15 +1,28 @@
 <script lang="ts">
 	import { page } from "$app/state";
 	import Seo from "#lib/components/Seo.svelte";
-	import { journal } from "#lib/shared/journal";
 	import { SITE } from "#lib/shared/site";
 
 	type ErrorSiteContent = {
 		brand?: { name?: string };
 	};
+	type ErrorRoute = {
+		slug: string;
+		label: string;
+		kind: string;
+		visibleInNav?: boolean;
+	};
 
 	const siteContent = $derived(
 		(page.data as { siteContent?: ErrorSiteContent } | undefined)?.siteContent,
+	);
+	const routes = $derived(
+		((page.data as { routes?: ErrorRoute[] } | undefined)?.routes) ?? [],
+	);
+	const primaryCollection = $derived(
+		routes.find((r) => r.kind === "collection" && r.visibleInNav !== false) ??
+			routes.find((r) => r.kind === "collection") ??
+			null,
 	);
 	const brandName = $derived(siteContent?.brand?.name?.trim() || SITE.name);
 	const isNotFound = $derived(page.status === 404);
@@ -30,6 +43,8 @@
 	</p>
 	<div class="btn-row mt-6 justify-center">
 		<a href="/" class="btn btn-primary">Back to home</a>
-		<a href="/{journal.slug}" class="btn">{journal.label}</a>
+		{#if primaryCollection}
+			<a href="/{primaryCollection.slug}" class="btn">{primaryCollection.label}</a>
+		{/if}
 	</div>
 </section>

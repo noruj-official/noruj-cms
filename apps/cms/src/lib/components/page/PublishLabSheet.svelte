@@ -43,7 +43,7 @@
 	let title = $state('');
 	let slug = $state('');
 	let slugTouched = $state(false);
-	let routeId = $state('lab');
+	let routeId = $state('studio');
 	let category = $state('ai');
 	let summary = $state('');
 	let problem = $state('');
@@ -76,12 +76,12 @@
 		publishableRoutes.map((r) => ({ value: r.id, label: `${r.label} (/${r.slug})` }))
 	);
 	const activeRouteSlug = $derived(
-		siteRoutes.find((r) => r.id === routeId)?.slug ?? linkedEntry?.routeSlug ?? 'lab'
+		siteRoutes.find((r) => r.id === routeId)?.slug ?? linkedEntry?.routeSlug ?? 'studio'
 	);
 	const categoryOptions = $derived(categories.map((c) => ({ value: c.id, label: c.label })));
 	const livePath = $derived(
 		linkedEntry && (linkedEntry.status === 'published' || linkedEntry.liveSlug)
-			? `/${linkedEntry.liveRouteSlug ?? linkedEntry.routeSlug ?? 'lab'}/${linkedEntry.liveSlug ?? linkedEntry.slug}`
+			? `/${linkedEntry.liveRouteSlug ?? linkedEntry.routeSlug ?? 'studio'}/${linkedEntry.liveSlug ?? linkedEntry.slug}`
 			: null
 	);
 	const liveUrl = $derived(livePath ? `${page.data.siteUrl}${livePath}` : null);
@@ -118,7 +118,7 @@
 		title = e.title;
 		slug = e.slug;
 		slugTouched = true;
-		routeId = e.routeId || 'lab';
+		routeId = e.routeId || 'studio';
 		category = e.category;
 		summary = e.summary;
 		problem = e.problem;
@@ -160,7 +160,7 @@
 				title = pageTitle || 'Untitled Page';
 				slug = slugifyLabTitle(title);
 				slugTouched = false;
-				routeId = publishableRoutes[0]?.id ?? 'lab';
+				routeId = publishableRoutes[0]?.id ?? 'studio';
 				category = categories[0]?.id ?? '';
 				summary = '';
 				problem = '';

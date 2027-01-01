@@ -864,7 +864,7 @@ export const MCP_TOOLS: McpToolDef[] = [
 	},
 	{
 		name: 'site_routes_upsert',
-		description: 'Create or update a top-level site route (collection, page, or builtin).',
+		description: 'Create or update a top-level site route (collection, page, or builtin), including listing layout, category filter visibility, and previous slug aliases.',
 		inputSchema: {
 			type: 'object',
 			properties: {
@@ -875,7 +875,10 @@ export const MCP_TOOLS: McpToolDef[] = [
 				kind: { type: 'string', enum: ['collection', 'page', 'builtin'] },
 				icon: { type: 'string' },
 				sortOrder: { type: 'number' },
-				visibleInNav: { type: 'boolean' }
+				visibleInNav: { type: 'boolean' },
+				layout: { type: 'string', enum: ['grid', 'list'] },
+				showCategoryFilters: { type: 'boolean' },
+				previousSlugs: { type: 'array', items: { type: 'string' } }
 			},
 			required: ['slug', 'label'],
 			additionalProperties: false

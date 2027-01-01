@@ -5,10 +5,10 @@ import { treeUsesLiveData } from "#ui/custom-blocks.js";
 import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ setHeaders, parent }) => {
-	const { siteContent, youtube, previewPage } = await parent();
+	const { siteContent, youtube, previewPage, routes } = await parent();
 	const [{ entries: latest, categories, categoryLabels }, publishedHome] = await Promise.all([
 		fetchCmsStudioFeed({ limit: 12 }),
-		fetchCmsSitePage("home"),
+		fetchCmsSitePage("home", routes),
 	]);
 
 	const homePage = previewPage?.slug === "home" ? previewPage : publishedHome && !isSeededHome(publishedHome) ? publishedHome : null;

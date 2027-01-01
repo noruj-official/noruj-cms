@@ -13,7 +13,27 @@ import {
 	type SitePageSummary
 } from '#ui/blocks.js';
 import { CUSTOM_CHROME_SLUGS } from '#ui/custom-blocks.js';
+import { readRouteSettingsMap } from './lab.js';
 import { WEB_PROJECT_SYSTEM_KEY, ensureWebProject, syncWebProjectRows } from './web-project.js';
+
+async function findRouteSlugCollision(db: D1Database, slug: string): Promise<string | null> {
+	const normalized = slug.trim().toLowerCase();
+	if (!normalized || CUSTOM_CHROME_SLUGS.has(normalized)) return null;
+	const route = await db
+		.prepare(`SELECT id, slug FROM site_routes WHERE LOWER(slug) = ?1 LIMIT 1`)
+		.bind(normalized)
+		.first<{ id: string; slug: string }>();
+	if (route) {
+		return `Slug "${normalized}" conflicts with an existing route or collection.`;
+	}
+	const settingsMap = await readRouteSettingsMap(db, { required: true });
+	for (const settings of Object.values(settingsMap)) {
+		if (settings.previousSlugs?.includes(normalized)) {
+			return `Slug "${normalized}" conflicts with a collection alias.`;
+		}
+	}
+	return null;
+}
 
 export type PublicSitemapPage = {
 	slug: string;
@@ -289,6 +309,11 @@ export async function createSitePage(
 		};
 	}
 
+	const routeCollision = await findRouteSlugCollision(db, slug);
+	if (routeCollision) {
+		return { ok: false, status: 409, error: routeCollision };
+	}
+
 	const now = Date.now();
 	const id = crypto.randomUUID();
 	const status: PageStatus = input.status === 'published' ? 'published' : 'draft';
@@ -428,6 +453,10 @@ export async function updateSitePage(
 					status: 409,
 					error: `A page with slug "${nextSlug}" already exists.`
 				};
+			}
+			const routeCollision = await findRouteSlugCollision(db, nextSlug);
+			if (routeCollision) {
+				return { ok: false, status: 409, error: routeCollision };
 			}
 		}
 	}

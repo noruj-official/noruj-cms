@@ -1,7 +1,9 @@
 import { error } from '@sveltejs/kit';
 import { docToMarkdown } from '#lib/markdown.js';
+import { publicSiteOwnerEmail } from '#lib/server/public-owner.js';
 import { sanitizePageBlocks, sanitizePageSeo, type PageBlock, type SitePageSeo } from '#ui/blocks.js';
 import {
+	RESERVED_SITE_SLUGS,
 	resolveLabCostInr,
 	slugifyLabTitle,
 	type CategoryInput,
@@ -15,6 +17,7 @@ import {
 	type LabPublishInput,
 	type SiteRouteInput,
 	type SiteRouteKind,
+	type SiteRouteLayout,
 	type SiteRouteView
 } from '#lib/lab.js';
 
@@ -180,7 +183,139 @@ function toLabEntryView(row: LabEntryRow): LabEntryView {
 	};
 }
 
-function toSiteRouteView(row: SiteRouteRow): SiteRouteView {
+type StoredRouteSettings = {
+	layout?: SiteRouteLayout;
+	showCategoryFilters?: boolean;
+	previousSlugs?: string[];
+};
+
+function sanitizeStoredRouteSettings(raw: unknown): StoredRouteSettings {
+	if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+	const obj = raw as Record<string, unknown>;
+	const layout: SiteRouteLayout = obj.layout === 'list' ? 'list' : 'grid';
+	const showCategoryFilters = obj.showCategoryFilters === false ? false : true;
+	const previousSlugs = Array.isArray(obj.previousSlugs)
+		? Array.from(
+				new Set(
+					obj.previousSlugs
+						.filter((v): v is string => typeof v === 'string')
+						.map((v) => v.trim().toLowerCase())
+						.filter((v) => /^[a-z0-9-]+$/.test(v))
+				)
+			).slice(0, 20)
+		: [];
+	return { layout, showCategoryFilters, previousSlugs };
+}
+
+function normalizePreviousSlugs(slugs: string[] | undefined, currentSlug: string): string[] {
+	if (!slugs || slugs.length === 0) return [];
+	const current = currentSlug.trim().toLowerCase();
+	const out: string[] = [];
+	const seen = new Set<string>();
+	for (const raw of slugs) {
+		const slug = raw.trim().toLowerCase();
+		if (!slug || slug === current || seen.has(slug) || !/^[a-z0-9-]+$/.test(slug)) continue;
+		seen.add(slug);
+		out.push(slug);
+		if (out.length >= 20) break;
+	}
+	return out;
+}
+
+async function readSiteContentObject(
+	db: D1Database,
+	opts: { required?: boolean } = {}
+): Promise<{ userId: string; data: Record<string, unknown> } | null> {
+	const owner = await db
+		.prepare('SELECT id FROM "user" WHERE email = ?1 COLLATE NOCASE LIMIT 1')
+		.bind(publicSiteOwnerEmail())
+		.first<{ id: string }>();
+	if (!owner) {
+		if (opts.required) throw error(500, 'Configured site owner account was not found.');
+		return null;
+	}
+	const row = await db
+		.prepare('SELECT site_content_json FROM site_settings WHERE user_id = ?1')
+		.bind(owner.id)
+		.first<{ site_content_json?: string | null }>();
+	let data: Record<string, unknown> = {};
+	if (row?.site_content_json) {
+		const parsed = JSON.parse(row.site_content_json);
+		if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+			throw error(500, 'Site settings JSON is malformed.');
+		}
+		data = parsed as Record<string, unknown>;
+	}
+	return { userId: owner.id, data };
+}
+
+export async function readRouteSettingsMap(
+	db: D1Database,
+	opts: { required?: boolean } = {}
+): Promise<Record<string, StoredRouteSettings>> {
+	const found = await readSiteContentObject(db, opts);
+	const rawMap = found?.data.collections;
+	if (!rawMap || typeof rawMap !== 'object' || Array.isArray(rawMap)) return {};
+	const result: Record<string, StoredRouteSettings> = {};
+	for (const [id, value] of Object.entries(rawMap as Record<string, unknown>)) {
+		result[id] = sanitizeStoredRouteSettings(value);
+	}
+	return result;
+}
+
+function buildRouteSettingsUpsertStmt(
+	db: D1Database,
+	ownerUserId: string,
+	routeId: string,
+	settings: StoredRouteSettings,
+	now: number
+): D1PreparedStatement {
+	const settingsJson = JSON.stringify(settings);
+	const initialJson = JSON.stringify({ collections: { [routeId]: settings } });
+	const jsonPath = `$.collections."${routeId.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+	return db
+		.prepare(
+			`INSERT INTO site_settings (user_id, site_content_json, updated_at)
+			 VALUES (?1, ?2, ?3)
+			 ON CONFLICT(user_id) DO UPDATE SET
+			   site_content_json = json_set(
+			     CASE
+			       WHEN json_type(site_settings.site_content_json) = 'object' THEN
+			         CASE
+			           WHEN json_type(site_settings.site_content_json, '$.collections') = 'object'
+			           THEN site_settings.site_content_json
+			           ELSE json_set(site_settings.site_content_json, '$.collections', json('{}'))
+			         END
+			       ELSE json('{"collections":{}}')
+			     END,
+			     ?4,
+			     json(?5)
+			   ),
+			   updated_at = excluded.updated_at`
+		)
+		.bind(ownerUserId, initialJson, now, jsonPath, settingsJson);
+}
+
+function buildRouteSettingsDeleteStmt(
+	db: D1Database,
+	ownerUserId: string,
+	routeId: string,
+	now: number
+): D1PreparedStatement {
+	const jsonPath = `$.collections."${routeId.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+	return db
+		.prepare(
+			`UPDATE site_settings
+			    SET site_content_json = json_remove(site_content_json, ?1),
+			        updated_at = ?2
+			  WHERE user_id = ?3
+			    AND json_type(site_content_json, '$.collections') = 'object'`
+		)
+		.bind(jsonPath, now, ownerUserId);
+}
+
+function toSiteRouteView(row: SiteRouteRow, settings?: StoredRouteSettings): SiteRouteView {
+	const normalized = sanitizeStoredRouteSettings(settings);
 	return {
 		id: row.id,
 		slug: row.slug,
@@ -190,6 +325,9 @@ function toSiteRouteView(row: SiteRouteRow): SiteRouteView {
 		icon: row.icon,
 		sortOrder: row.sort_order,
 		visibleInNav: Boolean(row.visible_in_nav),
+		layout: normalized.layout ?? 'grid',
+		showCategoryFilters: normalized.showCategoryFilters ?? true,
+		previousSlugs: normalizePreviousSlugs(normalized.previousSlugs, row.slug),
 		postCount: row.post_count ?? 0
 	};
 }
@@ -228,72 +366,180 @@ export async function listSiteRoutes(
 	const countWhere = opts.publishedOnly
 		? `e.route_id = r.id AND e.status = 'published'`
 		: `e.route_id = r.id`;
-	const { results } = await db
-		.prepare(
-			`SELECT r.id, r.slug, r.label, r.description, r.kind, r.icon, r.sort_order, r.visible_in_nav,
-			        (SELECT COUNT(*) FROM studio_entries e WHERE ${countWhere}) AS post_count
-			   FROM site_routes r
-			  ORDER BY r.sort_order ASC, r.label ASC`
-		)
-		.all<SiteRouteRow>();
-	return results.map(toSiteRouteView);
+	const [{ results }, settingsMap] = await Promise.all([
+		db
+			.prepare(
+				`SELECT r.id, r.slug, r.label, r.description, r.kind, r.icon, r.sort_order, r.visible_in_nav,
+				        (SELECT COUNT(*) FROM studio_entries e WHERE ${countWhere}) AS post_count
+				   FROM site_routes r
+				  ORDER BY r.sort_order ASC, r.label ASC`
+			)
+			.all<SiteRouteRow>(),
+		readRouteSettingsMap(db)
+	]);
+	return results.map((row) => toSiteRouteView(row, settingsMap[row.id]));
 }
 
 export async function upsertSiteRoute(db: D1Database, input: SiteRouteInput): Promise<SiteRouteView> {
 	const now = Date.now();
 	const id = input.id?.trim() || crypto.randomUUID();
-	const slugConflict = await db
-		.prepare(`SELECT id FROM site_routes WHERE slug = ? AND id != ?`)
-		.bind(input.slug, id)
-		.first<{ id: string }>();
-	if (slugConflict) {
-		throw error(409, `Route slug "/${input.slug}" is already in use.`);
+	const slug = input.slug.trim().toLowerCase();
+
+	if (RESERVED_SITE_SLUGS.has(slug)) {
+		throw error(400, `Slug "/${slug}" is reserved.`);
 	}
 
-	const existing = await db
-		.prepare(`SELECT id FROM site_routes WHERE id = ?`)
-		.bind(id)
-		.first<{ id: string }>();
+	const [existing, allRoutesRes, owner] = await Promise.all([
+		db
+			.prepare(`SELECT id, slug, kind FROM site_routes WHERE id = ?`)
+			.bind(id)
+			.first<{ id: string; slug: string; kind: SiteRouteKind }>(),
+		db
+			.prepare(`SELECT id, slug FROM site_routes WHERE id != ?`)
+			.bind(id)
+			.all<{ id: string; slug: string }>(),
+		readSiteContentObject(db, { required: true })
+	]);
+	if (!owner) throw error(500, 'Configured site owner account was not found.');
 
-	if (existing) {
-		await db
-			.prepare(
-				`UPDATE site_routes
-				    SET slug = ?, label = ?, description = ?, kind = ?, icon = ?, sort_order = ?, visible_in_nav = ?, updated_at = ?
-				  WHERE id = ?`
-			)
-			.bind(
-				input.slug,
-				input.label,
-				input.description,
-				input.kind,
-				input.icon,
-				input.sortOrder,
-				input.visibleInNav ? 1 : 0,
-				now,
-				id
-			)
-			.run();
-	} else {
-		await db
-			.prepare(
-				`INSERT INTO site_routes (id, slug, label, description, kind, icon, sort_order, visible_in_nav, created_at, updated_at)
-				 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-			)
-			.bind(
-				id,
-				input.slug,
-				input.label,
-				input.description,
-				input.kind,
-				input.icon,
-				input.sortOrder,
-				input.visibleInNav ? 1 : 0,
-				now,
-				now
-			)
-			.run();
+	const rawMap = owner.data.collections;
+	const settingsMap: Record<string, StoredRouteSettings> = {};
+	if (rawMap && typeof rawMap === 'object' && !Array.isArray(rawMap)) {
+		for (const [routeId, value] of Object.entries(rawMap as Record<string, unknown>)) {
+			settingsMap[routeId] = sanitizeStoredRouteSettings(value);
+		}
 	}
+
+	const activeRouteSlugs = new Set((allRoutesRes.results ?? []).map((r) => r.slug.trim().toLowerCase()));
+	if (activeRouteSlugs.has(slug)) {
+		throw error(409, `Route slug "/${slug}" is already in use.`);
+	}
+
+	const currentSettings = sanitizeStoredRouteSettings(settingsMap[id]);
+	const nextPreviousBase =
+		input.previousSlugs !== undefined
+			? input.previousSlugs
+			: (currentSettings.previousSlugs ?? []);
+	const mergedPrevious =
+		existing && existing.slug !== slug
+			? [...nextPreviousBase, existing.slug]
+			: nextPreviousBase;
+	const uniquePrevious = Array.from(
+		new Set(
+			mergedPrevious
+				.map((v) => v.trim().toLowerCase())
+				.filter((v) => v && v !== slug && /^[a-z0-9-]+$/.test(v))
+		)
+	);
+	if (uniquePrevious.length > 20) {
+		throw error(400, 'A route can have at most 20 previous slug aliases.');
+	}
+	const normalizedPrevious = uniquePrevious;
+
+	const [pagesRes, redirRes] = await Promise.all([
+		db
+			.prepare(`SELECT slug FROM site_pages WHERE user_id = ?`)
+			.bind(owner.userId)
+			.all<{ slug: string }>(),
+		db
+			.prepare(`SELECT from_path FROM site_redirects WHERE user_id = ? AND enabled = 1`)
+			.bind(owner.userId)
+			.all<{ from_path: string }>()
+	]);
+	const pageSlugs = new Set((pagesRes.results ?? []).map((p) => p.slug.trim().toLowerCase()));
+	const redirectFromPaths = new Set((redirRes.results ?? []).map((r) => r.from_path.trim().toLowerCase()));
+
+	// Validate canonical slug against other routes' aliases, static pages, and enabled redirects (never steal aliases).
+	for (const [otherId, otherSettings] of Object.entries(settingsMap)) {
+		if (otherId === id || !otherSettings.previousSlugs?.length) continue;
+		if (otherSettings.previousSlugs.includes(slug)) {
+			throw error(409, `Route slug "/${slug}" conflicts with an alias assigned to another route.`);
+		}
+	}
+	if (pageSlugs.has(slug)) {
+		throw error(409, `Route slug "/${slug}" conflicts with an existing page.`);
+	}
+	if (redirectFromPaths.has(`/${slug}`)) {
+		throw error(409, `Route slug "/${slug}" conflicts with an existing redirect rule.`);
+	}
+
+	// Validate ALL explicit/previous aliases BEFORE performing any database writes.
+	for (const alias of normalizedPrevious) {
+		if (RESERVED_SITE_SLUGS.has(alias)) {
+			throw error(400, `Alias "/${alias}" is reserved.`);
+		}
+		if (activeRouteSlugs.has(alias)) {
+			throw error(409, `Alias "/${alias}" conflicts with an active route.`);
+		}
+		if (pageSlugs.has(alias)) {
+			throw error(409, `Alias "/${alias}" conflicts with an existing page.`);
+		}
+		if (redirectFromPaths.has(`/${alias}`)) {
+			throw error(409, `Alias "/${alias}" conflicts with an existing redirect rule.`);
+		}
+		for (const [otherId, otherSettings] of Object.entries(settingsMap)) {
+			if (otherId === id || !otherSettings.previousSlugs?.length) continue;
+			if (otherSettings.previousSlugs.includes(alias)) {
+				throw error(409, `Alias "/${alias}" is already assigned to another route.`);
+			}
+		}
+	}
+
+	const nextSettings: StoredRouteSettings = {
+		layout: input.layout ?? currentSettings.layout ?? 'grid',
+		showCategoryFilters:
+			input.showCategoryFilters ?? currentSettings.showCategoryFilters ?? true,
+		previousSlugs: normalizedPrevious
+	};
+	const shouldPersistSettings =
+		input.layout !== undefined ||
+		input.showCategoryFilters !== undefined ||
+		input.previousSlugs !== undefined ||
+		Boolean(existing && existing.slug !== slug) ||
+		Boolean(settingsMap[id]);
+
+	const routeStmt = existing
+		? db
+				.prepare(
+					`UPDATE site_routes
+					    SET slug = ?, label = ?, description = ?, kind = ?, icon = ?, sort_order = ?, visible_in_nav = ?, updated_at = ?
+					  WHERE id = ?`
+				)
+				.bind(
+					slug,
+					input.label,
+					input.description,
+					input.kind,
+					input.icon,
+					input.sortOrder,
+					input.visibleInNav ? 1 : 0,
+					now,
+					id
+				)
+		: db
+				.prepare(
+					`INSERT INTO site_routes (id, slug, label, description, kind, icon, sort_order, visible_in_nav, created_at, updated_at)
+					 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+				)
+				.bind(
+					id,
+					slug,
+					input.label,
+					input.description,
+					input.kind,
+					input.icon,
+					input.sortOrder,
+					input.visibleInNav ? 1 : 0,
+					now,
+					now
+				);
+
+	const statements: D1PreparedStatement[] = [routeStmt];
+	if (shouldPersistSettings && owner) {
+		statements.push(buildRouteSettingsUpsertStmt(db, owner.userId, id, nextSettings, now));
+	}
+
+	await db.batch(statements);
 
 	const saved = await db
 		.prepare(
@@ -305,7 +551,7 @@ export async function upsertSiteRoute(db: D1Database, input: SiteRouteInput): Pr
 		.bind(id)
 		.first<SiteRouteRow>();
 	if (!saved) throw error(500, 'Failed to read saved route');
-	return toSiteRouteView(saved);
+	return toSiteRouteView(saved, shouldPersistSettings ? nextSettings : settingsMap[id]);
 }
 
 export async function deleteSiteRoute(db: D1Database, id: string, userId: string): Promise<void> {
@@ -320,7 +566,13 @@ export async function deleteSiteRoute(db: D1Database, id: string, userId: string
 	if ((countRow?.n ?? 0) > 0) {
 		throw error(409, `Cannot delete this route because ${countRow?.n} post(s) or draft(s) still use it.`);
 	}
-	await db.prepare(`DELETE FROM site_routes WHERE id = ?`).bind(id).run();
+	const owner = await readSiteContentObject(db, { required: true });
+	if (!owner) throw error(500, 'Configured site owner account was not found.');
+	const statements: D1PreparedStatement[] = [
+		db.prepare(`DELETE FROM site_routes WHERE id = ?`).bind(id),
+		buildRouteSettingsDeleteStmt(db, owner.userId, id, Date.now())
+	];
+	await db.batch(statements);
 }
 
 export async function listLabCategories(

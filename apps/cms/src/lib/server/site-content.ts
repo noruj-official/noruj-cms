@@ -60,11 +60,16 @@ export async function saveSiteContent(userId: string, input: unknown): Promise<S
 	const serialized = JSON.stringify(sanitized);
 	const now = Date.now();
 
+	// Preserve $.collections atomically inside SQLite/D1 so Brand & SEO saves never race with route updates.
 	await env.DB.prepare(
 		`INSERT INTO site_settings (user_id, site_content_json, updated_at)
 		 VALUES (?1, ?2, ?3)
 		 ON CONFLICT(user_id) DO UPDATE SET
-		   site_content_json = excluded.site_content_json,
+		   site_content_json = CASE
+		     WHEN json_type(site_settings.site_content_json, '$.collections') = 'object'
+		     THEN json_set(excluded.site_content_json, '$.collections', json_extract(site_settings.site_content_json, '$.collections'))
+		     ELSE excluded.site_content_json
+		   END,
 		   updated_at = excluded.updated_at`
 	)
 		.bind(userId, serialized, now)

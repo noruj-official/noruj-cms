@@ -53,6 +53,9 @@ function createFakeD1(): D1Database {
 			},
 			async first<T>() {
 				const q = sql.replace(/\s+/g, ' ').trim();
+				if (q.startsWith('SELECT id FROM "user" WHERE email = ?1') && params[0] === 'owner@example.test') {
+					return { id: 'owner' } as T;
+				}
 				if (q.startsWith('SELECT id FROM site_pages WHERE user_id = ?1 AND slug = ?2 AND id != ?3')) {
 					const found = rows.find(
 						(r) => r.user_id === params[0] && r.slug === params[1] && r.id !== params[2]

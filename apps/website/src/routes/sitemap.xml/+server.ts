@@ -1,4 +1,3 @@
-import { journal } from "#lib/shared/journal";
 import { fetchCmsSite, fetchCmsSitemap } from "#lib/server/cms-api";
 import { escapeXml, getEntryPath, getEntryRouteSlug } from "#lib/shared/seo";
 import { SITE } from "#lib/shared/site";
@@ -35,12 +34,6 @@ export const GET: RequestHandler = async () => {
 				lastmod: key === "studio" || key === "lab" ? (latestByRoute.get(normalizedSlug) ?? globalLatest) : latestByRoute.get(normalizedSlug),
 			});
 		}
-	} else {
-		staticRoutes.push(
-			{ path: "/" + journal.slug, priority: "0.9", changefreq: "daily", lastmod: latestByRoute.get(journal.slug) ?? globalLatest },
-			{ path: "/videos", priority: "0.8", changefreq: "daily" },
-			{ path: "/about", priority: "0.7", changefreq: "monthly" },
-		);
 	}
 
 	const seenPaths = new Set(staticRoutes.map((r) => r.path));
