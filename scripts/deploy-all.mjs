@@ -3,6 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { parseEnv } from 'node:util';
 import { resolve } from 'node:path';
+import { resolveSiteDomains } from '../packages/ui/src/site-domains.ts';
 
 const ROOT = process.cwd();
 const SITE_CONFIG_PATH = resolve(ROOT, 'site.config.json');
@@ -50,6 +51,13 @@ function isLocal(value) {
 const CMS_D1_NAME = process.env.CMS_D1_NAME || vars.CMS_D1_NAME || siteConfig.d1Name || 'noruj-cms';
 const CMS_DOMAIN = (process.env.CMS_DOMAIN || vars.CMS_DOMAIN || siteConfig.cmsDomain || '').trim();
 const SITE_DOMAIN = (process.env.SITE_DOMAIN || vars.SITE_DOMAIN || siteConfig.siteDomain || '').trim();
+const RAW_SITE_ALIAS_DOMAINS = process.env.SITE_ALIAS_DOMAINS ?? vars.SITE_ALIAS_DOMAINS ?? siteConfig.siteAliasDomains;
+const SITE_DOMAINS = resolveSiteDomains({
+	siteDomain: SITE_DOMAIN,
+	siteAliasDomains: RAW_SITE_ALIAS_DOMAINS,
+	cmsDomain: CMS_DOMAIN
+});
+const SITE_ALIAS_DOMAINS = SITE_DOMAINS.aliases.join(',');
 const CMS_URL = deploymentUrl('CMS_URL', siteConfig.cmsUrl || (CMS_DOMAIN ? `https://${CMS_DOMAIN}` : 'http://localhost:5173'));
 const SITE_URL = deploymentUrl('SITE_URL', siteConfig.siteUrl || (SITE_DOMAIN ? `https://${SITE_DOMAIN}` : 'http://localhost:5174'));
 const CMS_API_URL = deploymentUrl('CMS_API_URL', CMS_URL);
@@ -200,10 +208,14 @@ function deployCms(d1Id, cmsVars) {
 }
 
 function deployWebsite() {
-	console.log(`4/5 Building & deploying public website (${SITE_URL}, CMS_API_URL=${CMS_API_URL})...`);
+	const domainSummary = SITE_DOMAINS.domains.length ? `, domains=${SITE_DOMAINS.domains.join(',')}` : '';
+	console.log(`4/5 Building & deploying public website (${SITE_URL}${domainSummary}, CMS_API_URL=${CMS_API_URL})...`);
 	deployWorker(WEBSITE_DIR, websiteSecrets, {
 		CMS_DOMAIN,
 		SITE_DOMAIN,
+		...(RAW_SITE_ALIAS_DOMAINS !== undefined || SITE_DOMAINS.aliases.length > 0
+			? { SITE_ALIAS_DOMAINS }
+			: {}),
 		SITE_URL,
 		CMS_API_URL,
 		PUBLIC_BASE_URL,

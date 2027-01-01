@@ -42,8 +42,8 @@ function fixture(t, env = rootEnv) {
 	writeFileSync(join(cwd, 'npx'), `#!${process.execPath}
 const fs = require('node:fs');
 const [, , cmd, action, flag, file] = process.argv;
-const { CMS_URL, CMS_API_URL, SITE_URL, PUBLIC_BASE_URL, NORUJ_SECRET_KEYS } = process.env;
-const entry = { cmd, action, CMS_URL, CMS_API_URL, SITE_URL, PUBLIC_BASE_URL, NORUJ_SECRET_KEYS };
+const { CMS_URL, CMS_API_URL, SITE_URL, PUBLIC_BASE_URL, SITE_ALIAS_DOMAINS, NORUJ_SECRET_KEYS } = process.env;
+const entry = { cmd, action, CMS_URL, CMS_API_URL, SITE_URL, PUBLIC_BASE_URL, SITE_ALIAS_DOMAINS, NORUJ_SECRET_KEYS };
 if (flag === '--secrets-file') {
 	entry.file = file;
 	entry.secrets = JSON.parse(fs.readFileSync(file));
@@ -103,4 +103,22 @@ test('dry run uses no commands and failed uploads remove temporary files', (t) =
 	assert.equal(failed.status, 1);
 	assert.ok(failed.calls.at(-1).file);
 	assert.ok(!existsSync(failed.calls.at(-1).file));
+});
+
+test('deployment derives bare-domain alias for www host and rejects invalid aliases before auth', (t) => {
+	const ok = fixture(t)( [], {
+		SITE_DOMAIN: 'www.example.test',
+		CMS_DOMAIN: 'cms.example.test'
+	});
+	assert.equal(ok.status, 0, ok.stderr);
+	const [cmsBuild, websiteBuild] = ok.calls.filter((call) => call.action === 'build');
+	assert.equal(cmsBuild.SITE_ALIAS_DOMAINS, undefined);
+	assert.equal(websiteBuild.SITE_ALIAS_DOMAINS, 'example.test');
+
+	const bad = fixture(t)([], {
+		SITE_DOMAIN: 'www.example.test',
+		SITE_ALIAS_DOMAINS: 'https://bad.example.test'
+	});
+	assert.equal(bad.status, 1);
+	assert.deepEqual(bad.calls, []);
 });

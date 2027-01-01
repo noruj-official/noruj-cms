@@ -1,6 +1,7 @@
 import { building, dev } from "$app/env";
 import { redirect } from "@sveltejs/kit";
 import type { Handle, HandleServerError } from "@sveltejs/kit/hooks";
+import { env } from "cloudflare:workers";
 import { getCmsBaseUrl } from "#lib/server/cms-url";
 import { fetchCmsSite, type CmsSiteData, type SiteRedirectRule } from "#lib/server/cms-api";
 import {
@@ -8,6 +9,7 @@ import {
 	mergePermissionsPolicy,
 	type PublicIntegrationPolicy,
 } from "#ui/integrations.js";
+import { resolveAliasRedirect } from "#ui/site-domains.js";
 import { designTokensToStyle } from "#ui/theme.js";
 
 const REDIRECT_CACHE_TTL_MS = 30_000;
@@ -114,6 +116,20 @@ function buildSecurityHeaders(integrations: PublicIntegrationPolicy[] = []): Rec
 }
 
 export const handle: Handle = async ({ event, resolve }) => {
+	if (!building && !dev) {
+		const runtimeEnv = env as { PUBLIC_BASE_URL?: string; SITE_ALIAS_DOMAINS?: string };
+		const aliasRedirect = resolveAliasRedirect({
+			requestUrl: event.url,
+			canonicalBaseUrl: runtimeEnv.PUBLIC_BASE_URL ?? process.env.PUBLIC_BASE_URL,
+			aliasDomains: runtimeEnv.SITE_ALIAS_DOMAINS ?? process.env.SITE_ALIAS_DOMAINS,
+			method: event.request.method,
+			isDev: dev || building,
+		});
+		if (aliasRedirect) {
+			redirect(aliasRedirect.status, aliasRedirect.location);
+		}
+	}
+
 	let activeIntegrations: PublicIntegrationPolicy[] = cachedSite?.integrations ?? [];
 	if (
 		(event.request.method === "GET" || event.request.method === "HEAD") &&

@@ -15,6 +15,7 @@ import { resolve } from 'node:path';
 import readline from 'node:readline/promises';
 import { stdin as input, stdout as output } from 'node:process';
 import { spawnSync } from 'node:child_process';
+import { resolveSiteDomains } from '../packages/ui/src/site-domains.ts';
 
 const ROOT = process.cwd();
 const CONFIG_PATH = resolve(ROOT, 'site.config.json');
@@ -134,6 +135,12 @@ async function main() {
 	let siteName = String(flags['site-name'] || current.siteName || 'My Site').trim();
 	let appName = String(flags['app-name'] || current.appName || `${siteName} CMS`).trim();
 	let siteDomain = normalizeDomain(flags['site-domain'] || current.siteDomain || '');
+	let siteAliasDomains =
+		flags['site-aliases'] !== undefined
+			? flags['site-aliases'] === true
+				? []
+				: String(flags['site-aliases'])
+			: current.siteAliasDomains;
 	let cmsDomain = normalizeDomain(flags['cms-domain'] || current.cmsDomain || '');
 	let subdomain = String(flags.subdomain || '').trim().toLowerCase().replace(/\.workers\.dev$/, '');
 	let cmsWorkerName = slugifyWorker(flags['cms-worker'] || current.cmsWorkerName || appName, 'noruj-cms');
@@ -199,9 +206,18 @@ async function main() {
 			console.error('Website domain and CMS domain must be different.');
 			process.exit(1);
 		}
+		const resolvedDomains = resolveSiteDomains({
+			siteDomain,
+			siteAliasDomains,
+			cmsDomain
+		});
+		if (siteAliasDomains !== undefined) {
+			siteAliasDomains = resolvedDomains.aliases;
+		}
 		cmsUrl = `https://${cmsDomain}`;
 		siteUrl = `https://${siteDomain}`;
 	} else {
+		siteAliasDomains = undefined;
 		if (!subdomain) {
 			console.error('Subdomain is required for workers-dev mode (e.g. --subdomain myname).');
 			process.exit(1);
@@ -228,6 +244,7 @@ async function main() {
 		websiteDir,
 		deployMode,
 		siteDomain,
+		...(siteAliasDomains !== undefined ? { siteAliasDomains } : {}),
 		cmsDomain,
 		siteUrl,
 		cmsUrl,
