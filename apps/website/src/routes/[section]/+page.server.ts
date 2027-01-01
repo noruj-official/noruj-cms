@@ -1,4 +1,5 @@
-import { error } from "@sveltejs/kit";
+import { journal } from "#lib/shared/journal";
+import { error, redirect } from "@sveltejs/kit";
 import { fetchCmsStudioFeed, fetchCmsSitePage } from "#lib/server/cms-api";
 import { loadVideoPageCatalog } from "#lib/server/youtube";
 import { CUSTOM_CHROME_SLUGS, treeUsesLiveData } from "#ui/custom-blocks.js";
@@ -35,6 +36,13 @@ export const load: PageServerLoad = async ({ params, url, setHeaders, parent, lo
 		};
 	}
 
+	// The existing article also links to the retired /blog listing.
+	if ((params.section === journal.id || params.section === "blog") &&
+		routes.some((r) => r.id === journal.id && r.slug === journal.slug) &&
+		!routes.some((r) => r.slug === params.section) &&
+		!locals.site?.pages.some((p) => p.slug === params.section) && !previewPage) {
+		redirect(308, "/" + journal.slug + url.search);
+	}
 	const route = routes.find((r) => r.slug === params.section && r.kind === "collection");
 	if (!route) {
 		const isStudioSlug = params.section === "studio";

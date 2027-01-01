@@ -1,5 +1,6 @@
+import { journal } from "#lib/shared/journal";
 import { fetchCmsSite, fetchCmsSitemap } from "#lib/server/cms-api";
-import { escapeXml, getEntryPath } from "#lib/shared/seo";
+import { escapeXml, getEntryPath, getEntryRouteSlug } from "#lib/shared/seo";
 import { SITE } from "#lib/shared/site";
 import type { RequestHandler } from "./$types";
 
@@ -12,8 +13,8 @@ export const GET: RequestHandler = async () => {
 	let globalLatest: Date | undefined;
 	for (const entry of entries) {
 		if (!globalLatest || entry.updatedAt > globalLatest) globalLatest = entry.updatedAt;
-		const prev = latestByRoute.get(entry.routeSlug);
-		if (!prev || entry.updatedAt > prev) latestByRoute.set(entry.routeSlug, entry.updatedAt);
+		const prev = latestByRoute.get(getEntryRouteSlug(entry));
+		if (!prev || entry.updatedAt > prev) latestByRoute.set(getEntryRouteSlug(entry), entry.updatedAt);
 	}
 
 	const staticRoutes: Array<{ path: string; priority: string; changefreq: string; lastmod?: Date }> = [
@@ -36,7 +37,7 @@ export const GET: RequestHandler = async () => {
 		}
 	} else {
 		staticRoutes.push(
-			{ path: "/studio", priority: "0.9", changefreq: "daily", lastmod: latestByRoute.get("studio") ?? globalLatest },
+			{ path: "/" + journal.slug, priority: "0.9", changefreq: "daily", lastmod: latestByRoute.get(journal.slug) ?? globalLatest },
 			{ path: "/videos", priority: "0.8", changefreq: "daily" },
 			{ path: "/about", priority: "0.7", changefreq: "monthly" },
 		);

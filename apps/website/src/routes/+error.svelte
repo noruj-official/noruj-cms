@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { page } from "$app/state";
 	import Seo from "#lib/components/Seo.svelte";
+	import { journal } from "#lib/shared/journal";
 	import { SITE } from "#lib/shared/site";
 
 	type ErrorSiteContent = {
 		brand?: { name?: string };
-		lab?: { eyebrow?: string };
 	};
 
 	const siteContent = $derived(
@@ -30,6 +30,6 @@
 	</p>
 	<div class="btn-row mt-6 justify-center">
 		<a href="/" class="btn btn-primary">Back to home</a>
-		<a href="/studio" class="btn">Explore {siteContent?.lab?.eyebrow?.trim() || "the studio"}</a>
+		<a href="/{journal.slug}" class="btn">{journal.label}</a>
 	</div>
 </section>

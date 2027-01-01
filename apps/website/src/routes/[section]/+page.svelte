@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { contentWidth } from "#ui/content-width.js";
 	import StudioFeed from "#lib/components/StudioFeed.svelte";
 	import Seo from "#lib/components/Seo.svelte";
 	import { getEntryPath } from "#lib/shared/seo";
@@ -130,26 +131,28 @@
 {:else if data.route}
 	<Seo title={data.route.label} {description} {schema} />
 
-	{#if data.entries.length === 0 && data.route.description}
-		<section class="mx-auto max-w-3xl py-12 text-center">
-			<h1 class="font-serif text-4xl tracking-tight">{data.route.label}</h1>
-			<p class="mt-3 text-muted">{data.route.description}</p>
-			<p class="mt-6 text-sm text-muted">{emptyText}</p>
-		</section>
-	{:else}
-		<StudioFeed
-			entries={data.entries}
-			categories={data.categories}
-			category={data.category}
-			categoryLabels={data.categoryLabels}
-			basePath="/{data.route.slug}"
-			eyebrow={data.route.label}
-			heading={data.route.label}
-			headingAccent=""
-			lead={description}
-			emptyText={siteContent?.lab?.emptyText?.trim() || ""}
-			youtubeEnabled={data.youtube?.enabled !== false}
-			youtubeHref={`/${data.youtube?.routeSlug || "videos"}`}
-		/>
-	{/if}
+	<div class={contentWidth}>
+		{#if data.entries.length === 0 && data.route.description}
+			<section class="mx-auto max-w-3xl py-12 text-center">
+				<h1 class="font-serif text-4xl tracking-tight">{data.route.label}</h1>
+				<p class="mt-3 text-muted">{data.route.description}</p>
+				<p class="mt-6 text-sm text-muted">{emptyText}</p>
+			</section>
+		{:else}
+			<StudioFeed
+				entries={data.entries}
+				categories={data.categories}
+				category={data.category}
+				categoryLabels={data.categoryLabels}
+				basePath="/{data.route.slug}"
+				eyebrow={data.route.label}
+				heading={data.route.label}
+				headingAccent=""
+				lead={description}
+				emptyText={siteContent?.lab?.emptyText?.trim() || ""}
+				youtubeEnabled={data.youtube?.enabled !== false}
+				youtubeHref={`/${data.youtube?.routeSlug || "videos"}`}
+			/>
+		{/if}
+	</div>
 {/if}

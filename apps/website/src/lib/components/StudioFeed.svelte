@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { journal } from "#lib/shared/journal";
 	import ArrowUpRight from "@lucide/svelte/icons/arrow-up-right";
 	import Search from "@lucide/svelte/icons/search";
 	import X from "@lucide/svelte/icons/x";
@@ -14,11 +15,11 @@
 		categories,
 		category,
 		categoryLabels = DEFAULT_TAXONOMY_LABELS,
-		basePath = "/studio",
-		eyebrow = "Independent Studio",
-		heading = "Builds &",
-		headingAccent = "field notes.",
-		lead = "Experiments, hardware teardowns, AI tests, and what I learn along the way.",
+		basePath = "/" + journal.slug,
+		eyebrow = "",
+		heading = journal.label,
+		headingAccent = "",
+		lead = journal.description,
 		emptyText = "",
 		youtubeEnabled = true,
 		youtubeHref = "/videos",
@@ -102,11 +103,11 @@
 
 <section class="page-hero">
 	<div>
-		<p class="eyebrow">{eyebrow}</p>
+		{#if eyebrow && eyebrow !== heading}<p class="eyebrow">{eyebrow}</p>{/if}
 		<h1>{heading} <em>{headingAccent}</em></h1>
 		<p class="lead">{lead}</p>
 	</div>
-	<div class="page-stats" aria-label="Lab stats">
+	<div class="page-stats" aria-label="{heading} stats">
 		<div class="page-stat">
 			<strong class="tabular">{entries.length}</strong>
 			<span>{entries.length === 1 ? "Post" : "Posts"}</span>
@@ -137,13 +138,13 @@
 			</div>
 			<h2>{spotlight.title}</h2>
 			{#if spotlight.summary}<p class="card-clamp-3">{spotlight.summary}</p>{/if}
-			<span class="spotlight-cta">Read full build log <ArrowUpRight size={16} /></span>
+			<span class="spotlight-cta">Read full post <ArrowUpRight size={16} /></span>
 		</div>
 	</a>
 {/if}
 
 <div class="videos-toolbar">
-	<nav class="pill-row" style="margin: 0;" aria-label="Lab {categoryLabels.plural.toLowerCase()}">
+	<nav class="pill-row" style="margin: 0;" aria-label="{heading} {categoryLabels.plural.toLowerCase()}">
 		<button type="button" class="pill" aria-current={!activeCategory ? "page" : undefined} onclick={() => selectCategory(undefined)}>
 			All <span class="pill-count tabular">{entries.length}</span>
 		</button>
@@ -157,7 +158,7 @@
 	</nav>
 	<label class="feed-search" style="flex: 0 1 260px;">
 		<Search size={15} />
-		<input type="search" placeholder="Search builds…" bind:value={search} aria-label="Search posts" />
+		<input type="search" placeholder="Search posts…" bind:value={search} aria-label="Search posts" />
 		{#if search}
 			<button type="button" class="feed-search-clear" aria-label="Clear search" onclick={() => (search = "")}>
 				<X size={14} />

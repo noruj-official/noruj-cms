@@ -1,3 +1,4 @@
+import { journalHref, publicRoute } from "#lib/shared/journal";
 import { error } from "@sveltejs/kit";
 import { getCmsBaseUrl } from "#lib/server/cms-url";
 import type { LabEntrySummary, LabEntryView, SitemapEntry } from "#lib/server/studio";
@@ -158,6 +159,16 @@ export function sanitizeSitePageRecord(raw: unknown): SitePageRecord | null {
 	if (!summary || !raw || typeof raw !== "object") return null;
 	const obj = raw as Record<string, unknown>;
 	const blocks = sanitizePageBlocks(obj.blocks);
+	for (const block of blocks) {
+		if (block.type === "hero" || block.type === "header") {
+			block.primaryHref = journalHref(block.primaryHref);
+			block.secondaryHref = journalHref(block.secondaryHref);
+		}
+		if (block.type === "header" || block.type === "footer") {
+			const links = block.type === "header" ? block.navItems : block.columns.flatMap((column) => column.links);
+			for (const link of links) link.href = journalHref(link.href);
+		}
+	}
 	return {
 		...summary,
 		blocks,
@@ -203,7 +214,7 @@ export async function fetchCmsSite(): Promise<CmsSiteData> {
 			customHeader?: unknown;
 			customFooter?: unknown;
 		};
-		const routes = data.routes ?? [];
+		const routes = (data.routes ?? []).map(publicRoute);
 		// Navigation is strictly driven by CMS-managed Pages (status: published, showInNav: true)
 		// appended in +layout.server.ts, plus custom links configured on Global Header (_header).
 		const navLinks: NavLinkItem[] = [{ href: "/", label: "Home" }];
@@ -417,7 +428,7 @@ export async function fetchCmsSitemap(): Promise<{
 					}))
 			: [];
 		return {
-			routes: data.routes ?? [],
+			routes: (data.routes ?? []).map(publicRoute),
 			entries: (data.entries ?? []).map((e) => {
 				const publishedAt = toSafeDate(e.publishedAt);
 				const updatedAt = toSafeDate(e.updatedAt, publishedAt);

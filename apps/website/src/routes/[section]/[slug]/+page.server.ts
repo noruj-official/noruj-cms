@@ -1,3 +1,4 @@
+import { resolveCollection } from "#lib/shared/journal";
 import { getCmsBaseUrl } from "#lib/server/cms-url";
 import { error, redirect } from "@sveltejs/kit";
 import { fetchCmsStudioEntryBySlug, hydrateDates, type RawDates } from "#lib/server/cms-api";
@@ -17,7 +18,7 @@ export const load: PageServerLoad = async ({ params, url, setHeaders, parent, lo
 		});
 
 		const { routes } = await parent();
-		const route = routes.find((r) => r.slug === params.section);
+		const route = resolveCollection(routes, params.section);
 		if (!route) throw error(404, "Post not found");
 
 		let res: Response;
@@ -57,12 +58,12 @@ export const load: PageServerLoad = async ({ params, url, setHeaders, parent, lo
 		parent(),
 		fetchCmsStudioEntryBySlug(params.slug),
 	]);
-	const route = routes.find((r) => r.slug === params.section);
+	const route = resolveCollection(routes, params.section);
 	if (!route || !found) throw error(404, "Post not found");
 
 	const canonicalSlug = getEntryRouteSlug(found.entry);
-	if (canonicalSlug !== route.slug) {
-		redirect(308, getEntryPath(found.entry));
+	if (canonicalSlug !== params.section) {
+		redirect(308, getEntryPath(found.entry) + url.search);
 	}
 
 	setHeaders({

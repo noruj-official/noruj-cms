@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { contentWidth } from '../content-width.js';
 	import { Accordion } from 'bits-ui';
 	import { flip } from 'svelte/animate';
 	import { cubicOut } from 'svelte/easing';
@@ -741,7 +742,7 @@
 			{:else if block.type === 'hero'}
 				<div
 					class={[
-						'mx-auto w-full max-w-[var(--max-w,1200px)] px-5 sm:px-8',
+						contentWidth,
 						block.variant === 'split' && block.imageUrl
 							? 'grid items-center gap-10 lg:grid-cols-12'
 							: block.variant === 'minimal'
@@ -877,7 +878,7 @@
 				</div>
 
 			{:else if block.type === 'features'}
-				<div class="mx-auto w-full max-w-[var(--max-w,1200px)] px-5 sm:px-8">
+				<div class={contentWidth}>
 					{#if block.eyebrow || block.heading || block.subtitle || canInlineEdit}
 						<div class="mb-10 max-w-2xl">
 							{#if block.eyebrow || canInlineEdit}
@@ -938,7 +939,7 @@
 				</div>
 
 			{:else if block.type === 'cards'}
-				<div class="mx-auto w-full max-w-[var(--max-w,1200px)] px-5 sm:px-8">
+				<div class={contentWidth}>
 					{#if block.eyebrow || block.heading || block.subtitle}
 						<div class="mb-10 max-w-2xl">
 							{#if block.eyebrow}
@@ -1036,7 +1037,7 @@
 				</div>
 
 			{:else if block.type === 'cta'}
-				<div class="mx-auto w-full max-w-[var(--max-w,1200px)] px-5 sm:px-8">
+				<div class={contentWidth}>
 					<div
 						class={[
 							'rounded-[var(--radius,16px)] px-6 py-12 text-center sm:px-12 sm:py-16',
@@ -1107,7 +1108,7 @@
 				</div>
 
 			{:else if block.type === 'stats'}
-				<div class="mx-auto w-full max-w-[var(--max-w,1200px)] px-5 sm:px-8">
+				<div class={contentWidth}>
 					{#if block.heading}
 						<p class="mb-6 text-center font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[var(--text-muted)]">
 							{block.heading}
@@ -1202,7 +1203,7 @@
 				</div>
 
 			{:else if block.type === 'pricing'}
-				<div class="mx-auto w-full max-w-[var(--max-w,1200px)] px-5 sm:px-8">
+				<div class={contentWidth}>
 					{#if block.eyebrow || block.heading || block.subtitle}
 						<div class="mx-auto mb-10 max-w-2xl text-center">
 							{#if block.eyebrow}
@@ -1286,7 +1287,7 @@
 				</div>
 
 			{:else if block.type === 'testimonials'}
-				<div class="mx-auto w-full max-w-[var(--max-w,1200px)] px-5 sm:px-8">
+				<div class={contentWidth}>
 					{#if block.eyebrow || block.heading}
 						<div class="mb-10 max-w-2xl">
 							{#if block.eyebrow}
@@ -1367,7 +1368,7 @@
 				</div>
 
 			{:else if block.type === 'gallery'}
-				<div class="mx-auto w-full max-w-[var(--max-w,1200px)] px-5 sm:px-8">
+				<div class={contentWidth}>
 					{#if block.eyebrow || block.heading}
 						<div class="mb-8 max-w-2xl">
 							{#if block.eyebrow}
@@ -1545,7 +1546,7 @@
 				</div>
 
 			{:else if block.type === 'form'}
-				<div class="mx-auto w-full max-w-[var(--max-w,1200px)] px-5 sm:px-8">
+				<div class={contentWidth}>
 					<FormRenderer
 						form={siteData.forms?.[block.formSlug] ?? null}
 						formSlug={block.formSlug}

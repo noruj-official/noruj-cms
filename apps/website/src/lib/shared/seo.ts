@@ -1,3 +1,4 @@
+import { journal } from "./journal.ts";
 import { SITE } from "./site.ts";
 
 export function escapeXml(value: string): string {
@@ -27,7 +28,7 @@ export function formatCanonicalUrl(pathname: string, baseUrl: string = SITE.url)
 
 export function getEntryRouteSlug(entry: { routeSlug?: string | null; routeId?: string | null }): string {
 	const candidate = (entry.routeSlug || entry.routeId || "studio").trim().replace(/^\/+|\/+$/g, "");
-	return candidate || "studio";
+	return !candidate || candidate === journal.id ? journal.slug : candidate;
 }
 
 export function getEntryPath(entry: { slug: string; routeSlug?: string | null; routeId?: string | null }): string {
