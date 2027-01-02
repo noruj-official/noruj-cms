@@ -1,8 +1,24 @@
 # Noruj CMS
 
-**Noruj CMS** (by [noruj.com](https://noruj.com)) is an open-source, edge-native **Personal Workspace, Project Manager, Headless CMS & Public Website** built on **Svelte 5, SvelteKit, Tailwind v4, Bits UI v2, and Cloudflare Workers**.
+**Noruj CMS** is an open-source, edge-native **Personal Workspace, Project Manager, Headless CMS & Public Website** built on **Svelte 5, SvelteKit, Tailwind v4, Bits UI v2, and Cloudflare Workers**.
 
 Track what you're learning or building privately - docs, Kanban boards, tables, calendars, sprints, and AI/RAG - and publish straight to a blazing-fast zero-database public site with your own branding.
+
+## Deploy Noruj CMS to Cloudflare
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https%3A%2F%2Fgithub.com%2Fnoruj-official%2Fnoruj-cms)
+
+**No custom domain required.** This button deploys the standalone CMS/workspace Worker, not a personal website. It uses Cloudflare's native deployment flow to create a copy of this repository in your GitHub/GitLab account, provision D1 and R2 bindings, build the CMS, apply its database migrations, and serve it at `https://<worker>.<account-subdomain>.workers.dev`.
+
+1. Sign in to Cloudflare and connect a Git provider. Select your account and accept or customize the suggested resource names.
+2. Enable a workers.dev subdomain if your account has never deployed a Worker, and enable R2 if Cloudflare requests it. Review the applicable Cloudflare limits and costs.
+3. Provide a random `BETTER_AUTH_SECRET` (generate using `openssl rand -hex 32`) and your exact owner email in `ALLOWED_EMAILS`. Supply your own Google OAuth client ID and secret when available. Never use the example placeholders as secrets.
+4. Keep the proposed build command `npm run build` and deployment command `npm run deploy`. Workers Builds selects the CMS-only pipeline automatically; the existing manual two-Worker commands still work locally.
+5. Open your generated workers.dev URL after deployment. For the first CMS login, configure an OAuth web client in [Google Cloud](https://console.cloud.google.com/apis/credentials), add the generated URL's `/api/auth/callback/google` as an authorized redirect URI, and place `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in Worker runtime secrets if not already provided. Sign in with your allow-listed Google account.
+
+**Cloudflare authentication authorizes deployment, not CMS sign-in.** The CMS intentionally retains strict Google OAuth/owner allow-list authentication. Google OAuth callback registration is a one-time provider requirement, even on workers.dev. No DNS entries, domain purchases, or custom-domain routes are needed. If the Cloudflare account is new, it may require initial account resource activation. The button does not deploy a second Worker; creators may optionally self-host the generic public website frontend later.
+
+Cloudflare's official [Deploy button guide](https://developers.cloudflare.com/workers/platform/deploy-buttons/) describes repository cloning, resource provisioning, secret prompts and monorepo limitations. See also [self-hosting](./docs/self-hosting.md) for traditional custom-domain deployments.
 
 ## Quick Start (npm CLI)
 
@@ -62,4 +78,4 @@ npm run deploy          # migrate D1 & deploy both Workers
 
 ## License
 
-MIT © 2026 Shaik Noor ([noruj.com](https://noruj.com)) - see [`LICENSE`](./LICENSE).
+MIT © 2026 Shaik Noor - see [`LICENSE`](./LICENSE).

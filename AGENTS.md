@@ -1,6 +1,6 @@
 # Noruj CMS Monorepo - Master Agent Instructions
 
-This is the single source of truth for **every AI coding agent and LLM** working in **Noruj CMS** (created by [noruj.com](https://noruj.com), MIT License). Keep all shared rules, context pointers, and MCP configuration here at the repository root, do not duplicate agent rules inside sub-apps.
+This is the single source of truth for **every AI coding agent and LLM** working in **Noruj CMS** (MIT License). Keep all shared rules, context pointers, and MCP configuration here at the repository root, do not duplicate agent rules inside sub-apps.
 
 ## Monorepo Architecture
 
@@ -20,7 +20,9 @@ This is the single source of truth for **every AI coding agent and LLM** working
   - `npm run check` - run `svelte-kit sync && svelte-check` in both apps
   - `npm run build` - build both apps
   - `npm run setup` - interactive config wizard (custom domains or `*.workers.dev`)
-  - `npm run deploy:dry-run` / `npm run deploy` - unified Cloudflare deploy pipeline
+  - `npm run deploy:dry-run` / `npm run deploy` - existing unified Cloudflare deploy pipeline
+  - Workers Builds (`WORKERS_CI=1`) - standalone CMS only, using root `wrangler.jsonc`; no custom domain or personal website deployment.
+  - `npm run build:cloudflare` / `npm run deploy:cloudflare:dry-run` - build and validate the standalone CMS package locally.
 
 ## Configured MCP & Skills
 

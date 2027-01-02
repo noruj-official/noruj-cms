@@ -2,7 +2,7 @@
 	"name": "noruj-cms-workspace",
 	"version": "0.1.0",
 	"private": true,
-	"description": "Noruj CMS by noruj.com - open-source personal workspace, project manager, headless CMS, and edge-native public site on Cloudflare Workers.",
+	"description": "Noruj CMS - open-source personal workspace, project manager, headless CMS, and edge-native public site on Cloudflare Workers.",
 	"license": "MIT",
 	"homepage": "https://github.com/noruj-official/noruj-cms#readme",
 	"repository": {
@@ -23,9 +23,28 @@
 		"dev:website": "npm --prefix apps/website run dev -- --port 5174",
 		"dev:web": "npm --prefix apps/website run dev -- --port 5174",
 		"check": "npm --prefix apps/cms run check && npm --prefix apps/website run check",
-		"build": "npm --prefix apps/cms run build && npm --prefix apps/website run build",
+		"build": "node scripts/cloudflare-entry.mjs build",
 		"setup": "node scripts/setup.mjs",
-		"deploy": "node scripts/deploy-all.mjs",
-		"deploy:dry-run": "node scripts/deploy-all.mjs --dry-run"
+		"deploy": "node scripts/cloudflare-entry.mjs deploy",
+		"deploy:dry-run": "node scripts/deploy-all.mjs --dry-run",
+		"build:cloudflare": "node scripts/cloudflare-entry.mjs build --cloudflare",
+		"deploy:cloudflare": "node scripts/cloudflare-entry.mjs deploy --cloudflare",
+		"deploy:cloudflare:dry-run": "node scripts/cloudflare-entry.mjs deploy --cloudflare --dry-run"
+	},
+	"cloudflare": {
+		"bindings": {
+			"ALLOWED_EMAILS": {
+				"description": "Your exact owner email address (only this account can enter the workspace)."
+			},
+			"BETTER_AUTH_SECRET": {
+				"description": "Generate a unique random secret of at least 32 characters (e.g. openssl rand -hex 32)."
+			},
+			"GOOGLE_CLIENT_ID": {
+				"description": "Google OAuth web-app client ID. You can set it after deploying; the app uses its generated workers.dev URL as the callback origin."
+			},
+			"GOOGLE_CLIENT_SECRET": {
+				"description": "Google OAuth web-app client secret. Never commit this value."
+			}
+		}
 	}
 }

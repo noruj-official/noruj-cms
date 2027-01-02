@@ -1,5 +1,7 @@
 # Self-Hosting & Deployment Guide
 
+For the standalone, domain-free CMS (without a separate public-site Worker), use the [Deploy to Cloudflare button in the root README](../README.md#deploy-noruj-cms-to-cloudflare). The traditional commands below deploy the optional CMS and generic public website together.
+
 Noruj CMS pairs two Cloudflare-native SvelteKit apps under `apps/` backed by shared packages (`packages/ui/`, `packages/mcp/`) and a single root `.env`:
 
 - **CMS & Workspace (`apps/cms/`)** - Owner-only Notion-style docs, Jira-lite boards/tables/calendar/sprints, media storage (R2), AI/RAG, and headless publishing backed by Cloudflare D1 + Better Auth.

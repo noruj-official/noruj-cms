@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS site_routes (
 INSERT OR IGNORE INTO site_routes (id, slug, label, description, kind, icon, sort_order, visible_in_nav, created_at, updated_at) VALUES
 	('lab', 'lab', 'Lab', 'Experiments, build logs, and deep dives.', 'collection', 'globe', 1, 1, 1735689600000, 1735689600000),
 	('videos', 'videos', 'Videos', 'YouTube archive and workbench sessions.', 'builtin', 'video', 2, 1, 1735689600000, 1735689600000),
-	('about', 'about', 'About', 'About Shaik Noor and Noruj.', 'builtin', 'user', 3, 1, 1735689600000, 1735689600000);
+	('about', 'about', 'About', 'About this site.', 'builtin', 'user', 3, 1, 1735689600000, 1735689600000);
 
 ALTER TABLE lab_entries ADD COLUMN route_id TEXT NOT NULL DEFAULT 'lab';
 ALTER TABLE lab_entries ADD COLUMN source_row_id TEXT REFERENCES db_rows(id) ON DELETE SET NULL;

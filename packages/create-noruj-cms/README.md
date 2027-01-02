@@ -1,6 +1,6 @@
 # create-noruj-cms
 
-The **single npm package** for **Noruj CMS** (open-source, MIT-licensed, created by [noruj.com](https://noruj.com)).
+The **single npm package** for **Noruj CMS** (open-source, MIT-licensed).
 
 No extra packages to install or manage - this one CLI bundles the complete CMS/workspace app, zero-database public site, shared design system (`packages/ui/`), D1 migrations, and Cloudflare deploy scripts with **zero hardcoded domains or credentials**.
 
@@ -36,4 +36,4 @@ npx create-noruj-cms@latest my-project \
 
 ## License
 
-MIT © 2026 Shaik Noor ([noruj.com](https://noruj.com))
+MIT © 2026 Shaik Noor

@@ -189,8 +189,12 @@ async function main() {
 			'dev:website': `npm --prefix ${websiteDir} run dev -- --port 5174`,
 			'dev:web': `npm --prefix ${websiteDir} run dev -- --port 5174`,
 			check: `npm --prefix ${cmsDir} run check && npm --prefix ${websiteDir} run check`,
-			build: `npm --prefix ${cmsDir} run build && npm --prefix ${websiteDir} run build`
+			build: `npm --prefix ${cmsDir} run build && npm --prefix ${websiteDir} run build`,
+			deploy: 'node scripts/deploy-all.mjs'
 		};
+		// The Deploy Button targets the upstream monorepo; custom scaffold paths retain CLI deployment.
+		delete rootPkg.cloudflare;
+		for (const key of ['build:cloudflare', 'deploy:cloudflare', 'deploy:cloudflare:dry-run']) delete rootPkg.scripts[key];
 		writeFileSync(rootPkgPath, JSON.stringify(rootPkg, null, '\t') + '\n', 'utf8');
 	}
 
