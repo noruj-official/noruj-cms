@@ -29,7 +29,8 @@
 		"deploy:dry-run": "node scripts/deploy-all.mjs --dry-run",
 		"build:cloudflare": "node scripts/cloudflare-entry.mjs build --cloudflare",
 		"deploy:cloudflare": "node scripts/cloudflare-entry.mjs deploy --cloudflare",
-		"deploy:cloudflare:dry-run": "node scripts/cloudflare-entry.mjs deploy --cloudflare --dry-run"
+		"deploy:cloudflare:dry-run": "node scripts/cloudflare-entry.mjs deploy --cloudflare --dry-run",
+		"deploy:cms": "node scripts/deploy-all.mjs --cms-only"
 	},
 	"cloudflare": {
 		"bindings": {

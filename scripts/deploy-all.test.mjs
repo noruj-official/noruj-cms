@@ -122,3 +122,18 @@ test('deployment derives bare-domain alias for www host and rejects invalid alia
 	assert.equal(bad.status, 1);
 	assert.deepEqual(bad.calls, []);
 });
+
+
+test('CMS-only deployment never builds, uploads or changes the public website', (t) => {
+  const result = fixture(t)(['--cms-only'], {SITE_DOMAIN: 'www.example.test', CMS_DOMAIN: 'cms.example.test'});
+  assert.equal(result.status, 0, result.stderr);
+  const builds = result.calls.filter(call => call.action === 'build');
+  const deploys = result.calls.filter(call => call.action === 'deploy');
+  assert.equal(builds.length, 1);
+  assert.equal(deploys.length, 1);
+  assert.equal(deploys[0].CMS_URL, 'https://cms.example.test');
+  assert.equal(deploys[0].CMS_API_URL, undefined);
+  assert.equal(deploys[0].SITE_ALIAS_DOMAINS, undefined);
+  assert.ok(!Object.hasOwn(deploys[0].secrets, 'PUBLIC_BASE_URL'));
+  assert.match(result.stdout, /public website was not deployed/);
+});

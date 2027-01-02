@@ -65,6 +65,7 @@ npm run check           # svelte-kit sync + svelte-check in both apps
 npm run build           # build both apps
 npm run deploy:dry-run  # preview Cloudflare deployment steps
 npm run deploy          # migrate D1 & deploy both Workers
+npm run deploy:cms      # update existing CMS Worker only (without touching public website)
 ```
 
 ## Documentation & Community

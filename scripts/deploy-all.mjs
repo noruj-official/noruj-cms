@@ -8,6 +8,7 @@ import { resolveSiteDomains } from '../packages/ui/src/site-domains.ts';
 const ROOT = process.cwd();
 const SITE_CONFIG_PATH = resolve(ROOT, 'site.config.json');
 const DRY_RUN = process.argv.includes('--dry-run');
+const CMS_ONLY = process.argv.includes('--cms-only');
 
 function loadSiteConfig() {
 	if (!existsSync(SITE_CONFIG_PATH)) return {};
@@ -134,7 +135,7 @@ function ensureAuth() {
 		console.log('   [dry-run] Skipping live auth check');
 		return;
 	}
-	const check = spawnSync('npx', ['cf', 'auth', 'whoami', '--json'], { cwd: WEBSITE_DIR, stdio: 'pipe', encoding: 'utf8' });
+	const check = spawnSync('npx', ['cf', 'auth', 'whoami', '--json'], { cwd: CMS_ONLY ? CMS_DIR : WEBSITE_DIR, stdio: 'pipe', encoding: 'utf8' });
 	if (check.status !== 0) {
 		console.error('Not logged in to Cloudflare. Run: npx cf auth login');
 		process.exit(1);
@@ -174,6 +175,7 @@ function ensureD1(cmsVars) {
 	const listOut = run(CMS_DIR, ['cf', 'd1', 'list', '--name', CMS_D1_NAME, '-q'], { stdio: 'pipe' });
 	const list = parseJsonFromCf(listOut);
 	let db = Array.isArray(list) ? list.find((d) => d.name === CMS_D1_NAME) : undefined;
+	if (!db && CMS_ONLY) throw new Error('The existing CMS D1 database was not found; refusing to create a replacement.');
 	if (!db) {
 		console.log(`   Creating D1 database '${CMS_D1_NAME}'...`);
 		run(CMS_DIR, ['cf', 'd1', 'create', '--name', CMS_D1_NAME]);
@@ -225,7 +227,8 @@ function deployWebsite() {
 }
 
 try {
-	console.log(DRY_RUN ? `=== DRY RUN: Noruj CMS Deploy (${CMS_URL} + ${SITE_URL}) ===` : `=== Deploying Noruj CMS (${CMS_URL} + ${SITE_URL}) ===`);
+	const targets = CMS_ONLY ? CMS_URL : `${CMS_URL} + ${SITE_URL}`;
+	console.log(DRY_RUN ? `=== DRY RUN: Noruj CMS Deploy (${targets}) ===` : `=== Deploying Noruj CMS (${targets}) ===`);
 
 	if (!DRY_RUN && !existsSync(SITE_CONFIG_PATH)) {
 		console.error('\nMissing site.config.json! Refusing to deploy with generic defaults.');
@@ -248,8 +251,12 @@ try {
 	ensureAuth();
 	const d1Id = ensureD1(vars);
 	deployCms(d1Id, vars);
-	deployWebsite();
-	console.log('\n5/5 Done! Both apps are ready.');
+	if (CMS_ONLY) {
+		console.log('\nDone! CMS updated; public website was not deployed.');
+	} else {
+		deployWebsite();
+		console.log('\n5/5 Done! Both apps are ready.');
+	}
 } catch (err) {
 	console.error('\nDeploy failed:', err instanceof Error ? err.message : err);
 	process.exit(1);
